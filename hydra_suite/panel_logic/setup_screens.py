@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 from hydra_suite.i18n import _
 from hydra_suite.nav_items import SETUP_ITEMS
+from hydra_suite.panel_logic import next_steps
 
 #: The screens, in the order of the menu: (language key of the label, key of the panel); the navigation owns the list.
 SCREENS = SETUP_ITEMS
@@ -164,9 +165,68 @@ def next_step(steps: list[dict]) -> dict | None:
     return next((step for step in steps if step["state"] == "todo"), None)
 
 
-def installation_view(info: dict | None, second_factor: bool | None, failure: str) -> dict:
+def _step_text(step: dict) -> str:
+    count = f" ({step['count']})" if step["count"] is not None and step["state"] != "unknown" else ""
+    return _("SETUP_INSTALLATION_STEP_" + step["id"].upper()) + count
+
+
+def _next_steps_view(view: dict, info: dict | None, second_factor: bool | None, extra: dict, failure: str) -> dict:
+    """The installation screen as the next steps of STUDIO: seven steps, what asks for attention, and what the person put off.
+
+    `extra` carries "cameras" (cameras assigned to a robot, None when not known), "robots_offline" (None when not known), "hidden" (the map kept in the
+    configuration file) and "now" (unix seconds)."""
+    now = int(extra.get("now") or 0)
+    hidden = next_steps.parse_hidden(extra.get("hidden"))
+    steps = next_steps.extend_steps(install_steps(info, second_factor), extra.get("cameras"))
+    # before the first answer (no information and no failure yet) nothing is said about the server
+    attention = next_steps.evaluate_attention(info, extra.get("robots_offline") if info is not None else None) if info is not None or failure else []
+    shown = [step for step in steps if not next_steps.is_hidden(hidden, step["id"], now)]
+    put_off = [step for step in steps if next_steps.is_hidden(hidden, step["id"], now)]
+    if info is not None:
+        view["facts"] = [
+            {"label": _("SETUP_INSTALLATION_HOST"), "value": info["hostname"] or "-"},
+            {"label": _("SETUP_INSTALLATION_VERSION"), "value": info["appVersion"] or "-"},
+            {"label": _("SETUP_INSTALLATION_UPTIME"), "value": uptime_text(info["uptimeSeconds"])},
+        ]
+    view["checks"] = [
+        {
+            "id": step["id"], "state": step["state"], "label": _step_text(step),
+            "hint": _("SETUP_NEXT_UNKNOWN_NOTE") if step["state"] == "unknown" and step["id"] in ("phone", "backup") else _("SETUP_INSTALLATION_STEP_" + step["id"].upper() + "_HINT"),
+        }
+        for step in shown
+    ]
+    view["summary"] = _("SETUP_INSTALLATION_PROGRESS", done=sum(1 for s in steps if s["state"] == "done"), total=len(steps))
+    following = next_step(shown)
+    if following is not None:
+        view["section"] = _("SETUP_INSTALLATION_NEXT", step=_("SETUP_INSTALLATION_STEP_" + following["id"].upper()))
+    elif all(step["state"] == "done" for step in steps):
+        view["section"] = _("SETUP_INSTALLATION_ALL_DONE")
+    else:
+        view["section"] = _("SETUP_INSTALLATION_CANNOT_TELL")
+    if attention:
+        view["extraTitle"] = _("SETUP_NEXT_ATTENTION_TITLE")
+        view["extraHeaders"] = [_("SETUP_NEXT_ATTENTION_COLUMN")]
+        view["extraRows"] = [[_("SETUP_NEXT_ATT_" + item["id"].upper(), count=item["count"] or 0)] for item in attention]
+    view["note"] = _("SETUP_INSTALLATION_NO_INSTALLER")
+    view["buttons"] = [{"id": "refresh", "label": _("SETUP_REFRESH"), "enabled": True, "danger": False, "confirm": ""}]
+    if following is not None:
+        label = _("SETUP_INSTALLATION_STEP_" + following["id"].upper())
+        view["buttons"] += [
+            {"id": "later:" + following["id"], "label": _("SETUP_NEXT_LATER", step=label), "enabled": True, "danger": False, "confirm": ""},
+            {"id": "na:" + following["id"], "label": _("SETUP_NEXT_NOT_APPLICABLE", step=label), "enabled": True, "danger": False, "confirm": ""},
+        ]
+    view["buttons"] += [
+        {"id": "show:" + step["id"], "label": _("SETUP_NEXT_SHOW_AGAIN", step=_("SETUP_INSTALLATION_STEP_" + step["id"].upper())), "enabled": True, "danger": False, "confirm": ""}
+        for step in put_off
+    ]
+    return view
+
+
+def installation_view(info: dict | None, second_factor: bool | None, failure: str, extra: dict | None = None) -> dict:
     view = _view("SETUP_INSTALLATION_TITLE", "SETUP_INSTALLATION_INTRO")
     view["error"] = failure
+    if extra is not None:
+        return _next_steps_view(view, info, second_factor, extra, failure)
     steps = install_steps(info, second_factor)
     if info is not None:
         view["facts"] = [
