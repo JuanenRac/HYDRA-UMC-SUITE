@@ -2242,3 +2242,7 @@ NAV_SETTINGS_MINE=自分用
 NAV_SETTINGS_PEOPLE=ユーザーと通知
 NAV_SETTINGS_CELL=自分のセル
 NAV_SETTINGS_SYSTEM=システム
+PREFS_MENU_TITLE=サイドメニュー
+PREFS_MENU_HINT=サイドメニューの構成を選びます。グループ表示メニューはすべての画面を折りたためるグループに並べ、設定は1つの項目にまとめます。クラシックメニューはサブメニュー付きの以前のルートメニューで、2バージョンの間残ります。このプログラムの設定ファイルにのみ保存されます。
+PREFS_MENU_GROUPED=グループ表示メニュー
+PREFS_MENU_CLASSIC=クラシックメニュー

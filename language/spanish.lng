@@ -2243,3 +2243,7 @@ NAV_SETTINGS_MINE=Lo mío
 NAV_SETTINGS_PEOPLE=Personas y avisos
 NAV_SETTINGS_CELL=Mi célula
 NAV_SETTINGS_SYSTEM=Sistema
+PREFS_MENU_TITLE=Menú lateral
+PREFS_MENU_HINT=Cómo se organiza el menú lateral. El menú agrupado muestra todas las pantallas en grupos que se pliegan, con la configuración como una sola entrada; el menú clásico es el menú raíz anterior con sus submenús y se mantendrá durante dos versiones. Se guarda solo en el fichero de configuración de este programa.
+PREFS_MENU_GROUPED=Menú agrupado
+PREFS_MENU_CLASSIC=Menú clásico

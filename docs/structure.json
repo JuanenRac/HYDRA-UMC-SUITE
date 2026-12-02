@@ -375,14 +375,14 @@
             "pt": "A navegação: menu raiz e submenus"
           },
           "tree_desc": {
-            "en": "The navigation: root menu and the Industrial / URTC / HYDRA-UMC submenus",
-            "es": "La navegación: menú raíz y submenús Industrial / URTC / HYDRA-UMC",
-            "de": "Die Navigation: Hauptmenü und Untermenüs Industrial / URTC / HYDRA-UMC",
-            "fr": "La navigation : menu racine et sous-menus Industrial / URTC / HYDRA-UMC",
-            "it": "La navigazione: menu radice e sottomenu Industrial / URTC / HYDRA-UMC",
-            "ja": "ナビゲーション: ルートメニューと Industrial / URTC / HYDRA-UMC サブメニュー",
-            "zh": "导航：根菜单和 Industrial / URTC / HYDRA-UMC 子菜单",
-            "pt": "A navegação: menu raiz e submenus Industrial / URTC / HYDRA-UMC"
+            "en": "The navigation: every screen in six groups, and the earlier root menu and submenus (classic menu)",
+            "es": "La navegación: todas las pantallas en seis grupos, y el menú raíz y los submenús anteriores (menú clásico)",
+            "de": "Die Navigation: alle Ansichten in sechs Gruppen, dazu das frühere Hauptmenü mit Untermenüs (klassisches Menü)",
+            "fr": "La navigation : tous les écrans en six groupes, et l'ancien menu racine avec ses sous-menus (menu classique)",
+            "it": "La navigazione: tutte le schermate in sei gruppi, e il precedente menu radice con i sottomenu (menu classico)",
+            "ja": "ナビゲーション: 6 つのグループにまとめた全画面と、以前のルートメニューとサブメニュー(クラシックメニュー)",
+            "zh": "导航：按六个分组排列的全部页面，以及之前的根菜单和子菜单（经典菜单）",
+            "pt": "A navegação: todos os ecrãs em seis grupos, e o menu raiz e os submenus anteriores (menu clássico)"
           }
         },
         {

@@ -2242,3 +2242,7 @@ NAV_SETTINGS_MINE=我的
 NAV_SETTINGS_PEOPLE=人员与通知
 NAV_SETTINGS_CELL=我的工作单元
 NAV_SETTINGS_SYSTEM=系统
+PREFS_MENU_TITLE=侧边菜单
+PREFS_MENU_HINT=选择侧边菜单的组织方式。分组菜单把所有页面放在可折叠的分组中，配置合并为一个入口；经典菜单是之前带子菜单的根菜单，将保留两个版本。仅保存在本程序的配置文件中。
+PREFS_MENU_GROUPED=分组菜单
+PREFS_MENU_CLASSIC=经典菜单

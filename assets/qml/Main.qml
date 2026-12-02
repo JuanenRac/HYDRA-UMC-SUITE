@@ -123,6 +123,8 @@ ApplicationWindow {
         property string label: ""
         property bool active: false
         property bool isCategory: false
+        // what the end of a category shows: an arrow for a submenu, a chevron that says folded or open for a group of the grouped menu
+        property string marker: "›"
         signal activated()
         Layout.fillWidth: true
         Layout.preferredHeight: 32
@@ -146,7 +148,7 @@ ApplicationWindow {
             }
             Text {
                 visible: navBtn.isCategory
-                text: "›"
+                text: navBtn.marker
                 color: window.muted
                 font.pixelSize: window.fs(14)
             }
@@ -665,9 +667,56 @@ ApplicationWindow {
                 anchors.margins: 10
                 spacing: 3
 
+                // The grouped menu: every screen in one list, in groups that fold (nothing is entered and left). The earlier menu below is kept as the
+                // "classic menu" of the Preferences.
+                Flickable {
+                    id: groupedMenu
+                    objectName: "groupedMenu"
+                    visible: !suiteBackend.classicMenu
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    contentWidth: width
+                    contentHeight: groupedColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    Component.onCompleted: Qt.callLater(function() { suiteBackend.navFitHeight(window.height) })
+                    ColumnLayout {
+                        id: groupedColumn
+                        width: groupedMenu.width
+                        spacing: 3
+                        Repeater {
+                            model: suiteBackend.navGroups
+                            delegate: ColumnLayout {
+                                id: groupBox
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 3
+                                NavButton {
+                                    objectName: "navGroup_" + groupBox.modelData.id
+                                    label: groupBox.modelData.label
+                                    isCategory: true
+                                    marker: groupBox.modelData.open ? "▾" : "▸"
+                                    onActivated: suiteBackend.toggleNavGroup(groupBox.modelData.id)
+                                }
+                                Repeater {
+                                    model: groupBox.modelData.open ? groupBox.modelData.entries : []
+                                    delegate: NavButton {
+                                        required property var modelData
+                                        objectName: "navEntry_" + modelData.id
+                                        label: modelData.label
+                                        active: modelData.active
+                                        onActivated: suiteBackend.navigatePanel(modelData.key)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Root page
                 ColumnLayout {
-                    visible: window.navPage === "root"
+                    visible: suiteBackend.classicMenu && window.navPage === "root"
                     Layout.fillWidth: true
                     spacing: 3
                     Repeater {
@@ -689,7 +738,7 @@ ApplicationWindow {
                 // back-to-root control nav_items.py's
                 // _build_submenu_page gives each one.
                 ColumnLayout {
-                    visible: window.navPage !== "root"
+                    visible: suiteBackend.classicMenu && window.navPage !== "root"
                     Layout.fillWidth: true
                     spacing: 3
                     NavButton { label: "‹ " + suiteBackend.uiText("NAV_BACK_TO_ROOT"); onActivated: window.navPage = "root" }
@@ -723,7 +772,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Item { Layout.fillHeight: true }
+                Item { visible: suiteBackend.classicMenu; Layout.fillHeight: true }
             }
         }
 
@@ -744,10 +793,61 @@ ApplicationWindow {
                 anchors.margins: 6
                 z: 10
             }
+            // "Group / Screen" and, on a tab of the configuration, the tabs in their four groups (the grouped menu only).
+            Column {
+                id: navHeader
+                objectName: "navHeader"
+                visible: !suiteBackend.classicMenu && suiteBackend.navTitle !== ""
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: 10
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                spacing: 6
+                Text {
+                    objectName: "navTitle"
+                    text: suiteBackend.navTitle
+                    color: window.muted
+                    font.family: "Bahnschrift"
+                    font.bold: true
+                    font.pixelSize: window.fs(11)
+                }
+                Repeater {
+                    model: suiteBackend.settingsTabs
+                    delegate: Flow {
+                        id: tabGroup
+                        required property var modelData
+                        width: navHeader.width
+                        spacing: 6
+                        Text {
+                            text: tabGroup.modelData.label
+                            color: window.cyan
+                            font.bold: true
+                            font.pixelSize: window.fs(10)
+                            height: 30
+                            verticalAlignment: Text.AlignVCenter
+                            rightPadding: 4
+                        }
+                        Repeater {
+                            model: tabGroup.modelData.tabs
+                            delegate: Button {
+                                required property var modelData
+                                objectName: "settingsTab_" + modelData.key
+                                text: modelData.label
+                                highlighted: modelData.active
+                                implicitHeight: 30
+                                onClicked: suiteBackend.navigatePanel(modelData.key)
+                            }
+                        }
+                    }
+                }
+            }
             Loader {
                 id: contentLoader
                 anchors.fill: parent
                 anchors.margins: 16
+                anchors.topMargin: navHeader.visible ? navHeader.y + navHeader.height + 8 : 16
                 enabled: !suiteBackend.settingsLocked
                 opacity: suiteBackend.settingsLocked ? 0.6 : 1.0
                 sourceComponent: {

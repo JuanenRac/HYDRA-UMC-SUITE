@@ -129,3 +129,21 @@ def settings_tabs(active_key: str, label: Callable[[str], str]) -> list[dict]:
         for group, tabs in nav_items.SETTINGS_GROUPS
     ]
 
+
+
+def path_to(panel_key: str, classic: bool, label: Callable[[str], str]) -> str:
+    """Where a screen is, up to the screen itself, as a guide names it: in the classic menu the section of the ecosystem block (or the submenu); in
+    the grouped menu the group and, for a tab of the configuration, "Group > Configuration"."""
+    if classic:
+        lists = (
+            (nav_items.HYDRAUMC_ECOSYSTEM_ITEMS, "NAV_SECTION_ECOSYSTEM"),
+            (nav_items.INDUSTRIAL_ITEMS, "NAV_CATEGORY_INDUSTRIAL"),
+            (nav_items.URTC_ITEMS, "NAV_CATEGORY_URTC"),
+            (nav_items.HYDRAUMC_ITEMS, "NAV_CATEGORY_HYDRA_UMC"),
+        )
+        return next((label(name) for items, name in lists if any(key == panel_key for _label, key in items)), "")
+    entry = nav_items.entry_of(panel_key)
+    if entry is None:
+        return ""
+    group = label(nav_items.GROUP_LABEL_KEYS[entry.group])
+    return f"{group} > {label(entry.label)}" if panel_key in nav_items.SETTINGS_TABS else group

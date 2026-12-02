@@ -14,6 +14,7 @@ from __future__ import annotations
 import unicodedata
 
 from hydra_suite.i18n import _
+from hydra_suite.panel_logic import nav_menu
 
 LEVELS = ("all", "basic", "advanced", "technical")
 CONFIG_KEY = "help_level"
@@ -34,6 +35,22 @@ TOPICS: tuple[tuple[str, str, int], ...] = (
     ("DETECTIONHEF", "technical", 3),
     ("UNKNOWN", "technical", 3),
 )
+
+
+#: The screen each guide opens first: the steps say where it is in the menu that is in use (the grouped menu or the classic one).
+TOPIC_SCREENS: dict[str, str] = {
+    "VERSIONS": "setup_versions",
+    "CHECKLIST": "setup_installation",
+    "REMOTE": "setup_remote",
+    "HISTORY": "setup_history",
+    "SECURITY": "setup_security",
+    "PUSH": "setup_notifications",
+    "SELFUPDATE": "updates",
+    "FLEETUPDATE": "updates",
+    "TOOLARMS": "admin_server",
+    "IDENTITY": "admin_server",
+    "DETECTIONHEF": "admin_server",
+}
 
 
 def level_from_config(config: object) -> str:
@@ -58,10 +75,10 @@ def normalize(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
-def screen_names() -> dict[str, str]:
-    """The names of the screens the steps mention, in the language of the interface."""
+def screen_names(where: str = "") -> dict[str, str]:
+    """The names of the screens the steps mention, in the language of the interface; `where` is what {eco} says (the section of the ecosystem when empty)."""
     return {
-        "eco": _("NAV_SECTION_ECOSYSTEM"),
+        "eco": where or _("NAV_SECTION_ECOSYSTEM"),
         "versions": _("DOCK_SETUP_VERSIONS"),
         "installation": _("DOCK_SETUP_INSTALLATION"),
         "security": _("DOCK_SETUP_SECURITY"),
@@ -73,14 +90,15 @@ def screen_names() -> dict[str, str]:
     }
 
 
-def topic_text(topic_id: str, steps: int) -> tuple[str, list[str]]:
-    """The question and the steps of a guide in the language of the interface."""
-    names = screen_names()
+def topic_text(topic_id: str, steps: int, classic: bool = False) -> tuple[str, list[str]]:
+    """The question and the steps of a guide in the language of the interface; the menu in use says where the screen is."""
+    screen = TOPIC_SCREENS.get(topic_id, "")
+    names = screen_names(nav_menu.path_to(screen, classic, _) if screen else "")
     question = _("HELP_" + topic_id + "_Q")
     return question, [_("HELP_" + topic_id + f"_S{n}", **names) for n in range(1, steps + 1)]
 
 
-def matching_topics(level: str, search: str) -> list[dict]:
+def matching_topics(level: str, search: str, classic: bool = False) -> list[dict]:
     """The guides of a level (all of them for "all") whose question or steps contain every word of the search."""
     level = level if level in LEVELS else "all"
     words = [normalize(word) for word in clean_search(search).split()]
@@ -88,17 +106,17 @@ def matching_topics(level: str, search: str) -> list[dict]:
     for topic_id, topic_level, steps in TOPICS:
         if level != "all" and topic_level != level:
             continue
-        question, lines = topic_text(topic_id, steps)
+        question, lines = topic_text(topic_id, steps, classic)
         haystack = normalize(question + " " + " ".join(lines))
         if all(word in haystack for word in words):
             found.append({"id": topic_id, "level": topic_level, "question": question, "steps": lines})
     return found
 
 
-def view(level: str, search: str, empty_view: dict) -> dict:
+def view(level: str, search: str, empty_view: dict, classic: bool = False) -> dict:
     """What the screen shows; `empty_view` is the generic view with every part the screen can draw."""
     level = level if level in LEVELS else "all"
-    shown = matching_topics(level, search)
+    shown = matching_topics(level, search, classic)
     result = dict(empty_view)
     result["parts"] = [{"id": item, "label": _("HELP_LEVEL_" + item.upper()), "selected": item == level} for item in LEVELS]
     result["search"] = {"placeholder": _("HELP_SEARCH"), "text": clean_search(search)}

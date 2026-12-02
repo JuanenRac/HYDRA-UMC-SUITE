@@ -18,6 +18,7 @@ from hydra_suite import i18n
 from hydra_suite import nav_items
 from hydra_suite.i18n import _
 from hydra_suite.panel_logic import help_levels as hl
+from hydra_suite.panel_logic import nav_menu
 from hydra_suite.panel_logic import setup_screens
 
 failures = 0
@@ -80,6 +81,15 @@ for topic_id, _level, steps in hl.TOPICS:
     question, lines = hl.topic_text(topic_id, steps)
     check(f"guide {topic_id} has its question and {steps} steps", (question != "HELP_" + topic_id + "_Q", len(lines)), (True, steps))
     check(f"guide {topic_id}: no step is left as a key or with a hole", [line for line in lines if line.startswith("HELP_") or re.search(r"\{\w+\}", line)], [])
+
+# the steps say where a screen is in the menu that is in use
+check("every guide that names a screen opens one that exists", all(key in nav_items.ALL_DOCK_KEYS for key in hl.TOPIC_SCREENS.values()) and set(hl.TOPIC_SCREENS) <= set(ids), True)
+check("in the grouped menu a tab of the configuration is under its group and Configuration", hl.topic_text("VERSIONS", 3)[1][0], _("HELP_VERSIONS_S1", **hl.screen_names(f"{_('NAV_GROUP_ADMIN')} > {_('NAV_SETTINGS')}")))
+check("in the classic menu it is under the section of the ecosystem", hl.topic_text("VERSIONS", 3, True)[1][0], _("HELP_VERSIONS_S1", **hl.screen_names(_("NAV_SECTION_ECOSYSTEM"))))
+check("a screen of the administration is under its group in the grouped menu", hl.topic_text("TOOLARMS", 3)[1][0], _("HELP_TOOLARMS_S1", **hl.screen_names(_("NAV_GROUP_ADMIN"))))
+check("a guide that opens no screen keeps the section of the ecosystem", hl.topic_text("UNKNOWN", 3), hl.topic_text("UNKNOWN", 3, True))
+check("no guide of either menu leaves a key or a hole", [(c, i) for c in (False, True) for i, _id in enumerate(ids) for line in hl.topic_text(ids[i], 3, c)[1] if line.startswith("HELP_") or re.search(r"\{\w+\}", line)], [])
+check("the path of a screen in each menu", (nav_menu.path_to("setup_help", False, _), nav_menu.path_to("setup_help", True, _), nav_menu.path_to("cnc", False, _), nav_menu.path_to("cnc", True, _), nav_menu.path_to("nope", False, _)), (f"{_('NAV_GROUP_ADMIN')} > {_('NAV_SETTINGS')}", _("NAV_SECTION_ECOSYSTEM"), _("NAV_GROUP_WORK"), _("NAV_CATEGORY_INDUSTRIAL"), ""))
 
 check("the Help is in the navigation and drawn by the generic screen", ("setup_help" in {k for _l, k in nav_items.SETUP_ITEMS}, "setup_help" in setup_screens.SCREEN_KEYS), (True, True))
 

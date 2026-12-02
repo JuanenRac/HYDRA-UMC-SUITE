@@ -120,8 +120,10 @@ for the payload size is a smaller wire format server-side.
 - **Jog controls, Overview, Server Browser, local trajectory point
   recorder** - all read/write against the real live state of whichever
   server is active.
-- **One Qt Quick interface** - a navigation sidebar and one content area for
-  all the panels (the earlier classic window with dockable `QDockWidget`s was
+- **One Qt Quick interface** - a navigation sidebar (every screen in one list
+  of six groups that fold, the configuration as one entry with its tabs in four
+  groups; the earlier root menu with its submenus is the classic menu of the
+  Preferences) and one content area for all the panels (the earlier classic window with dockable `QDockWidget`s was
   removed; floating and splitting panels is not offered). The application menu
   holds the language, the support bundle, the keyboard shortcuts and About.
 - **Reservations, safety limits and Live / Sim** - the controller id of this

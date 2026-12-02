@@ -133,6 +133,15 @@ check("the groups of the configuration carry their labels", [group["label"] for 
 # -- the same text in the language of the interface ---------------------------------------------------------------------------------
 check("a group is named in the language of the interface", (_("NAV_GROUP_OPERATE") != "NAV_GROUP_OPERATE", nav_menu.title("cnc", _).count(" / ")), (True, 1))
 
+# -- the interface draws the list ----------------------------------------------------------------------------------------------------
+qml = Path("assets/qml/Main.qml").read_text(encoding="utf-8")
+check("the interface draws the groups of the bridge and folds them with the headings", all(text in qml for text in ("suiteBackend.navGroups", "suiteBackend.toggleNavGroup(", "suiteBackend.navFitHeight(")), True)
+check("the entries open the screen the bridge names", "onActivated: suiteBackend.navigatePanel(modelData.key)" in qml, True)
+check("the earlier root menu and submenus are drawn only in the classic menu", (qml.count('visible: suiteBackend.classicMenu && window.navPage === "root"'), qml.count('visible: suiteBackend.classicMenu && window.navPage !== "root"')), (1, 1))
+check("the grouped menu is drawn unless the classic menu is chosen", 'visible: !suiteBackend.classicMenu' in qml, True)
+check("the title and the tabs of the configuration come from the bridge", all(text in qml for text in ("suiteBackend.navTitle", "suiteBackend.settingsTabs")), True)
+check("a tab of the configuration opens its screen", "onClicked: suiteBackend.navigatePanel(modelData.key)" in qml, True)
+
 # -- the eight languages ----------------------------------------------------------------------------------------------------------------
 KEYS = ["NAV_MENU", "NAV_SETTINGS", *nav.GROUP_LABEL_KEYS.values(), *nav.SETTINGS_GROUP_LABEL_KEYS.values()]
 
