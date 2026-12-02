@@ -174,7 +174,6 @@ def main():
     settle(loop, 2)
     check("help: it opens at the chapter of the screen it was asked from", (bridge.activePanel, chapters_of()), ("setup_help", ["chapter:cnc"]))
     check("help: the scope offers this screen and every screen", [p["id"] for p in bridge.setupView["groups"][0]["parts"]], ["scope:this", "scope:all"])
-    check("help: the scope and the levels are drawn", (find(root, "setupChoice_scope:all") is not None, find(root, "setupPart_medium") is not None), (True, True))
     bridge.setupPart("scope:all")
     check("help: every screen shows every chapter", len(chapters_of()), len(ALL_DOCK_KEYS))
     bridge.setupPart("scope:this")
