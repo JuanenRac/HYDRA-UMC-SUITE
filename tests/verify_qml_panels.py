@@ -166,6 +166,28 @@ def main():
     settle(loop)
     check("menu: and the grouped menu comes back", (bridge.classicMenu, saved_config[-1], find(root, "groupedMenu").property("visible")), (False, {"classic_menu": False}, True))
     check("menu: neither menu printed a QML warning or error", MESSAGES, [])
+
+    # --- the Help opens at the chapter of the screen it was asked from ---
+    chapters_of = lambda: [c["id"] for c in bridge.setupView["checks"] if c["id"].startswith("chapter:")]
+    bridge.navigatePanel("cnc")
+    bridge.openHelp()
+    settle(loop, 2)
+    check("help: it opens at the chapter of the screen it was asked from", (bridge.activePanel, chapters_of()), ("setup_help", ["chapter:cnc"]))
+    check("help: the scope offers this screen and every screen", [p["id"] for p in bridge.setupView["groups"][0]["parts"]], ["scope:this", "scope:all"])
+    check("help: the scope and the levels are drawn", (find(root, "setupChoice_scope:all") is not None, find(root, "setupPart_medium") is not None), (True, True))
+    bridge.setupPart("scope:all")
+    check("help: every screen shows every chapter", len(chapters_of()), len(ALL_DOCK_KEYS))
+    bridge.setupPart("scope:this")
+    bridge.setupPart("medium")
+    check("help: a level keeps in the configuration file and shows its sentence alone", (saved_config[-1], bridge.setupView["checks"][0]["hint"]), ({"help_level": "medium"}, _("HELP_CH_CNC_MEDIUM")))
+    bridge.setupPart("all")
+    bridge.openHelp()
+    check("help: opening it again on the Help keeps the screen it came from", chapters_of(), ["chapter:cnc"])
+    bridge.navigatePanel("overview")
+    bridge.navigatePanel("setup_help")
+    check("help: coming from another screen it opens at that one", chapters_of(), ["chapter:overview"])
+    check("help: the Help printed no QML warning or error", MESSAGES, [])
+    bridge.navigatePanel("overview")
     conn.role = "operator"
     bridge.securityChanged.emit()
     bridge.navigatePanel("overview")

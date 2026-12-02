@@ -3,10 +3,11 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 #
-# The Help by level, without any window toolkit: step-by-step guides for the Setup screens and the administration of the server, in three
-# levels (basic, advanced, technical) like the Help of HYDRA-UMC STUDIO, with a search box. The texts live in the language files
-# (HELP_<ID>_Q for the question and HELP_<ID>_S1..Sn for the steps); the names of the screens inside the steps come from the navigation, so
-# a guide never names a menu entry that is called something else. The level a person chooses is kept in the configuration file of the
+# The Help by level, without any window toolkit: one chapter for every screen (panel_logic/help_chapters.py) and step-by-step guides for the Setup
+# screens and the administration of the server, in four levels (basic, medium, advanced, technical) like the Help of HYDRA-UMC STUDIO, with a
+# search box. The Help opens at the chapter of the screen it was asked from, and "every screen" shows the whole book. The texts of the guides live
+# in the language files (HELP_<ID>_Q for the question and HELP_<ID>_S1..Sn for the steps); the names of the screens inside the steps come from the
+# navigation, so a guide never names a menu entry that is called something else. The level a person chooses is kept in the configuration file of the
 # program, and an unknown value there means "all levels". Every view is a plain dict that the one generic screen of the interface draws.
 # =============================================================================
 from __future__ import annotations
@@ -14,18 +15,20 @@ from __future__ import annotations
 import unicodedata
 
 from hydra_suite.i18n import _
-from hydra_suite.panel_logic import nav_menu
+from hydra_suite.panel_logic import help_chapters, nav_menu
 
-LEVELS = ("all", "basic", "advanced", "technical")
+LEVELS = ("all", "basic", "medium", "advanced", "technical")
+#: What the Help shows: the chapter of the screen it was asked from (with the guides that open that screen) or every chapter.
+SCOPES = ("this", "all")
 CONFIG_KEY = "help_level"
 MAX_SEARCH = 80
 
 #: The guides: (id, level, number of steps). The question and the steps are in the language files.
 TOPICS: tuple[tuple[str, str, int], ...] = (
     ("VERSIONS", "basic", 3),
-    ("CHECKLIST", "basic", 3),
-    ("REMOTE", "basic", 3),
     ("HISTORY", "basic", 3),
+    ("CHECKLIST", "medium", 3),
+    ("REMOTE", "medium", 3),
     ("SECURITY", "advanced", 3),
     ("PUSH", "advanced", 3),
     ("SELFUPDATE", "advanced", 3),
@@ -98,13 +101,15 @@ def topic_text(topic_id: str, steps: int, classic: bool = False) -> tuple[str, l
     return question, [_("HELP_" + topic_id + f"_S{n}", **names) for n in range(1, steps + 1)]
 
 
-def matching_topics(level: str, search: str, classic: bool = False) -> list[dict]:
-    """The guides of a level (all of them for "all") whose question or steps contain every word of the search."""
+def matching_topics(level: str, search: str, classic: bool = False, screen: str = "") -> list[dict]:
+    """The guides of a level (all of them for "all") whose question or steps contain every word of the search; with a screen, only the guides that open it."""
     level = level if level in LEVELS else "all"
     words = [normalize(word) for word in clean_search(search).split()]
     found = []
     for topic_id, topic_level, steps in TOPICS:
         if level != "all" and topic_level != level:
+            continue
+        if screen and TOPIC_SCREENS.get(topic_id) != screen:
             continue
         question, lines = topic_text(topic_id, steps, classic)
         haystack = normalize(question + " " + " ".join(lines))
@@ -113,14 +118,61 @@ def matching_topics(level: str, search: str, classic: bool = False) -> list[dict
     return found
 
 
-def view(level: str, search: str, empty_view: dict, classic: bool = False) -> dict:
-    """What the screen shows; `empty_view` is the generic view with every part the screen can draw."""
+def scope_from_config_value(value: object) -> str:
+    return value if isinstance(value, str) and value in SCOPES else "all"
+
+
+def matching_chapters(level: str, search: str, screen: str = "") -> list[dict]:
+    """The chapters whose title or shown levels contain every word of the search, in the order of the menu with the chapter of `screen` first; with a
+    screen asked for as the only one (see `view`), `only` is that chapter alone."""
     level = level if level in LEVELS else "all"
-    shown = matching_topics(level, search, classic)
+    words = [normalize(word) for word in clean_search(search).split()]
+    keys = help_chapters.chapter_ids()
+    if screen in keys:
+        keys = [screen] + [key for key in keys if key != screen]
+    found = []
+    for key in keys:
+        lines = help_chapters.lines(key, level)
+        heading = help_chapters.title(key)
+        haystack = normalize(heading + " " + " ".join(text for _level, text in lines))
+        if all(word in haystack for word in words):
+            found.append({"id": key, "title": heading, "lines": lines})
+    return found
+
+
+def view(level: str, search: str, empty_view: dict, classic: bool = False, screen: str = "", scope: str = "all") -> dict:
+    """What the screen shows; `empty_view` is the generic view with every part the screen can draw. `screen` is the screen the Help was asked from
+    (empty: from nowhere in particular); with the scope "this" only its chapter and the guides that open it are shown."""
+    level = level if level in LEVELS else "all"
+    screen = screen if screen in help_chapters.chapter_ids() else ""
+    scope = scope if scope in SCOPES else "all"
+    only_this = bool(screen) and scope == "this"
+    chapters = matching_chapters(level, search, screen)
+    if only_this:
+        chapters = [chapter for chapter in chapters if chapter["id"] == screen]
+    shown = matching_topics(level, search, classic, screen if only_this else "")
     result = dict(empty_view)
     result["parts"] = [{"id": item, "label": _("HELP_LEVEL_" + item.upper()), "selected": item == level} for item in LEVELS]
     result["search"] = {"placeholder": _("HELP_SEARCH"), "text": clean_search(search)}
-    result["checks"] = [
+    if screen:
+        result["groups"] = [{
+            "title": _("HELP_SCOPE_TITLE"),
+            "hint": "",
+            "parts": [
+                {"id": "scope:this", "label": _("HELP_SCOPE_THIS", screen=help_chapters.title(screen)), "selected": only_this},
+                {"id": "scope:all", "label": _("HELP_SCOPE_ALL"), "selected": not only_this},
+            ],
+        }]
+    checks = [
+        {
+            "id": "chapter:" + chapter["id"],
+            "state": "info",
+            "label": chapter["title"],
+            "hint": "\n".join(f"{_('HELP_LEVEL_' + item.upper())}: {text}" if level == "all" else text for item, text in chapter["lines"]),
+        }
+        for chapter in chapters
+    ]
+    checks += [
         {
             "id": topic["id"],
             "state": "info",
@@ -129,6 +181,7 @@ def view(level: str, search: str, empty_view: dict, classic: bool = False) -> di
         }
         for topic in shown
     ]
-    if not shown:
+    result["checks"] = checks
+    if not checks:
         result["note"] = _("HELP_NO_MATCH")
     return result

@@ -364,6 +364,7 @@ ApplicationWindow {
                             }
                         }
                         MenuItem { objectName: "menuGuidedTour"; visible: suiteBackend.toursEnabled; height: visible ? implicitHeight : 0; text: suiteBackend.welcomeTourLabel; onTriggered: suiteBackend.startTour("welcome") }
+                        MenuItem { objectName: "menuHelpScreen"; text: suiteBackend.uiText("MENU_HELP_SCREEN"); onTriggered: suiteBackend.openHelp() }
                         MenuItem { text: suiteBackend.uiText("BTN_EXPORT_DIAGNOSTICS"); onTriggered: diagnosticsDialog.open() }
                         MenuItem { text: suiteBackend.uiText("MENU_SHORTCUTS").replace("&", ""); onTriggered: shortcutsDialog.open() }
                         MenuItem { text: suiteBackend.uiText("MENU_ABOUT"); onTriggered: aboutDialog.open() }
