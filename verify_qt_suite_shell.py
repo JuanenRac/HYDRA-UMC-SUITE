@@ -1359,7 +1359,9 @@ def _run() -> None:
             assert qml_bridge.setupView["title"], key
         qml_bridge.navigatePanel("setup_installation")
         settle()
-        assert [c["state"] for c in qml_bridge.setupView["checks"]] == ["done", "done", "todo", "done"], qml_bridge.setupView["checks"]
+        checks = qml_bridge.setupView["checks"]
+        assert [c["state"] for c in checks[:4]] == ["done", "done", "todo", "done"], checks
+        assert [c["id"] for c in checks[4:]] == ["camera", "phone", "backup"] and [c["state"] for c in checks[5:]] == ["unknown", "unknown"], checks
         qml_bridge.navigatePanel("setup_versions")
         settle()
         assert len(qml_bridge.setupView["rows"]) == 2 and qml_bridge.setupView["facts"][1]["value"] == "1.2.3"
