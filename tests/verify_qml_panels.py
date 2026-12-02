@@ -29,7 +29,7 @@ from hydra_suite import access
 from hydra_suite.app import SuiteController
 from hydra_suite.i18n import _
 from hydra_suite.models import HydraState, ServerInfo
-from hydra_suite.nav_items import ALL_DOCK_KEYS
+from hydra_suite.nav_items import ALL_DOCK_KEYS, MENU, NAV_GROUPS
 from hydra_suite.net.client import AccessResult, HydraConnection
 
 failures = 0
@@ -122,6 +122,36 @@ def main():
         bridge.navigatePanel(key)
         settle(loop, 2)
     check("with a server: no panel printed a QML warning or error", MESSAGES, [])
+
+    # --- the grouped menu (what the bridge hands to the menu) ---
+    saved_config = []
+    qs.save_config = lambda updates: saved_config.append(updates) or True
+    bridge.navigatePanel("overview")
+    check("menu: the grouped menu is the default", bridge.classicMenu, False)
+    check("menu: an operator is offered the six groups", [g["id"] for g in bridge.navGroups], list(NAV_GROUPS))
+    check("menu: and two entries in Administration", [e["id"] for g in bridge.navGroups if g["id"] == "admin" for e in g["entries"]], ["logs", "settings"])
+    conn.role = "admin"
+    bridge.securityChanged.emit()
+    check("menu: an administrator is offered all of them", sum(len(g["entries"]) for g in bridge.navGroups), len(MENU))
+    check("menu: the screen shown is the active entry", [e["id"] for g in bridge.navGroups for e in g["entries"] if e["active"]], ["overview"])
+    check("menu: the title is Group / Screen", bridge.navTitle, f"{_('NAV_GROUP_OPERATE')} / {_('DOCK_OVERVIEW')}")
+    check("menu: no tabs of the configuration on a screen that is not one", bridge.settingsTabs, [])
+    bridge.navigatePanel("setup_help")
+    check("menu: the configuration shows its four groups of tabs on one of its tabs", [g["id"] for g in bridge.settingsTabs], ["mine", "people", "cell", "system"])
+    bridge.toggleNavGroup("work")
+    check("menu: pressing a heading folds the group and keeps it in the configuration file", ([g["open"] for g in bridge.navGroups if g["id"] == "work"], saved_config[-1]), ([False], {"nav_closed": ["work"]}))
+    bridge.toggleNavGroup("nothing")
+    check("menu: a heading that is no group changes nothing", len(saved_config), 1)
+    bridge.navigatePanel("cnc")
+    check("menu: opening a screen unfolds its group", [g["open"] for g in bridge.navGroups if g["id"] == "work"], [True])
+    bridge.navigatePanel("cnc")
+    check("menu: the configuration opens the tab that was open last", [e["key"] for g in bridge.navGroups for e in g["entries"] if e["id"] == "settings"], ["setup_help"])
+    bridge.navFitHeight(100)
+    check("menu: a choice that was kept is not replaced by the height of the window", [g["open"] for g in bridge.navGroups if g["id"] == "boards"], [True])
+    conn.role = "operator"
+    bridge.securityChanged.emit()
+    bridge.navigatePanel("overview")
+    settle(loop, 2)
 
     # --- the access bar ---
     bridge.navigatePanel("robot")
