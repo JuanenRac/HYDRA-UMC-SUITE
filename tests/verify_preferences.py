@@ -43,16 +43,19 @@ check("a text size grows and shrinks with the scale", [pf.scaled(10, p) for p in
 check("no text size ever goes below one pixel", all(pf.scaled(n, p) >= 1 for n in (0, 1, 2, 8) for p in pf.SCALES), True)
 check("the normal scale leaves every size as it is", [pf.scaled(n, 100) for n in (8, 9, 10, 11, 12, 16, 20)], [8, 9, 10, 11, 12, 16, 20])
 
-check("a choice of the screen is read", (pf.parse_choice("scale:115"), pf.parse_choice("level:basic"), pf.parse_choice("level:all")), (("scale", "115"), ("level", "basic"), ("level", "all")))
-BAD = ["", "scale", "scale:", "scale:abc", "scale:90", "scale:-100", "scale:115:1", "level:expert", "other:1", ":1", "scale: 100", None, 5, [], "level:basic:x"]
+check("a choice of the screen is read", (pf.parse_choice("scale:115"), pf.parse_choice("level:basic"), pf.parse_choice("level:all"), pf.parse_choice("menu:classic"), pf.parse_choice("menu:grouped")), (("scale", "115"), ("level", "basic"), ("level", "all"), ("menu", "classic"), ("menu", "grouped")))
+classic_view = pf.view(100, "all", setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), False, True)
+check("the grouped menu is the one selected unless the classic menu is chosen", ([p["id"] for p in pf.view(100, "all", setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"))["groups"][3]["parts"] if p["selected"]], [p["id"] for p in classic_view["groups"][3]["parts"] if p["selected"]]), (["menu:grouped"], ["menu:classic"]))
+check("the group of the menu has its own title and hint", (classic_view["groups"][3]["title"], classic_view["groups"][3]["hint"]), (_("PREFS_MENU_TITLE"), _("PREFS_MENU_HINT")))
+BAD = ["", "menu", "menu:", "menu:other", "menu:Grouped", "scale", "scale:", "scale:abc", "scale:90", "scale:-100", "scale:115:1", "level:expert", "other:1", ":1", "scale: 100", None, 5, [], "level:basic:x"]
 check("anything else is not a choice", [pf.parse_choice(c) for c in BAD], [None] * len(BAD))
 
 base = setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO")
 view = pf.view(115, "basic", base)
-check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2])
-check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off"])
+check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2])
+check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped"])
 check("each choice is a valid choice of the screen", all(pf.parse_choice(p["id"]) is not None for g in view["groups"] for p in g["parts"]), True)
-check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off"])
+check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped"])
 check("the note says there is no animation to reduce", view["note"], _("PREFS_NOTE"))
 check("the empty view is not changed", base["groups"], [])
 check("the view keeps every part the generic screen draws", set(base) <= set(view), True)
@@ -65,7 +68,7 @@ check("every text size goes through the scale", re.findall(r"font\.pixelSize: (?
 check("the scale is a property of the window, so a text is worked out again only when the scale changes", "readonly property real uiScale: suiteBackend.uiScaleFactor" in qml and "function fs(pixels)" in qml, True)
 
 # the eight languages
-KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE"]
+KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC"]
 
 
 def read(path):
@@ -91,7 +94,7 @@ check("the tours are off unless the configuration says exactly true", [pf.tours_
 check("the tours are kept under their own key", (pf.config_update_tours(True), pf.config_update_tours(False)), ({"tours": True}, {"tours": False}))
 check("a choice of the tours is read", (pf.parse_choice("tours:on"), pf.parse_choice("tours:off"), pf.parse_choice("tours:maybe"), pf.parse_choice("tours:")), (("tours", "on"), ("tours", "off"), None, None))
 tours_view = pf.view(100, "all", base, True)
-check("the view says the tours are on", [p["id"] for g in tours_view["groups"] for p in g["parts"] if p["selected"]][-1], "tours:on")
+check("the view says the tours are on", [p["id"] for p in tours_view["groups"][2]["parts"] if p["selected"]], ["tours:on"])
 check("the group of the tours has its own title and hint", (tours_view["groups"][2]["title"], tours_view["groups"][2]["hint"]), (_("PREFS_TOURS_TITLE"), _("PREFS_TOURS_HINT")))
 check("every tour has a card for every step, with its own sentences", [(tid, i, tr.card(tid, i)["title"] != "", not tr.card(tid, i)["title"].startswith("TOUR_"), not tr.card(tid, i)["body"].startswith("TOUR_")) for tid, n in tr.TOURS.items() for i in range(n)],
       [(tid, i, True, True, True) for tid, n in tr.TOURS.items() for i in range(n)])

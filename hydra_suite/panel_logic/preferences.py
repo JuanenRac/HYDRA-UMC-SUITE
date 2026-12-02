@@ -6,7 +6,7 @@
 # The Preferences screen, without any window toolkit: the scale of the interface and the level the Help opens at, the same two personal
 # preferences as the Preferences tab of HYDRA-UMC STUDIO that this program can honour. Both are kept in the configuration file of the program
 # (never sent to a server) and applied at once. The scale multiplies every text size of the interface; an unknown value in the configuration
-# means 100 %. The third preference of Studio, reduced animations, is not offered here because this interface has no animation to reduce.
+# means 100 %. The menu is the grouped one unless the classic menu is chosen (the earlier root menu with its submenus, kept for two versions). The third preference of Studio, reduced animations, is not offered here because this interface has no animation to reduce.
 # =============================================================================
 from __future__ import annotations
 
@@ -60,10 +60,12 @@ def parse_choice(choice: object) -> tuple[str, str] | None:
         return group, value
     if group == "tours" and value in ("on", "off"):
         return group, value
+    if group == "menu" and value in ("grouped", "classic"):
+        return group, value
     return None
 
 
-def view(percent: int, level: str, empty_view: dict, tours_on: bool = False) -> dict:
+def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, classic_menu: bool = False) -> dict:
     """What the screen shows."""
     percent = percent if percent in SCALES else DEFAULT_SCALE
     level = level if level in help_levels.LEVELS else "all"
@@ -83,6 +85,14 @@ def view(percent: int, level: str, empty_view: dict, tours_on: bool = False) -> 
             "title": _("PREFS_TOURS_TITLE"),
             "hint": _("PREFS_TOURS_HINT"),
             "parts": [{"id": "tours:on", "label": _("COMMON_YES"), "selected": tours_on}, {"id": "tours:off", "label": _("COMMON_NO"), "selected": not tours_on}],
+        },
+        {
+            "title": _("PREFS_MENU_TITLE"),
+            "hint": _("PREFS_MENU_HINT"),
+            "parts": [
+                {"id": "menu:grouped", "label": _("PREFS_MENU_GROUPED"), "selected": not classic_menu},
+                {"id": "menu:classic", "label": _("PREFS_MENU_CLASSIC"), "selected": classic_menu},
+            ],
         },
     ]
     result["note"] = _("PREFS_NOTE")

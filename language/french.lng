@@ -2243,3 +2243,7 @@ NAV_SETTINGS_MINE=Pour moi
 NAV_SETTINGS_PEOPLE=Personnes et avis
 NAV_SETTINGS_CELL=Ma cellule
 NAV_SETTINGS_SYSTEM=Système
+PREFS_MENU_TITLE=Menu latéral
+PREFS_MENU_HINT=La façon dont le menu latéral est organisé. Le menu groupé affiche tous les écrans en groupes repliables, avec la configuration en une seule entrée ; le menu classique est l'ancien menu racine avec ses sous-menus et sera conservé pendant deux versions. Enregistré seulement dans le fichier de configuration de ce programme.
+PREFS_MENU_GROUPED=Menu groupé
+PREFS_MENU_CLASSIC=Menu classique

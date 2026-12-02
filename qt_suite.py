@@ -399,8 +399,6 @@ class SuiteQtBridge(QObject):
     ) -> None:
         super().__init__()
         self.changed.connect(self._adminClientsChanged)  # a general change still updates the connection lists
-        self.changed.connect(self.navChanged)
-        self.securityChanged.connect(self.navChanged)  # an account that signs in or changes role changes the entries it is offered
         self.changed.connect(self._accessChanged)
         self.changed.connect(self.serversChanged)
         self.changed.connect(self.adminSwitchesChanged)
@@ -438,6 +436,10 @@ class SuiteQtBridge(QObject):
         self._nav_closed: list[str] | None = nav_menu.closed_from_config(load_config())
         self._nav_closed_kept = self._nav_closed is not None
         self._last_settings_tab = ""
+        # The menu is announced only when what it draws changed (the screen, the account's role, the choices, the language), not on every general change.
+        self._nav_sig = self._nav_signature()
+        self.changed.connect(self._nav_sync)
+        self.securityChanged.connect(self._nav_sync)
         self._connection_status = "disconnected"
 
         # -- Logs: an unbounded _all_entries plus a currently-matching-filter _displayed_entries, both appended to in O(1) per new
@@ -920,6 +922,15 @@ class SuiteQtBridge(QObject):
 
     # -- the grouped menu ---------------------------------------------------
 
+    def _nav_signature(self) -> tuple:
+        return (self._active_key, self.navIsAdmin, self._classic_menu, tuple(self._nav_closed or ()), self._last_settings_tab, current_language())
+
+    def _nav_sync(self) -> None:
+        signature = self._nav_signature()
+        if signature != self._nav_sig:
+            self._nav_sig = signature
+            self.navChanged.emit()
+
     @Property(bool, notify=navChanged)
     def classicMenu(self) -> bool:
         """Whether the earlier root menu with its submenus is used instead of the grouped menu (the Preferences)."""
@@ -956,7 +967,7 @@ class SuiteQtBridge(QObject):
         self._nav_closed = closed
         self._nav_closed_kept = True
         save_config(nav_menu.config_update_closed(closed))
-        self.navChanged.emit()
+        self._nav_sync()
 
     @Slot(int)
     def navFitHeight(self, height: int) -> None:
@@ -967,7 +978,7 @@ class SuiteQtBridge(QObject):
         closed = nav_menu.default_closed(height, sizes, nav_items.group_of(self._active_key))
         if closed != (self._nav_closed or []):
             self._nav_closed = closed
-            self.navChanged.emit()
+            self._nav_sync()
 
     def _poller_gates(self) -> dict[str, list]:
         """The panel each poller belongs to: it only runs while that panel is the
@@ -2688,10 +2699,10 @@ class SuiteQtBridge(QObject):
             return {}
         if key == "setup_preferences":
             # personal preferences need no server
-            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on)
+            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu)
         if key == "setup_help":
             # the guides need no server
-            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"))
+            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu)
         if conn is None:
             return setup_screens.no_server_view(key, _("LBL_ES_NO_ACTIVE_SERVER"))
         admin = conn.is_admin is True and conn.login_ok is True
@@ -3208,6 +3219,10 @@ class SuiteQtBridge(QObject):
                 if not self._tours_on and self._tour_id:
                     self._tour_id = ""  # turning the tours off closes a tour that is open
                 self.tourChanged.emit()
+            elif group == "menu":
+                self._classic_menu = value == "classic"
+                save_config(nav_menu.config_update_classic(self._classic_menu))
+                self._nav_sync()
             elif group == "scale":
                 self._ui_scale = int(value)
                 save_config(preferences.config_update_scale(self._ui_scale))

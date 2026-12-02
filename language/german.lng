@@ -2243,3 +2243,7 @@ NAV_SETTINGS_MINE=Persönlich
 NAV_SETTINGS_PEOPLE=Personen und Meldungen
 NAV_SETTINGS_CELL=Meine Zelle
 NAV_SETTINGS_SYSTEM=System
+PREFS_MENU_TITLE=Seitenmenü
+PREFS_MENU_HINT=Wie das Seitenmenü aufgebaut ist. Das gruppierte Menü zeigt alle Ansichten in einklappbaren Gruppen, die Konfiguration als ein Eintrag; das klassische Menü ist das frühere Hauptmenü mit Untermenüs und bleibt zwei Versionen lang erhalten. Nur in der Konfigurationsdatei dieses Programms gespeichert.
+PREFS_MENU_GROUPED=Gruppiertes Menü
+PREFS_MENU_CLASSIC=Klassisches Menü

@@ -2242,3 +2242,7 @@ NAV_SETTINGS_MINE=Mine
 NAV_SETTINGS_PEOPLE=People and notices
 NAV_SETTINGS_CELL=My cell
 NAV_SETTINGS_SYSTEM=System
+PREFS_MENU_TITLE=Side menu
+PREFS_MENU_HINT=How the side menu is organised. The grouped menu lists every screen in groups that fold, with the configuration as one entry; the classic menu is the earlier root menu with its submenus and is kept for two versions. Kept in the configuration file of this program only.
+PREFS_MENU_GROUPED=Grouped menu
+PREFS_MENU_CLASSIC=Classic menu
