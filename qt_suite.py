@@ -99,6 +99,7 @@ from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
+from hydra_suite.panel_logic import nav_menu
 from hydra_suite.panel_logic import submitted_models
 from hydra_suite.panel_logic import totp as totp_panel
 from hydra_suite.panel_logic import users as users_panel
@@ -159,6 +160,7 @@ QML_PATH = Path(__file__).resolve().parent / "assets" / "qml" / "Main.qml"
 
 # The navigation (root menu and the three submenus) lives in hydra_suite/nav_items.py; the bridge offers exactly those panels
 # (tests/verify_qt_suite_shell.py checks it).
+from hydra_suite import nav_items
 from hydra_suite.nav_items import (
     HYDRAUMC_ECOSYSTEM_ITEMS,
     HYDRAUMC_ITEMS,
@@ -333,6 +335,8 @@ class SuiteQtBridge(QObject):
     _accessChanged = Signal()
     _ecoHealthChanged = Signal()
     tourChanged = Signal()
+    # The grouped menu (which groups are folded, the entries offered to this account, the tabs of the configuration).
+    navChanged = Signal()
     # The section "HYDRA-UMC updates" of the Updates screen: the table, the job and the confirmation have a signal of their own.
     selfUpdateChanged = Signal()
     # The part "every program installed on this machine" of the Updates screen has a signal of its own, too.
@@ -395,6 +399,8 @@ class SuiteQtBridge(QObject):
     ) -> None:
         super().__init__()
         self.changed.connect(self._adminClientsChanged)  # a general change still updates the connection lists
+        self.changed.connect(self.navChanged)
+        self.securityChanged.connect(self.navChanged)  # an account that signs in or changes role changes the entries it is offered
         self.changed.connect(self._accessChanged)
         self.changed.connect(self.serversChanged)
         self.changed.connect(self.adminSwitchesChanged)
@@ -427,6 +433,11 @@ class SuiteQtBridge(QObject):
         self._rack_preview_id = "rack1"
 
         self._active_key = "overview"
+        # The grouped menu: whether the earlier menu is used, which groups are folded (None until a person folds one) and the tab of the configuration open last.
+        self._classic_menu = nav_menu.classic_from_config(load_config())
+        self._nav_closed: list[str] | None = nav_menu.closed_from_config(load_config())
+        self._nav_closed_kept = self._nav_closed is not None
+        self._last_settings_tab = ""
         self._connection_status = "disconnected"
 
         # -- Logs: an unbounded _all_entries plus a currently-matching-filter _displayed_entries, both appended to in O(1) per new
@@ -907,6 +918,57 @@ class SuiteQtBridge(QObject):
     def activePanel(self) -> str:
         return self._active_key
 
+    # -- the grouped menu ---------------------------------------------------
+
+    @Property(bool, notify=navChanged)
+    def classicMenu(self) -> bool:
+        """Whether the earlier root menu with its submenus is used instead of the grouped menu (the Preferences)."""
+        return self._classic_menu
+
+    @Property(bool, notify=navChanged)
+    def navIsAdmin(self) -> bool:
+        """Whether the account of the active server is an administrator: only then the grouped menu offers the administration entries."""
+        conn = self._controller.active_connection
+        return conn is not None and conn.is_admin is True
+
+    @Property("QVariantList", notify=navChanged)
+    def navGroups(self) -> list[dict[str, object]]:
+        """The groups of the grouped menu with their entries (see panel_logic/nav_menu.py)."""
+        closed = self._nav_closed if self._nav_closed is not None else []
+        return nav_menu.build_groups(self._active_key, closed, self.navIsAdmin, _, self._last_settings_tab)
+
+    @Property(str, notify=navChanged)
+    def navTitle(self) -> str:
+        """"Group / Screen" of the screen shown; empty in the classic menu."""
+        return "" if self._classic_menu else nav_menu.title(self._active_key, _)
+
+    @Property("QVariantList", notify=navChanged)
+    def settingsTabs(self) -> list[dict[str, object]]:
+        """The tabs of the configuration in their four groups while one of them is on screen (the grouped menu only)."""
+        return [] if self._classic_menu else nav_menu.settings_tabs(self._active_key, _)
+
+    @Slot(str)
+    def toggleNavGroup(self, group: str) -> None:
+        """A heading of the grouped menu was pressed: fold or unfold the group and keep the choice in the configuration file."""
+        if group not in nav_items.NAV_GROUPS:
+            return
+        closed = nav_menu.toggled(self._nav_closed or [], group)
+        self._nav_closed = closed
+        self._nav_closed_kept = True
+        save_config(nav_menu.config_update_closed(closed))
+        self.navChanged.emit()
+
+    @Slot(int)
+    def navFitHeight(self, height: int) -> None:
+        """The height of the window, to choose which groups start folded when no choice was ever kept."""
+        if self._nav_closed_kept or height <= 0:
+            return
+        sizes = nav_menu.group_sizes(self.navIsAdmin)
+        closed = nav_menu.default_closed(height, sizes, nav_items.group_of(self._active_key))
+        if closed != (self._nav_closed or []):
+            self._nav_closed = closed
+            self.navChanged.emit()
+
     def _poller_gates(self) -> dict[str, list]:
         """The panel each poller belongs to: it only runs while that panel is the
         one on screen, so the server is not asked for what nobody looks at."""
@@ -934,6 +996,10 @@ class SuiteQtBridge(QObject):
     def navigatePanel(self, key: str) -> None:
         if key != self._active_key:
             self._active_key = key
+            if key in nav_items.SETTINGS_TABS:
+                self._last_settings_tab = key
+            if self._nav_closed:
+                self._nav_closed = nav_menu.opened_for(self._nav_closed, key)  # opening a screen unfolds its group (not kept)
             self._apply_poller_gates()
             if key == "admin_clients":
                 asyncio.ensure_future(self._refresh_admin_clients())
