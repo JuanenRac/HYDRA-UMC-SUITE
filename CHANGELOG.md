@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Next steps in the installation screen:** the first-run checklist of the Setup menu now lists seven steps (the server answers, a controller, a robot, two-step sign-in, a camera assigned to a robot, the phone and a copy of the settings), says what asks for attention (the server does not answer, robots without a connection) and lets the next step be put off for a day or marked as not applicable, kept in this program's own configuration file only. What the server does not report yet (the phone and the copy of the settings) is shown as not known and counted neither as done nor as pending. The same rules as the next steps of Studio. In the eight languages, with a new headless check. Nothing here changes the machine.
+
 - **The update of everything installed works with the root helper of the device:** the confirmation asks for its six-digit one-time code while the device says it needs one and sends the identifier of the look, a program that keeps an earlier version has a Go back button, and the reasons and failures of the signed packages have their sentences in the eight languages. Tests added.
 
 ## [0.8.1.0] - STOP button always reachable

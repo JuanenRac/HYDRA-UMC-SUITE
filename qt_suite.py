@@ -98,7 +98,7 @@ from hydra_suite.panel_logic import flasher as flasher_logic
 from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
-from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, preferences, tool_arms, twin_feed, watch_notice
+from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import submitted_models
 from hydra_suite.panel_logic import totp as totp_panel
 from hydra_suite.panel_logic import users as users_panel
@@ -884,6 +884,7 @@ class SuiteQtBridge(QObject):
         self._setup_failure = ""
         self._setup_busy = False
         self._setup_second_factor: bool | None = None
+        self._next_steps_hidden: dict = next_steps.hidden_from_config(load_config())  # the steps put off, kept in the configuration file
         self._setup_keys: dict | None = None
         self._setup_push: dict | None = None
         self._setup_allow_rotation = False
@@ -2631,7 +2632,7 @@ class SuiteQtBridge(QObject):
         if key == "setup_versions":
             return setup_screens.versions_view(__version__, self._setup_info, self._setup_installed, self._setup_failure)
         if key == "setup_installation":
-            return setup_screens.installation_view(self._setup_info, self._setup_second_factor, self._setup_failure)
+            return setup_screens.installation_view(self._setup_info, self._setup_second_factor, self._setup_failure, self._next_steps_extra())
         if key == "setup_security":
             view = setup_screens.security_view(self._setup_second_factor, self._setup_keys, admin, self._setup_failure, self._setup_allow_rotation, self._setup_notice, self._setup_notice_ok)
             return view
@@ -3072,6 +3073,31 @@ class SuiteQtBridge(QObject):
     def setupBusy(self) -> bool:
         return self._setup_busy
 
+    def _next_steps_extra(self) -> dict:
+        """What the installation screen needs besides the server's own information: the cameras that watch a robot, the robots without a connection,
+        what the person put off and the time. A list of the fleet that is not known is None, never zero."""
+        state = self._controller.active_state
+        active = state.active_controller if state is not None else None
+        known = self._setup_info is not None and active is not None
+        return {
+            "cameras": sum(1 for camera in active.cameras if camera.assigned_robot_id is not None) if known else None,
+            "robots_offline": sum(1 for robot in active.robots if not robot.online) if known else None,
+            "hidden": self._next_steps_hidden,
+            "now": int(time.time()),
+        }
+
+    def _put_off_step(self, button_id: str) -> None:
+        """"Later", "does not apply" and "show again" of the installation screen: kept in this program's configuration file only."""
+        action, _sep, step_id = button_id.partition(":")
+        if action in next_steps.KINDS:
+            self._next_steps_hidden = next_steps.hide(self._next_steps_hidden, step_id, action, int(time.time()))
+        elif action == "show":
+            self._next_steps_hidden = next_steps.restore(self._next_steps_hidden, step_id)
+        else:
+            return
+        save_config(next_steps.config_update_hidden(self._next_steps_hidden))
+        self.changed.emit()
+
     @Slot(str)
     def setupButton(self, button_id: str) -> None:
         """A button of the active Setup screen. The key rotation and "close all" are confirmed by the screen before they get here."""
@@ -3081,6 +3107,8 @@ class SuiteQtBridge(QObject):
             asyncio.ensure_future(self._refresh_setup(self._active_key))
         elif button_id == "rotate" and self._active_key == "setup_security" and self._setup_allow_rotation:
             asyncio.ensure_future(self._rotate_setup_key())
+        elif self._active_key == "setup_installation" and button_id.partition(":")[0] in (*next_steps.KINDS, "show"):
+            self._put_off_step(button_id)
         elif button_id == "close_all" and self._active_key == "setup_remote":
             self._set_remote_access(setup_screens.close_all_setting)
 
