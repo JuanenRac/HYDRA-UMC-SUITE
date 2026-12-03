@@ -8512,6 +8512,8 @@ ApplicationWindow {
                                     model: safetyBody.typeNames
                                     delegate: CheckBox {
                                         id: typeBox
+                                        required property var modelData
+                                        required property int index
                                         objectName: "motionType_" + typeBox.modelData
                                         text: suiteBackend.uiText(safetyBody.typeKeys[typeBox.index])
                                         checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.allowedTypes.indexOf(typeBox.modelData) >= 0
@@ -8526,6 +8528,8 @@ ApplicationWindow {
                                 model: safetyBody.presetNames
                                 delegate: RowLayout {
                                     id: tcpRow
+                                    required property var modelData
+                                    required property int index
                                     spacing: 8
                                     Text { text: suiteBackend.uiText(safetyBody.presetKeys[tcpRow.index]); color: window.muted; Layout.preferredWidth: 120 }
                                     TextField {
