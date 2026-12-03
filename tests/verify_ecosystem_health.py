@@ -42,12 +42,14 @@ from hydra_suite.panel_logic import ecosystem_health as eh
 from hydra_suite.panel_logic import server_security as sec
 
 failures = 0
+failed: list = []  # printed again at the end: a test runner that cuts the middle of the output still shows which checks failed
 
 
 def check(label, actual, expected):
     global failures
     if actual != expected:
         print(f"FAIL {label}: expected {expected!r}, got {actual!r}")
+        failed.append(f"{label}: expected {expected!r}, got {actual!r}"[:400])
         failures += 1
     else:
         print(f"ok   {label}")
@@ -1303,6 +1305,8 @@ def main():
     fleet_update_logic(loop)
     fleet_update_screen(loop, server.server_address[1])
     server.shutdown()
+    for line in failed:
+        print("FAILED CHECK", line)
     print("FAILURES:", failures)
     return 1 if failures else 0
 
