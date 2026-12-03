@@ -199,6 +199,16 @@ def failure_code_for(status: int, server_code: str | None) -> str:
 
 # --- safety limits ------------------------------------------------------------------------------------------
 
+#: The presets of the motion request of version 2.0, from the slowest to the fastest, and the motion types the server takes.
+MOTION_PRESETS = ("slow", "medium", "fast")
+MOTION_TYPES = ("joint", "jog", "home", "stop_ramp")
+#: The ceiling of the speed of the tool that no file and no request can pass (mm/s); the server reports the same number.
+MOTION_TCP_HARD_MM_S = 250
+
+
+def _default_motion_tcp() -> dict[str, float]:
+    return {"slow": 50.0, "medium": 150.0, "fast": 250.0}
+
 
 @dataclass
 class SafetyLimits:
@@ -214,6 +224,13 @@ class SafetyLimits:
     require_controller_id: bool = False
     # How often a stream of jog commands is written to the audit record, in seconds (0 leaves the stream out).
     audit_motion_interval_s: int = 10
+    # The motion request of version 2.0: off as shipped; the highest preset allowed (slow until the owner raises it), the preset used when a request names
+    # none, the types it takes and the ceiling of the speed of the tool of each preset.
+    motion_enabled: bool = False
+    motion_max_preset: str = "slow"
+    motion_default_preset: str = "slow"
+    motion_allowed_types: list[str] = field(default_factory=lambda: list(MOTION_TYPES))
+    motion_tcp_mm_s: dict[str, float] = field(default_factory=_default_motion_tcp)
 
 
 @dataclass
@@ -281,6 +298,18 @@ def _read_limits(raw: object, fallback: SafetyLimits) -> SafetyLimits:
             value = _positive(entry.get("bedMaxC")) if isinstance(entry, dict) else None
             if name and value is not None:
                 bed_models[name] = value
+    motion_raw = raw.get("motion") if isinstance(raw.get("motion"), dict) else {}
+    presets_raw = motion_raw.get("presets") if isinstance(motion_raw.get("presets"), dict) else {}
+    motion_tcp = dict(fallback.motion_tcp_mm_s)
+    for name in MOTION_PRESETS:
+        entry = presets_raw.get(name)
+        value = _positive(entry.get("tcp_speed_limit_mm_s")) if isinstance(entry, dict) else None
+        if value is not None and value <= MOTION_TCP_HARD_MM_S:
+            motion_tcp[name] = value
+    types_raw = motion_raw.get("allowedTypes")
+    motion_types = list(fallback.motion_allowed_types)
+    if isinstance(types_raw, list):
+        motion_types = list(dict.fromkeys(t for t in types_raw if isinstance(t, str) and t in MOTION_TYPES))
     return SafetyLimits(
         arm_required=jog["armRequired"] if isinstance(jog.get("armRequired"), bool) else fallback.arm_required,
         arm_ttl_ms=_positive(jog.get("armTtlMs")) or fallback.arm_ttl_ms,
@@ -291,6 +320,11 @@ def _read_limits(raw: object, fallback: SafetyLimits) -> SafetyLimits:
         bed_models=bed_models,
         require_controller_id=claims["requireControllerId"] if isinstance(claims.get("requireControllerId"), bool) else fallback.require_controller_id,
         audit_motion_interval_s=fallback.audit_motion_interval_s if audit_interval is None else audit_interval,
+        motion_enabled=motion_raw.get("enabled") is True,
+        motion_max_preset=motion_raw["maxPreset"] if motion_raw.get("maxPreset") in MOTION_PRESETS else fallback.motion_max_preset,
+        motion_default_preset=motion_raw["defaultPreset"] if motion_raw.get("defaultPreset") in MOTION_PRESETS else fallback.motion_default_preset,
+        motion_allowed_types=motion_types,
+        motion_tcp_mm_s=motion_tcp,
     )
 
 
@@ -467,6 +501,75 @@ def build_patch(form: dict, hard: HardLimits) -> dict:
     }
 
 
+def _rank(preset: object) -> int:
+    return MOTION_PRESETS.index(preset) if preset in MOTION_PRESETS else 0
+
+
+def build_motion_patch(form: dict) -> dict:
+    """The `motion` part of PUT /api/admin/safety-limits from the motion form (enabled, maxPreset, defaultPreset, allowedTypes and tcp: the ceiling of the
+    speed of the tool of each preset as text). A ceiling is a number above 0 and at most 250, and a faster preset never has a lower ceiling than a slower one.
+    Returns {"ok": True, "patch": {...}} or {"ok": False, "problem": "number" | "range" | "motion_order" | "motion_default_above_max", "field": name}."""
+
+    def fail(problem: str, field_name: str) -> dict:
+        return {"ok": False, "problem": problem, "field": field_name}
+
+    tcp: dict[str, float] = {}
+    typed = form.get("tcp") if isinstance(form.get("tcp"), dict) else {}
+    for name in MOTION_PRESETS:
+        value, problem = _number(typed.get(name, ""), MOTION_TCP_HARD_MM_S)
+        if problem or value is None:
+            return fail(problem or "number", f"motion.{name}")
+        tcp[name] = value
+    if tcp["slow"] > tcp["medium"] or tcp["medium"] > tcp["fast"]:
+        return fail("motion_order", "motion.tcp")
+    if _rank(form.get("defaultPreset")) > _rank(form.get("maxPreset")):
+        return fail("motion_default_above_max", "motion.defaultPreset")
+    allowed = form.get("allowedTypes") if isinstance(form.get("allowedTypes"), (list, tuple)) else []
+    return {
+        "ok": True,
+        "patch": {
+            "enabled": bool(form.get("enabled", False)),
+            "maxPreset": form.get("maxPreset") if form.get("maxPreset") in MOTION_PRESETS else "slow",
+            "defaultPreset": form.get("defaultPreset") if form.get("defaultPreset") in MOTION_PRESETS else "slow",
+            "allowedTypes": [t for t in MOTION_TYPES if t in allowed],
+            "presets": {name: {"tcp_speed_limit_mm_s": tcp[name]} for name in MOTION_PRESETS},
+        },
+    }
+
+
+def build_full_patch(form: dict, hard: HardLimits) -> dict:
+    """`build_patch` plus the motion section when the form has one (a form without it, from an older screen, sends no motion)."""
+    built = build_patch(form, hard)
+    if not built["ok"] or not isinstance(form.get("motion"), dict):
+        return built
+    motion = build_motion_patch(form["motion"])
+    if not motion["ok"]:
+        return motion
+    built["patch"]["motion"] = motion["patch"]
+    return built
+
+
+def motion_lowers_protection(before: dict, after: dict) -> bool:
+    """Whether the motion form `after` lowers the protection against `before`: turning the feature on, a higher highest preset, one more type or a higher
+    ceiling of the speed of the tool."""
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return False
+    if not before.get("enabled") and after.get("enabled"):
+        return True
+    if _rank(after.get("maxPreset")) > _rank(before.get("maxPreset")):
+        return True
+    if any(t not in (before.get("allowedTypes") or []) for t in after.get("allowedTypes") or []):
+        return True
+    old, new = before.get("tcp") or {}, after.get("tcp") or {}
+    for name in MOTION_PRESETS:
+        try:
+            if float(str(new.get(name, "0")).strip() or 0) > float(str(old.get(name, "0")).strip() or 0):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def _raised_text(before: object, after: object) -> bool:
     """A text field raised or emptied (an emptied limit falls back to the default, which may be higher)."""
     b, a = str(before).strip(), str(after).strip()
@@ -501,7 +604,7 @@ def lowers_protection(before: dict, after: dict) -> bool:
             continue
         if any(_raised_text(row.get(f, ""), now.get(f, "")) for f in fields):
             return True
-    return False
+    return motion_lowers_protection(before.get("motion"), after.get("motion"))
 
 
 def changed_only(base: dict, new: dict) -> dict:
@@ -536,6 +639,13 @@ def form_from_limits(limits: SafetyLimits) -> dict:
         "defaultMaxAmount": show(limits.jog_default_amount),
         "defaultMaxAbsolute": show(limits.jog_default_absolute),
         "defaultBedMaxC": show(limits.bed_default_c),
+        "motion": {
+            "enabled": limits.motion_enabled,
+            "maxPreset": limits.motion_max_preset,
+            "defaultPreset": limits.motion_default_preset,
+            "allowedTypes": list(limits.motion_allowed_types),
+            "tcp": {name: show(limits.motion_tcp_mm_s.get(name)) for name in MOTION_PRESETS},
+        },
         "rows": [
             {
                 "model": key,

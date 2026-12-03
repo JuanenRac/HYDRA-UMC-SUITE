@@ -1761,6 +1761,7 @@ class SuiteQtBridge(QObject):
             "bedMaxC": hard.bed_max_c,
             "auditMotionMinS": hard.audit_motion_min_s,
             "auditMotionMaxS": hard.audit_motion_max_s,
+            "motionTcpMaxMmS": access.MOTION_TCP_HARD_MM_S,
         }
 
     @Property(int, notify=securityChanged)
@@ -1800,13 +1801,13 @@ class SuiteQtBridge(QObject):
             return
         # From QML the form arrives as a JavaScript value; from Python (a check) as a dict.
         values = form.toVariant() if hasattr(form, "toVariant") else form
-        built = access.build_patch(dict(values), conn.safety.hard)
+        built = access.build_full_patch(dict(values), conn.safety.hard)
         if not built["ok"]:
             self._safety_error = _(f"MSG_SAFETY_PROBLEM_{str(built['problem']).upper()}", field=built.get("field", ""))
             self.securityChanged.emit()
             return
         # Only what the person changed is sent, so a value they did not touch is never written over the server's.
-        base = access.build_patch(access.form_from_limits(conn.safety.limits), conn.safety.hard)
+        base = access.build_full_patch(access.form_from_limits(conn.safety.limits), conn.safety.hard)
         patch = access.changed_only(base["patch"], built["patch"]) if base["ok"] else built["patch"]
         if not patch:
             self._safety_message = _("MSG_SAFETY_NOTHING_CHANGED")
