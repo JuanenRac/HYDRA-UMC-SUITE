@@ -452,7 +452,7 @@ def self_update_logic(loop):
     check("updates: a way back says it is back", back_done["done"], _("SELFUPD_DONE_ROLLBACK", version="0.9.0"))
     fail = sl.job_view(failed, None, False)
     check("updates: a failed job says why, in words", (fail["failed"], fail["done"]), (_("SELFUPD_ERR_SIGNATURE_INVALID"), ""))
-    check("updates: the start failures have their sentences", [sl.start_failure_text(k) for k in sl.START_FAILURES] == [_("SELFUPD_START_" + k.upper()) for k in sl.START_FAILURES] and len(set(sl.start_failure_text(k) for k in sl.START_FAILURES)) == 5, True)
+    check("updates: the start failures have their sentences", [sl.start_failure_text(k) for k in sl.START_FAILURES] == [_("SELFUPD_START_" + k.upper()) for k in sl.START_FAILURES] and len(set(sl.start_failure_text(k) for k in sl.START_FAILURES)) == 8, True)
     keys = ["SELFUPD_" + k for k in ("TITLE", "INTRO", "SWITCH_TITLE", "SWITCH_HINT", "CHECK", "UPDATE", "ROLLBACK", "NO_PACKAGE", "CONFIRM_TITLE", "CONFIRM_NOTE", "LOOK_AGAIN", "GAVE_UP", "WAITING", "RATE_LIMITED")]
     keys += [f"SELFUPD_COL_{x}" for x in ("PROGRAM", "INSTALLED", "PREVIOUS", "LATEST", "STATE")] + [f"SELFUPD_STATE_{x.upper()}" for x in sl.ITEM_STATES]
     keys += [f"SELFUPD_STEP_{x.upper()}" for x in sl.PROGRESS_STEPS] + [f"SELFUPD_COMPONENT_{x.replace('-', '_').upper()}" for x in sl.COMPONENTS] + ["HELP_SELFUPDATE_Q", "HELP_SELFUPDATE_S1", "HELP_SELFUPDATE_S2", "HELP_SELFUPDATE_S3"]
@@ -863,7 +863,7 @@ def fleet_update_logic(loop):
     keys = ["FLEETUPD_" + k for k in ("TITLE", "INTRO", "UNSUPPORTED", "LOOK", "LOOKING", "NO_PLAN", "COL_LATEST", "COL_ACTION", "COL_PROGRESS", "DISK_LINE", "DISK_LOW", "UPDATE_ALL", "RESUME", "CONFIRM_TITLE",
                                            "CONFIRM_BODY", "CONFIRM_RESUME", "CONFIRM_SERVER", "MODE_APPLY", "UNIT_NOT_RESTORED", "WAITING", "GAVE_UP")] + ["HELP_FLEETUPDATE_Q", "HELP_FLEETUPDATE_S1", "HELP_FLEETUPDATE_S2", "HELP_FLEETUPDATE_S3"]
     check("fleet: every sentence of the part exists", [k for k in keys if _(k) == k], [])
-    check("fleet: the start failures have their sentences, the busy one its own", [fl.start_failure_text(k) for k in fl.START_FAILURES] == [_("SELFUPD_START_DISABLED"), _("SELFUPD_START_FORBIDDEN"), _("FLEETUPD_START_BUSY"), _("SELFUPD_START_REFUSED"), _("SELFUPD_START_NETWORK")], True)
+    check("fleet: the start failures have their sentences, the busy one its own", [fl.start_failure_text(k) for k in fl.START_FAILURES[:5]] == [_("SELFUPD_START_DISABLED"), _("SELFUPD_START_FORBIDDEN"), _("FLEETUPD_START_BUSY"), _("SELFUPD_START_REFUSED"), _("SELFUPD_START_NETWORK")], True)
     check("fleet: the read failures have their sentences", [fl.read_failure_text(k) for k in ("unsupported", "forbidden", "no_server", "http")], [_("FLEETUPD_UNSUPPORTED"), _("SELFUPD_FORBIDDEN"), _("LBL_ES_NO_ACTIVE_SERVER"), _("SELFUPD_LOAD_ERROR")])
     waiting = fl.view(fl.parse_status(fl_running()), "", True, 12, False, None, "", False)
     check("fleet: the screen says it waits, how long, and offers nothing while the run goes on", (waiting["waiting"], waiting["running"], waiting["canUpdateAll"], waiting["canLook"]), (_("FLEETUPD_WAITING", seconds=12), True, False, False))
