@@ -8251,6 +8251,26 @@ ApplicationWindow {
                     rows[index] = Object.assign({}, rows[index], patch)
                     edit({ rows: rows })
                 }
+                // The motion request of version 2.0 (off as shipped): its own section of the form.
+                readonly property var presetNames: ["slow", "medium", "fast"]
+                readonly property var presetKeys: ["LBL_SAFETY_PRESET_SLOW", "LBL_SAFETY_PRESET_MEDIUM", "LBL_SAFETY_PRESET_FAST"]
+                readonly property var typeNames: ["joint", "jog", "home", "stop_ramp"]
+                readonly property var typeKeys: ["LBL_SAFETY_TYPE_JOINT", "LBL_SAFETY_TYPE_JOG", "LBL_SAFETY_TYPE_HOME", "LBL_SAFETY_TYPE_STOP_RAMP"]
+                function editMotion(patch) {
+                    edit({ motion: Object.assign({}, safetyBody.form.motion, patch) })
+                }
+                function editMotionTcp(name, value) {
+                    var tcp = Object.assign({}, safetyBody.form.motion.tcp)
+                    tcp[name] = value
+                    editMotion({ tcp: tcp })
+                }
+                function toggleMotionType(name, on) {
+                    var list = safetyBody.form.motion.allowedTypes.slice()
+                    var at = list.indexOf(name)
+                    if (on && at < 0) list.push(name)
+                    if (!on && at >= 0) list.splice(at, 1)
+                    editMotion({ allowedTypes: list })
+                }
                 Connections {
                     target: suiteBackend
                     function onSecurityChanged() {
@@ -8442,6 +8462,82 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                        }
+                    }
+                    Card {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: motionColumn.implicitHeight + 28
+                        ColumnLayout {
+                            id: motionColumn
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+                            Text { text: suiteBackend.uiText("GROUP_SAFETY_MOTION"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            CheckBox {
+                                objectName: "motionEnabledBox"
+                                text: suiteBackend.uiText("LBL_SAFETY_MOTION_ENABLED")
+                                checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.enabled === true
+                                onToggled: safetyBody.editMotion({ enabled: checked })
+                                palette.windowText: window.textPrimary
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_ENABLED"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            RowLayout {
+                                spacing: 8
+                                Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_MAX_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
+                                ComboBox {
+                                    objectName: "motionMaxPresetBox"
+                                    model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
+                                    currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.maxPreset)
+                                    onActivated: function(index) { safetyBody.editMotion({ maxPreset: safetyBody.presetNames[index] }) }
+                                    Layout.preferredWidth: 160
+                                }
+                            }
+                            RowLayout {
+                                spacing: 8
+                                Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_DEFAULT_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
+                                ComboBox {
+                                    objectName: "motionDefaultPresetBox"
+                                    model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
+                                    currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.defaultPreset)
+                                    onActivated: function(index) { safetyBody.editMotion({ defaultPreset: safetyBody.presetNames[index] }) }
+                                    Layout.preferredWidth: 160
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_TYPES"); color: window.muted }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Repeater {
+                                    model: safetyBody.typeNames
+                                    delegate: CheckBox {
+                                        id: typeBox
+                                        objectName: "motionType_" + typeBox.modelData
+                                        text: suiteBackend.uiText(safetyBody.typeKeys[typeBox.index])
+                                        checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.allowedTypes.indexOf(typeBox.modelData) >= 0
+                                        onToggled: safetyBody.toggleMotionType(typeBox.modelData, checked)
+                                        palette.windowText: window.textPrimary
+                                    }
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_TYPES"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_TCP"); color: window.muted }
+                            Repeater {
+                                model: safetyBody.presetNames
+                                delegate: RowLayout {
+                                    id: tcpRow
+                                    spacing: 8
+                                    Text { text: suiteBackend.uiText(safetyBody.presetKeys[tcpRow.index]); color: window.muted; Layout.preferredWidth: 120 }
+                                    TextField {
+                                        objectName: "motionTcp_" + tcpRow.modelData
+                                        text: safetyBody.form.motion === undefined ? "" : safetyBody.form.motion.tcp[tcpRow.modelData]
+                                        onTextEdited: safetyBody.editMotionTcp(tcpRow.modelData, text)
+                                        Layout.preferredWidth: 130; color: window.textPrimary
+                                        background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
+                                    }
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_EVIDENCE"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
                     }
                     RowLayout {
