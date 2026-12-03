@@ -142,6 +142,13 @@ check("a search finds a chapter by its title", chapter_ids(hl.view("all", "vacuu
 check("a search finds a chapter only by what it says at the shown level", (chapter_ids(hl.view("basic", "sha-256", base)), chapter_ids(hl.view("advanced", "sha-256", base))), ([], ["chapter:audit_record"]))
 check("the scope kept is read as this or all", (hl.scope_from_config_value("this"), hl.scope_from_config_value("all"), hl.scope_from_config_value("x"), hl.scope_from_config_value(None)), ("this", "all", "all", "all"))
 
+# reading aloud: the buttons exist only when the person turned it on
+check("without the voice the Help has no reading buttons", hl.view("all", "", base, False, "cnc", "this")["buttons"], [])
+spoken = hl.view("all", "", base, False, "cnc", "this", True, False)
+check("with the voice the Help offers to read and to stop, stop only while it reads", ([(b["id"], b["enabled"]) for b in spoken["buttons"]], [(b["id"], b["enabled"]) for b in hl.view("all", "", base, False, "cnc", "this", True, True)["buttons"]]), ([("speak", True), ("stop_speaking", False)], [("speak", False), ("stop_speaking", True)]))
+check("there is nothing to read when nothing matches", [(b["id"], b["enabled"]) for b in hl.view("all", "zzzzqqqq", base, False, "", "all", True, False)["buttons"]], [("speak", False), ("stop_speaking", False)])
+check("what is read is each title and what it says", hl.speakable_text([{"label": "T", "hint": "a"}, {"label": "U", "hint": "b"}]), "T\na\nU\nb")
+
 # the eight languages
 KEYS = ["DOCK_SETUP_HELP", "HELP_TITLE", "HELP_INTRO", "HELP_SEARCH", "HELP_NO_MATCH", "MENU_HELP_SCREEN", "HELP_SCOPE_TITLE", "HELP_SCOPE_THIS", "HELP_SCOPE_ALL"]
 KEYS += [f"HELP_LEVEL_{lv.upper()}" for lv in hl.LEVELS] + ["HELP_TECH_ROUTES", "HELP_TECH_LOCAL", "HELP_TECH_ADMIN", "HELP_TECH_SETTINGS", "HELP_TECH_POLL"]

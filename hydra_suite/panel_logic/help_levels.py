@@ -118,6 +118,11 @@ def matching_topics(level: str, search: str, classic: bool = False, screen: str 
     return found
 
 
+def speakable_text(checks: list[dict]) -> str:
+    """What the Help reads aloud for the chapters and guides shown: each title, then what it says."""
+    return "\n".join(f"{item['label']}\n{item['hint']}" for item in checks)
+
+
 def scope_from_config_value(value: object) -> str:
     return value if isinstance(value, str) and value in SCOPES else "all"
 
@@ -140,7 +145,7 @@ def matching_chapters(level: str, search: str, screen: str = "") -> list[dict]:
     return found
 
 
-def view(level: str, search: str, empty_view: dict, classic: bool = False, screen: str = "", scope: str = "all") -> dict:
+def view(level: str, search: str, empty_view: dict, classic: bool = False, screen: str = "", scope: str = "all", voice_on: bool = False, speaking: bool = False) -> dict:
     """What the screen shows; `empty_view` is the generic view with every part the screen can draw. `screen` is the screen the Help was asked from
     (empty: from nowhere in particular); with the scope "this" only its chapter and the guides that open it are shown."""
     level = level if level in LEVELS else "all"
@@ -182,6 +187,12 @@ def view(level: str, search: str, empty_view: dict, classic: bool = False, scree
         for topic in shown
     ]
     result["checks"] = checks
+    if voice_on:
+        # reading aloud is an extra the person turned on in the Preferences; the buttons exist only then
+        result["buttons"] = [
+            {"id": "speak", "label": _("HELP_SPEAK"), "enabled": bool(checks) and not speaking, "danger": False, "confirm": ""},
+            {"id": "stop_speaking", "label": _("HELP_STOP_SPEAKING"), "enabled": speaking, "danger": False, "confirm": ""},
+        ]
     if not checks:
         result["note"] = _("HELP_NO_MATCH")
     return result

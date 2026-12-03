@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from hydra_suite.i18n import _
-from hydra_suite.panel_logic import help_levels
+from hydra_suite.panel_logic import help_levels, read_aloud
 
 #: The scales offered, in percent of the normal size.
 SCALES = (85, 100, 115, 130, 150)
@@ -62,10 +62,14 @@ def parse_choice(choice: object) -> tuple[str, str] | None:
         return group, value
     if group == "menu" and value in ("grouped", "classic"):
         return group, value
+    if group == "voice" and value in ("on", "off"):
+        return group, value
+    if group == "speed" and value in read_aloud.SPEEDS:
+        return group, value
     return None
 
 
-def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, classic_menu: bool = False) -> dict:
+def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, classic_menu: bool = False, voice_on: bool = False, speed: str = "normal") -> dict:
     """What the screen shows."""
     percent = percent if percent in SCALES else DEFAULT_SCALE
     level = level if level in help_levels.LEVELS else "all"
@@ -93,6 +97,16 @@ def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, cla
                 {"id": "menu:grouped", "label": _("PREFS_MENU_GROUPED"), "selected": not classic_menu},
                 {"id": "menu:classic", "label": _("PREFS_MENU_CLASSIC"), "selected": classic_menu},
             ],
+        },
+        {
+            "title": _("PREFS_VOICE_TITLE"),
+            "hint": _("PREFS_VOICE_HINT"),
+            "parts": [{"id": "voice:on", "label": _("COMMON_YES"), "selected": voice_on}, {"id": "voice:off", "label": _("COMMON_NO"), "selected": not voice_on}],
+        },
+        {
+            "title": _("PREFS_SPEED_TITLE"),
+            "hint": "",
+            "parts": [{"id": f"speed:{item}", "label": _("PREFS_SPEED_" + item.upper()), "selected": item == (speed if speed in read_aloud.SPEEDS else read_aloud.DEFAULT_SPEED)} for item in read_aloud.SPEEDS],
         },
     ]
     result["note"] = _("PREFS_NOTE")

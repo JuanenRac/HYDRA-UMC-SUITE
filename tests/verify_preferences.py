@@ -17,6 +17,7 @@ sys.path.insert(0, ".")
 from hydra_suite import nav_items
 from hydra_suite.i18n import _
 from hydra_suite.panel_logic import help_levels
+from hydra_suite.panel_logic import read_aloud
 from hydra_suite.panel_logic import preferences as pf
 from hydra_suite.panel_logic import setup_screens
 
@@ -52,10 +53,10 @@ check("anything else is not a choice", [pf.parse_choice(c) for c in BAD], [None]
 
 base = setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO")
 view = pf.view(115, "basic", base)
-check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2])
-check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped"])
+check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2, 2, 3])
+check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped", "voice:off", "speed:normal"])
 check("each choice is a valid choice of the screen", all(pf.parse_choice(p["id"]) is not None for g in view["groups"] for p in g["parts"]), True)
-check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped"])
+check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped", "voice:off", "speed:normal"])
 check("the note says there is no animation to reduce", view["note"], _("PREFS_NOTE"))
 check("the empty view is not changed", base["groups"], [])
 check("the view keeps every part the generic screen draws", set(base) <= set(view), True)
@@ -68,7 +69,7 @@ check("every text size goes through the scale", re.findall(r"font\.pixelSize: (?
 check("the scale is a property of the window, so a text is worked out again only when the scale changes", "readonly property real uiScale: suiteBackend.uiScaleFactor" in qml and "function fs(pixels)" in qml, True)
 
 # the eight languages
-KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC"]
+KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC", "PREFS_VOICE_TITLE", "PREFS_VOICE_HINT", "PREFS_SPEED_TITLE", "PREFS_SPEED_SLOW", "PREFS_SPEED_NORMAL", "PREFS_SPEED_FAST", "HELP_SPEAK", "HELP_STOP_SPEAKING"]
 
 
 def read(path):
@@ -105,6 +106,27 @@ check("a step outside the tour is the nearest one, and a tour that does not exis
 check("the tour of a screen is found by its key", (tr.tour_for_screen("ecosystem_health"), tr.tour_for_screen("setup_help")), ("health", None))
 check("the start entries have their own labels", (tr.start_label("welcome"), tr.start_label("health")), (_("TOUR_START"), _("TOUR_START_SCREEN")))
 check("every sentence of the tours exists", all(_(k) != k for k in ["TOUR_START", "TOUR_START_SCREEN", "TOUR_CLOSE", "TOUR_BACK", "TOUR_NEXT", "TOUR_FINISH", "TOUR_NEVER", "TOUR_STEP", "TOUR_KEYS", "PREFS_TOURS_TITLE", "PREFS_TOURS_HINT"]), True)
+
+# reading the Help aloud: off by default, the speed one of three, long texts cut at the ends of sentences
+ra = read_aloud
+check("reading aloud is off unless the configuration says exactly true", [ra.enabled_from_config(c) for c in ({}, {"read_aloud": False}, {"read_aloud": 1}, {"read_aloud": "yes"}, None, [], "x")], [False] * 7)
+check("reading aloud is on when the configuration says true", ra.enabled_from_config({"read_aloud": True}), True)
+check("the speed is one of three and an unknown one means normal", ([ra.speed_from_config({"read_aloud_speed": s}) for s in ra.SPEEDS], [ra.speed_from_config(c) for c in ({}, {"read_aloud_speed": "x"}, {"read_aloud_speed": 2}, None)]), (list(ra.SPEEDS), ["normal"] * 4))
+check("each choice is kept under its own key", (ra.config_update_enabled(True), ra.config_update_speed("fast"), ra.config_update_speed("warp")), ({"read_aloud": True}, {"read_aloud_speed": "fast"}, {"read_aloud_speed": "normal"}))
+check("the speeds are ordered and inside the range of the voice", (ra.QT_RATES["slow"] < ra.QT_RATES["normal"] < ra.QT_RATES["fast"], all(-1 <= v <= 1 for v in ra.QT_RATES.values())), (True, True))
+check("every language of the interface has a locale for its voice", sorted(ra.LOCALES), sorted(["english", "spanish", "german", "french", "italian", "japanese", "chinese", "portuguese"]))
+check("an unknown language is read as English", ra.locale_for("klingon"), "en_US")
+check("the numbering meant for the eye is not read", ra.speakable("1. Open it.\n2) Press Save.\n\n3. Done"), "Open it. Press Save. Done.")
+long_text = "One short sentence. " + ("A very long sentence without any stop " * 12).strip() + ". Last one."
+pieces = ra.chunk_text(long_text, 60)
+check("a long text is cut into pieces no longer than the limit, losing only spaces", (all(len(p) <= 60 for p in pieces), "".join(pieces).replace(" ", "") == long_text.replace(" ", "")), (True, True))
+check("a short text is one piece, an empty text none", (ra.chunk_text("Just this."), ra.chunk_text("   ")), (["Just this."], []))
+check("a text in Japanese is cut at its own full stops", ra.chunk_text("一つ目の文です。二つ目の文です。", 10), ["一つ目の文です。", "二つ目の文です。"])
+check("a limit that is not positive does not loop", ra.chunk_text("abc", 0), ["a", "b", "c"])
+check("the pieces of a text of the Help are read in order", ra.pieces_of("Title\n1. First step.\n2. Second step."), ["Title. First step. Second step."])
+voice_view = pf.view(100, "all", setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), False, False, True, "fast")
+check("the Preferences offer the voice and the three speeds, the chosen ones selected", ([p["id"] for g in voice_view["groups"][4:] for p in g["parts"] if p["selected"]], [len(g["parts"]) for g in voice_view["groups"][4:]]), (["voice:on", "speed:fast"], [2, 3]))
+check("a choice of the voice and of the speed is read", (pf.parse_choice("voice:on"), pf.parse_choice("speed:slow"), pf.parse_choice("voice:maybe"), pf.parse_choice("speed:warp")), (("voice", "on"), ("speed", "slow"), None, None))
 
 print(f"FAILURES: {failures}")
 sys.exit(1 if failures else 0)
