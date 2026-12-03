@@ -174,6 +174,21 @@ def sentences():
     check("the navigation has no screen that is not drawn", {k for _l, k in nav_items.SETUP_ITEMS}, set(ss.SCREEN_KEYS))
 
 
+def eyes():
+    qml = (ROOT / "assets" / "qml" / "Main.qml").read_text(encoding="utf-8")
+    plain = [n + 1 for n, line in enumerate(qml.splitlines()) if re.search(r"echoMode:\s*TextInput\.Password\s*$", line)]
+    check("no password field of the window hides without an eye", plain, [])
+    check("every hidden field has its own eye", len(re.findall(r"echoMode: (pwEye\d+)\.revealed \? TextInput\.Normal : TextInput\.Password", qml)), len(re.findall(r"EyeButton \{ id: pwEye\d+ \}", qml)))
+    check("the eye is a shared component that starts hidden and toggles", all(t in qml for t in ("component EyeButton: ToolButton", "property bool revealed: false", "onClicked: revealed = !revealed")), True)
+    english = {}
+    for lng in sorted(LANGUAGE_FOLDER.glob("*.lng")):
+        words = dict(line.split("=", 1) for line in lng.read_text(encoding="utf-8").splitlines() if line.startswith(("COMMON_SHOW_PASSWORD=", "COMMON_HIDE_PASSWORD=")))
+        check(f"{lng.name} words the two labels of the eye", sorted(words), ["COMMON_HIDE_PASSWORD", "COMMON_SHOW_PASSWORD"])
+        if lng.name == "english.lng":
+            english = words
+        else:
+            check(f"{lng.name} translates them", all(words[k] != english.get(k) for k in words), True)
+
 def main() -> int:
     reading()
     installation()
@@ -182,6 +197,7 @@ def main() -> int:
     notifications()
     history()
     sentences()
+    eyes()
     print("FAILURES:", failures)
     return 1 if failures else 0
 

@@ -15,6 +15,19 @@ import QtQuick.Layouts
 import QtQuick.VectorImage
 
 ApplicationWindow {
+    // The eye of a password field: it sits inside the field, shows what was typed on a press and hides it again on the next; its label says what the next press does.
+    component EyeButton: ToolButton {
+        property bool revealed: false
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        text: revealed ? "\uD83D\uDE48" : "\uD83D\uDC41"
+        flat: true
+        focusPolicy: Qt.TabFocus
+        Accessible.name: suiteBackend.uiText(revealed ? "COMMON_HIDE_PASSWORD" : "COMMON_SHOW_PASSWORD")
+        ToolTip.visible: hovered
+        ToolTip.text: Accessible.name
+        onClicked: revealed = !revealed
+    }
     id: window
     width: 1920
     height: 1080
@@ -403,7 +416,9 @@ ApplicationWindow {
                 TextField {
                     id: credentialsPasswordField
                     Layout.fillWidth: true
-                    echoMode: TextInput.Password
+                    echoMode: pwEye1.revealed ? TextInput.Normal : TextInput.Password
+                    rightPadding: 44
+                    EyeButton { id: pwEye1 }
                     color: window.textPrimary
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
@@ -941,7 +956,9 @@ ApplicationWindow {
                 TextField {
                     id: passField
                     placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
-                    echoMode: TextInput.Password
+                    echoMode: pwEye2.revealed ? TextInput.Normal : TextInput.Password
+                    rightPadding: 44
+                    EyeButton { id: pwEye2 }
                     color: window.textPrimary
                     Layout.preferredWidth: 110
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
@@ -2481,7 +2498,9 @@ ApplicationWindow {
                                     id: stopKeyField
                                     objectName: "securityStopKeyField"
                                     Layout.preferredWidth: 260
-                                    echoMode: TextInput.Password
+                                    echoMode: pwEye3.revealed ? TextInput.Normal : TextInput.Password
+                                    rightPadding: 44
+                                    EyeButton { id: pwEye3 }
                                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                                     maximumLength: 256
                                 }
@@ -3725,7 +3744,9 @@ ApplicationWindow {
                             id: totpPasswordField
                             objectName: "totpPasswordField"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye4.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye4 }
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
@@ -6447,7 +6468,9 @@ ApplicationWindow {
                             TextField {
                                 id: ipPassField
                                 Layout.fillWidth: true
-                                echoMode: TextInput.Password
+                                echoMode: pwEye5.revealed ? TextInput.Normal : TextInput.Password
+                                rightPadding: 44
+                                EyeButton { id: pwEye5 }
                                 text: camCard.modelData.ipPassword
                                 onEditingFinished: suiteBackend.setCameraField(camCard.modelData.id, "ip_password", text)
                             }
@@ -8675,7 +8698,9 @@ ApplicationWindow {
                             id: usersChangePassword
                             objectName: "usersChangePassword"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye6.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye6 }
                             placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
@@ -8715,7 +8740,9 @@ ApplicationWindow {
                             id: usersNewPassword
                             objectName: "usersNewPassword"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye7.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye7 }
                             placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
