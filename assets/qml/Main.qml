@@ -4974,6 +4974,7 @@ ApplicationWindow {
             boundsBehavior: Flickable.StopAtBounds
             property var su: suiteBackend.selfUpdateView
             property var fu: suiteBackend.fleetUpdateView
+            property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
                 if (mark === "now") return window.cyan
@@ -5031,6 +5032,72 @@ ApplicationWindow {
                 Repeater {
                     model: suiteBackend.extras.updateResult.errors || []
                     delegate: Text { required property var modelData; text: modelData; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+
+                // -- The switches of the server that decide whether updating is possible and what is asked first. Not shown by a server that does not carry them. --
+                ColumnLayout {
+                    objectName: "updateSwitchesCard"
+                    visible: updatesRoot.sw.loaded === true
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 6
+                    Text { objectName: "updateSwitchesTitle"; text: updatesRoot.sw.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { text: updatesRoot.sw.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Repeater {
+                        model: updatesRoot.sw.switches || []
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 2
+                            CheckBox {
+                                objectName: "updateSwitch_" + modelData.key
+                                text: modelData.title
+                                palette.windowText: window.textPrimary
+                                checked: modelData.on === true
+                                onToggled: suiteBackend.setUpdateSwitch(modelData.key, checked)
+                            }
+                            Text { text: modelData.hint; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Text { text: updatesRoot.sw.secondsLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            objectName: "updateSwitchSeconds"
+                            text: updatesRoot.sw.seconds || ""
+                            maximumLength: 4
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            Layout.preferredWidth: 90
+                            onTextEdited: suiteBackend.setUpdateSwitchSeconds(text)
+                        }
+                        Button { objectName: "updateSwitchSecondsSave"; text: updatesRoot.sw.saveLabel || ""; enabled: updatesRoot.sw.canSaveSeconds === true; onClicked: suiteBackend.saveUpdateSwitchSeconds() }
+                        Text { text: updatesRoot.sw.secondsRange || ""; color: "#556070"; font.pixelSize: window.fs(10) }
+                    }
+                    Rectangle {
+                        objectName: "updateSwitchConfirm"
+                        visible: (updatesRoot.sw.confirm || "") !== ""
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: updateSwitchConfirmColumn.implicitHeight + 20
+                        color: "transparent"
+                        border.width: 1
+                        border.color: window.amber
+                        ColumnLayout {
+                            id: updateSwitchConfirmColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 10
+                            spacing: 6
+                            Text { text: updatesRoot.sw.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                            Text { objectName: "updateSwitchConfirmText"; text: updatesRoot.sw.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            RowLayout {
+                                spacing: 8
+                                Button { objectName: "updateSwitchConfirmYes"; text: updatesRoot.sw.confirmYes || ""; onClicked: suiteBackend.confirmUpdateSwitch() }
+                                Button { objectName: "updateSwitchConfirmNo"; text: updatesRoot.sw.confirmNo || ""; onClicked: suiteBackend.cancelUpdateSwitch() }
+                            }
+                        }
+                    }
+                    Text { objectName: "updateSwitchMessage"; visible: (updatesRoot.sw.message || "") !== ""; text: updatesRoot.sw.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 }
 
                 // -- The programs of the machine against their newest signed release. It only looks until the switch is turned on (off by default). --
@@ -5105,10 +5172,34 @@ ApplicationWindow {
                         Text { text: updatesRoot.su.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
                         Text { objectName: "selfUpdateConfirmText"; text: updatesRoot.su.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: updatesRoot.su.confirmNote || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.su.needsPassword === true || updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.su.needsPassword === true; text: updatesRoot.su.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: suProofPassword
+                            objectName: "suProofPassword"
+                            visible: updatesRoot.su.needsPassword === true
+                            echoMode: pwEyeSu.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeSu }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: suProofCode
+                            objectName: "suProofCode"
+                            visible: updatesRoot.su.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
                         RowLayout {
                             spacing: 8
-                            Button { objectName: "selfUpdateConfirmYes"; text: updatesRoot.su.confirmYes || ""; onClicked: suiteBackend.confirmSelfUpdate() }
-                            Button { objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: suiteBackend.cancelSelfUpdate() }
+                            Button {
+                                objectName: "selfUpdateConfirmYes"
+                                text: updatesRoot.su.confirmYes || ""
+                                enabled: (updatesRoot.su.needsPassword !== true || suProofPassword.text.length > 0) && (updatesRoot.su.needsAccountCode !== true || suProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmSelfUpdateWithProof(suProofPassword.text, suProofCode.text); suProofPassword.clear(); suProofCode.clear() }
+                            }
+                            Button { objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: { suProofPassword.clear(); suProofCode.clear(); suiteBackend.cancelSelfUpdate() } }
                         }
                     }
                 }
@@ -5227,6 +5318,7 @@ ApplicationWindow {
                 }
                 Text { objectName: "fleetUpdateDisk"; visible: (updatesRoot.fu.disk || "") !== ""; text: updatesRoot.fu.disk || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "fleetUpdateDiskLow"; visible: (updatesRoot.fu.diskLow || "") !== ""; text: updatesRoot.fu.diskLow || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "fleetUpdateSigned"; visible: (updatesRoot.fu.signedLine || "") !== ""; text: updatesRoot.fu.signedLine || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "fleetUpdateMode"; visible: (updatesRoot.fu.mode || "") !== ""; text: updatesRoot.fu.mode || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Card {
                     objectName: "fleetUpdateConfirm"
@@ -5253,10 +5345,34 @@ ApplicationWindow {
                             validator: RegularExpressionValidator { regularExpression: /[0-9]{0,6}/ }
                             Layout.preferredWidth: 140
                         }
+                        Text { visible: updatesRoot.fu.needsPassword === true || updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.fu.needsPassword === true; text: updatesRoot.fu.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: fuProofPassword
+                            objectName: "fuProofPassword"
+                            visible: updatesRoot.fu.needsPassword === true
+                            echoMode: pwEyeFu.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeFu }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: fuProofCode
+                            objectName: "fuProofCode"
+                            visible: updatesRoot.fu.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
                         RowLayout {
                             spacing: 8
-                            Button { objectName: "fleetUpdateConfirmYes"; text: updatesRoot.fu.confirmYes || ""; enabled: updatesRoot.fu.needsCode !== true || fleetUpdateCode.text.length === 6; onClicked: { suiteBackend.confirmFleetUpdate(fleetUpdateCode.text); fleetUpdateCode.clear() } }
-                            Button { objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); suiteBackend.cancelFleetUpdate() } }
+                            Button {
+                                objectName: "fleetUpdateConfirmYes"
+                                text: updatesRoot.fu.confirmYes || ""
+                                enabled: (updatesRoot.fu.needsCode !== true || fleetUpdateCode.text.length === 6) && (updatesRoot.fu.needsPassword !== true || fuProofPassword.text.length > 0) && (updatesRoot.fu.needsAccountCode !== true || fuProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmFleetUpdateWithProof(fleetUpdateCode.text, fuProofPassword.text, fuProofCode.text); fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear() }
+                            }
+                            Button { objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear(); suiteBackend.cancelFleetUpdate() } }
                         }
                     }
                 }
