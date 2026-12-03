@@ -23,7 +23,7 @@ ApplicationWindow {
         text: revealed ? "\uD83D\uDE48" : "\uD83D\uDC41"
         flat: true
         focusPolicy: Qt.TabFocus
-        Accessible.name: suiteBackend.uiText(revealed ? "COMMON_HIDE_PASSWORD" : "COMMON_SHOW_PASSWORD")
+        Accessible.name: suiteBackend.uiText(revealed ? "PASSWORD_EYE_HIDE" : "PASSWORD_EYE_SHOW")
         ToolTip.visible: hovered
         ToolTip.text: Accessible.name
         onClicked: revealed = !revealed

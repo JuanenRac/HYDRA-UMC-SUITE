@@ -182,8 +182,8 @@ def eyes():
     check("the eye is a shared component that starts hidden and toggles", all(t in qml for t in ("component EyeButton: ToolButton", "property bool revealed: false", "onClicked: revealed = !revealed")), True)
     english = {}
     for lng in sorted(LANGUAGE_FOLDER.glob("*.lng")):
-        words = dict(line.split("=", 1) for line in lng.read_text(encoding="utf-8").splitlines() if line.startswith(("COMMON_SHOW_PASSWORD=", "COMMON_HIDE_PASSWORD=")))
-        check(f"{lng.name} words the two labels of the eye", sorted(words), ["COMMON_HIDE_PASSWORD", "COMMON_SHOW_PASSWORD"])
+        words = dict(line.split("=", 1) for line in lng.read_text(encoding="utf-8").splitlines() if line.startswith(("PASSWORD_EYE_SHOW=", "PASSWORD_EYE_HIDE=")))
+        check(f"{lng.name} words the two labels of the eye", sorted(words), ["PASSWORD_EYE_HIDE", "PASSWORD_EYE_SHOW"])
         if lng.name == "english.lng":
             english = words
         else:
