@@ -517,6 +517,27 @@ class HydraConnection(QObject):
         self.login_changed.emit(True, "")
         return True
 
+    async def reauthenticate(self, password: str, code: str = "") -> str:
+        """Signs in again with the password (and the one-time code) the person typed, so that the server records a RECENT sign-in of this account: the proof it asks
+        before it applies, takes up or goes back an update. The answer is thrown away (it is a proof, not a new session: the token of this connection is not touched
+        and a wrong password does not sign the program out). Returns "ok", "invalid" (wrong password or code), "locked" (too many tries), "refused", "network" or
+        "no_account" (this connection has no user name)."""
+        if not self.info.username:
+            return "no_account"
+        body = {"username": self.info.username, "password": password}
+        if code.strip():
+            body["totp"] = normalize_code(code)
+        try:
+            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+                resp = await client.post(f"{self.info.base_url}/api/login", json=body, timeout=8.0)
+        except httpx.HTTPError:
+            return "network"
+        if resp.status_code == 429:
+            return "locked"
+        if resp.status_code in (400, 401):
+            return "invalid"
+        return "ok" if 200 <= resp.status_code < 300 else "refused"
+
     @property
     def is_admin(self) -> bool:
         return self.session.is_admin

@@ -19,6 +19,7 @@ import time
 from typing import Awaitable, Callable
 
 from hydra_suite.i18n import _
+from hydra_suite.panel_logic.update_guard import GUARD_KINDS, guard_kind
 
 CONFIG_KEY = "self_update_apply"
 COMPONENTS = ("server", "studio", "os-agent")
@@ -30,7 +31,7 @@ FAILURES = (
     "no_earlier_release", "start_failed", "rolled_back", "deploy_failed", "timeout", "interrupted",
 )
 ITEM_STATES = ("current", "behind", "ahead", "unknown")
-START_FAILURES = ("disabled", "forbidden", "busy", "refused", "network")
+START_FAILURES = ("disabled", "forbidden", "busy", "refused", "network", *GUARD_KINDS)
 INTERVAL_S = 1.5
 SILENCE_LIMIT_S = 240.0
 ACTIONS = ("apply", "rollback")
@@ -126,6 +127,9 @@ def classify_start(result: tuple[int, object] | None) -> tuple[str, dict | None]
     status, body = result
     if status == 404:
         return "disabled", None
+    kind = guard_kind(status, body)
+    if kind is not None:
+        return kind, None  # the proof of a recent sign-in the server asks before it applies (hydra_suite/panel_logic/update_guard.py)
     if status in (401, 403, 423):
         return "forbidden", None
     if status == 409:
