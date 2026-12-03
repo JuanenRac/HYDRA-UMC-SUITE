@@ -1202,7 +1202,9 @@ def update_guard_screen(loop):
 
     async def put(body):
         calls.append(("put", body))
-        return 200, {**UG_CONFIG, "maintenance": {**UG_CONFIG["maintenance"], "enabled": {"value": True, "source": "config"}}}
+        # the answer says applying is on only once it was asked for: the card must still ask its confirmation after the switch of the look
+        applying = "enabled" in body.get("maintenance", {})
+        return 200, {**UG_CONFIG, "maintenance": {**UG_CONFIG["maintenance"], "enabled": {"value": applying, "source": "config"}}}
 
     async def start(action, component):
         calls.append(("start", action, component))
