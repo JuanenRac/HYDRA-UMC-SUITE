@@ -259,7 +259,7 @@ def switch(loop):
     holds("trusted networks: a damaged value shows no switch", sec.parse_state({**base, "trustedNetworks": {"enabled": {"value": "yes", "source": "default"}}})["trustedNetworks"] == None)
     holds("trusted networks: what is sent", (sec.trusted_networks_patch(True), sec.trusted_networks_patch(False)) == ({"trustedNetworks": {"enabled": True}}, {"trustedNetworks": {"enabled": False}}))
     holds("trusted networks: the warning has its own sentence", (sec.known_warning(["trusted_networks_on"]) != "", sec.known_warning(["trusted_networks_on"]) == _("SECURITY_TRUSTED_WARNING")) == (True, True))
-    holds("trusted networks: every key of the view exists without a server", set(sec.view(None)) == set(sec.view(trusted_locked)) == True)
+    holds("trusted networks: every key of the view exists without a server", set(sec.view(None)) == set(sec.view(trusted_locked)))
 
     def opt(value, default, risky, **extra):
         return {"value": value, "source": "default" if value == default else "config", "default": default, "risky": risky, "localName": "LOCAL", **extra}
