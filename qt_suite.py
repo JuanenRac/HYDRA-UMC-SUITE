@@ -588,6 +588,8 @@ class SuiteQtBridge(QObject):
         self._tool_arms_error = ""
         self._help_level = help_levels.level_from_config(load_config())  # the level of the Help, kept in the configuration file
         self._help_search = ""
+        self._help_from = ""  # the screen the Help was asked from ("": from nowhere in particular) and what it shows: its own chapter ("this") or all of them
+        self._help_scope = "this"
         self._ui_scale = preferences.scale_from_config(load_config())  # the scale of the interface in percent, kept in the configuration file
         self._tours_on = preferences.tours_from_config(load_config())  # whether the guided tours are offered (off by default)
         self._tour_id = ""  # the tour that is open ("" : none) and its step
@@ -968,6 +970,15 @@ class SuiteQtBridge(QObject):
         """The tabs of the configuration in their four groups while one of them is on screen (the grouped menu only)."""
         return [] if self._classic_menu else nav_menu.settings_tabs(self._active_key, _)
 
+    @Slot()
+    def openHelp(self) -> None:
+        """"Help for this screen" of the application menu: the Help opens at the chapter of the screen that is shown."""
+        if self._active_key == "setup_help":
+            self._help_scope = "this" if self._help_from else "all"
+            self.changed.emit()
+        else:
+            self.navigatePanel("setup_help")
+
     @Slot(str)
     def toggleNavGroup(self, group: str) -> None:
         """A heading of the grouped menu was pressed: fold or unfold the group and keep the choice in the configuration file."""
@@ -1016,6 +1027,8 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def navigatePanel(self, key: str) -> None:
         if key != self._active_key:
+            if key == "setup_help" and self._active_key != "setup_help" and self._active_key in nav_items.ALL_DOCK_KEYS:
+                self._help_from, self._help_scope = self._active_key, "this"  # the Help opens at the chapter of the screen it was asked from
             self._active_key = key
             if key in nav_items.SETTINGS_TABS:
                 self._last_settings_tab = key
@@ -2714,7 +2727,7 @@ class SuiteQtBridge(QObject):
             return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu)
         if key == "setup_help":
             # the guides need no server
-            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu)
+            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope)
         if conn is None:
             return setup_screens.no_server_view(key, _("LBL_ES_NO_ACTIVE_SERVER"))
         admin = conn.is_admin is True and conn.login_ok is True
@@ -3394,6 +3407,9 @@ class SuiteQtBridge(QObject):
             if part in help_levels.LEVELS:
                 self._help_level = part
                 save_config(help_levels.config_update(part))
+                self.changed.emit()
+            elif part.startswith("scope:") and part[len("scope:"):] in help_levels.SCOPES:
+                self._help_scope = part[len("scope:"):]
                 self.changed.emit()
             return
         if self._active_key != "setup_history" or part not in ("connections", "audit"):
