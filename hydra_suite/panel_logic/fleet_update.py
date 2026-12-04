@@ -22,6 +22,7 @@ import time
 from typing import Awaitable, Callable
 
 from hydra_suite.i18n import _
+from hydra_suite.panel_logic.update_guard import GUARD_KINDS, guard_kind
 from hydra_suite.panel_logic.self_update import apply_from_config, config_update_apply  # noqa: F401  (the switch is the one of the main programs)
 
 RUN_STATES = ("planned", "running", "done", "failed", "blocked", "interrupted")
@@ -40,11 +41,13 @@ ERRORS = (
 REASONS = (
     "special_stack", "no_release", "version_unreadable", "installed_newer", "unit_inactive", "repo_dirty", "goes_with_server", "not_asked", "no_checkout",
     "migrated_needs_packages", "migrated_no_package", "own_package", "first_install", "needs_newer_rustc", "no_signed_package",
+    # a notice on a program that is to be updated: its release tag is expected not to verify
+    "no_trusted_keys", "tag_not_annotated", "tag_not_signed",
 )
 #: What the root helper accepts: the one-time code and the identifier of a look.
 ONE_TIME_CODE = re.compile(r"^[0-9]{6}$")
 PLAN_ID = re.compile(r"^[0-9a-f]{32}$")
-START_FAILURES = ("disabled", "forbidden", "busy", "refused", "network")
+START_FAILURES = ("disabled", "forbidden", "busy", "refused", "network", *GUARD_KINDS)
 #: What the server needs free to build and install, in MB (the device checks the same numbers).
 SERVER_NEEDS_MB = 2500
 INTERVAL_S = 2.0
@@ -161,6 +164,9 @@ def classify_start(result: tuple[int, object] | None) -> tuple[str, dict | None]
     status, body = result
     if status == 404:
         return "disabled", None
+    kind = guard_kind(status, body)
+    if kind is not None:
+        return kind, None  # the proof of a recent sign-in the server asks before it applies (hydra_suite/panel_logic/update_guard.py)
     if status in (401, 403, 423):
         return "forbidden", None
     if status == 409:
@@ -419,6 +425,13 @@ def confirm_text(pending: dict | None, status: dict | None) -> str:
     return text + (" " + _("FLEETUPD_CONFIRM_SERVER") if any(row["name"] == "server" for row in chosen) else "")
 
 
+def signed_line(report: dict | None) -> str:
+    """Whether the device asks a signed release tag of every program (not shown for the root helper, whose packages are always signed)."""
+    if report is None or report["helper"] == "root":
+        return ""
+    return _("FLEETUPD_SIGNED_ON") if report["requireSignedTags"] else _("FLEETUPD_SIGNED_OFF")
+
+
 def start_failure_text(reason: str) -> str:
     if reason == "busy":
         return _("FLEETUPD_START_BUSY")
@@ -460,6 +473,7 @@ def view(
         "needsCode": needs_code(status),
         "codeLabel": _("FLEETUPD_CODE_LABEL"),
         "mode": mode_text(apply_on, status) if status is not None else "",
+        "signedLine": signed_line(report),
         "disk": _("FLEETUPD_DISK_LINE", root=report["rootFreeMb"], workspace=report["workspaceFreeMb"] if report["workspaceFreeMb"] is not None else "?")
         if report is not None and report["rootFreeMb"] is not None else "",
         "diskLow": _("FLEETUPD_DISK_LOW", need=SERVER_NEEDS_MB) if disk_low_for_server(report) else "",
@@ -478,5 +492,5 @@ def view(
 
 
 EMPTY_VIEW: dict = {"title": "", "intro": "", "failure": "", "loaded": False, "runText": "", "rows": [], "columns": [], "lookLabel": "", "canLook": False, "updateAllLabel": "",
-                    "canUpdateAll": False, "takeUpLabel": "", "goBackLabel": "", "needsCode": False, "codeLabel": "", "mode": "", "disk": "", "diskLow": "", "confirm": "", "confirmTitle": "", "confirmYes": "", "confirmNo": "",
+                    "canUpdateAll": False, "takeUpLabel": "", "goBackLabel": "", "needsCode": False, "codeLabel": "", "mode": "", "signedLine": "", "disk": "", "diskLow": "", "confirm": "", "confirmTitle": "", "confirmYes": "", "confirmNo": "",
                     "message": "", "interrupted": "", "waiting": "", "gaveUp": "", "lookAgain": "", "running": False, "todo": []}

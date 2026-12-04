@@ -15,6 +15,19 @@ import QtQuick.Layouts
 import QtQuick.VectorImage
 
 ApplicationWindow {
+    // The eye of a password field: it sits inside the field, shows what was typed on a press and hides it again on the next; its label says what the next press does.
+    component EyeButton: ToolButton {
+        property bool revealed: false
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        text: revealed ? "\uD83D\uDE48" : "\uD83D\uDC41"
+        flat: true
+        focusPolicy: Qt.TabFocus
+        Accessible.name: suiteBackend.uiText(revealed ? "PASSWORD_EYE_HIDE" : "PASSWORD_EYE_SHOW")
+        ToolTip.visible: hovered
+        ToolTip.text: Accessible.name
+        onClicked: revealed = !revealed
+    }
     id: window
     width: 1920
     height: 1080
@@ -404,7 +417,9 @@ ApplicationWindow {
                 TextField {
                     id: credentialsPasswordField
                     Layout.fillWidth: true
-                    echoMode: TextInput.Password
+                    echoMode: pwEye1.revealed ? TextInput.Normal : TextInput.Password
+                    rightPadding: 44
+                    EyeButton { id: pwEye1 }
                     color: window.textPrimary
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
@@ -942,7 +957,9 @@ ApplicationWindow {
                 TextField {
                     id: passField
                     placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
-                    echoMode: TextInput.Password
+                    echoMode: pwEye2.revealed ? TextInput.Normal : TextInput.Password
+                    rightPadding: 44
+                    EyeButton { id: pwEye2 }
                     color: window.textPrimary
                     Layout.preferredWidth: 110
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
@@ -2482,7 +2499,9 @@ ApplicationWindow {
                                     id: stopKeyField
                                     objectName: "securityStopKeyField"
                                     Layout.preferredWidth: 260
-                                    echoMode: TextInput.Password
+                                    echoMode: pwEye3.revealed ? TextInput.Normal : TextInput.Password
+                                    rightPadding: 44
+                                    EyeButton { id: pwEye3 }
                                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                                     maximumLength: 256
                                 }
@@ -3726,7 +3745,9 @@ ApplicationWindow {
                             id: totpPasswordField
                             objectName: "totpPasswordField"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye4.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye4 }
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
@@ -4954,6 +4975,7 @@ ApplicationWindow {
             boundsBehavior: Flickable.StopAtBounds
             property var su: suiteBackend.selfUpdateView
             property var fu: suiteBackend.fleetUpdateView
+            property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
                 if (mark === "now") return window.cyan
@@ -5011,6 +5033,72 @@ ApplicationWindow {
                 Repeater {
                     model: suiteBackend.extras.updateResult.errors || []
                     delegate: Text { required property var modelData; text: modelData; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+
+                // -- The switches of the server that decide whether updating is possible and what is asked first. Not shown by a server that does not carry them. --
+                ColumnLayout {
+                    objectName: "updateSwitchesCard"
+                    visible: updatesRoot.sw.loaded === true
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 6
+                    Text { objectName: "updateSwitchesTitle"; text: updatesRoot.sw.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { text: updatesRoot.sw.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Repeater {
+                        model: updatesRoot.sw.switches || []
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 2
+                            CheckBox {
+                                objectName: "updateSwitch_" + modelData.key
+                                text: modelData.title
+                                palette.windowText: window.textPrimary
+                                checked: modelData.on === true
+                                onToggled: suiteBackend.setUpdateSwitch(modelData.key, checked)
+                            }
+                            Text { text: modelData.hint; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Text { text: updatesRoot.sw.secondsLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            objectName: "updateSwitchSeconds"
+                            text: updatesRoot.sw.seconds || ""
+                            maximumLength: 4
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            Layout.preferredWidth: 90
+                            onTextEdited: suiteBackend.setUpdateSwitchSeconds(text)
+                        }
+                        Button { objectName: "updateSwitchSecondsSave"; text: updatesRoot.sw.saveLabel || ""; enabled: updatesRoot.sw.canSaveSeconds === true; onClicked: suiteBackend.saveUpdateSwitchSeconds() }
+                        Text { text: updatesRoot.sw.secondsRange || ""; color: "#556070"; font.pixelSize: window.fs(10) }
+                    }
+                    Rectangle {
+                        objectName: "updateSwitchConfirm"
+                        visible: (updatesRoot.sw.confirm || "") !== ""
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: updateSwitchConfirmColumn.implicitHeight + 20
+                        color: "transparent"
+                        border.width: 1
+                        border.color: window.amber
+                        ColumnLayout {
+                            id: updateSwitchConfirmColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 10
+                            spacing: 6
+                            Text { text: updatesRoot.sw.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                            Text { objectName: "updateSwitchConfirmText"; text: updatesRoot.sw.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            RowLayout {
+                                spacing: 8
+                                Button { objectName: "updateSwitchConfirmYes"; text: updatesRoot.sw.confirmYes || ""; onClicked: suiteBackend.confirmUpdateSwitch() }
+                                Button { objectName: "updateSwitchConfirmNo"; text: updatesRoot.sw.confirmNo || ""; onClicked: suiteBackend.cancelUpdateSwitch() }
+                            }
+                        }
+                    }
+                    Text { objectName: "updateSwitchMessage"; visible: (updatesRoot.sw.message || "") !== ""; text: updatesRoot.sw.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 }
 
                 // -- The programs of the machine against their newest signed release. It only looks until the switch is turned on (off by default). --
@@ -5085,10 +5173,34 @@ ApplicationWindow {
                         Text { text: updatesRoot.su.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
                         Text { objectName: "selfUpdateConfirmText"; text: updatesRoot.su.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: updatesRoot.su.confirmNote || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.su.needsPassword === true || updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.su.needsPassword === true; text: updatesRoot.su.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: suProofPassword
+                            objectName: "suProofPassword"
+                            visible: updatesRoot.su.needsPassword === true
+                            echoMode: pwEyeSu.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeSu }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: suProofCode
+                            objectName: "suProofCode"
+                            visible: updatesRoot.su.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
                         RowLayout {
                             spacing: 8
-                            Button { objectName: "selfUpdateConfirmYes"; text: updatesRoot.su.confirmYes || ""; onClicked: suiteBackend.confirmSelfUpdate() }
-                            Button { objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: suiteBackend.cancelSelfUpdate() }
+                            Button {
+                                objectName: "selfUpdateConfirmYes"
+                                text: updatesRoot.su.confirmYes || ""
+                                enabled: (updatesRoot.su.needsPassword !== true || suProofPassword.text.length > 0) && (updatesRoot.su.needsAccountCode !== true || suProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmSelfUpdateWithProof(suProofPassword.text, suProofCode.text); suProofPassword.clear(); suProofCode.clear() }
+                            }
+                            Button { objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: { suProofPassword.clear(); suProofCode.clear(); suiteBackend.cancelSelfUpdate() } }
                         }
                     }
                 }
@@ -5207,6 +5319,7 @@ ApplicationWindow {
                 }
                 Text { objectName: "fleetUpdateDisk"; visible: (updatesRoot.fu.disk || "") !== ""; text: updatesRoot.fu.disk || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "fleetUpdateDiskLow"; visible: (updatesRoot.fu.diskLow || "") !== ""; text: updatesRoot.fu.diskLow || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "fleetUpdateSigned"; visible: (updatesRoot.fu.signedLine || "") !== ""; text: updatesRoot.fu.signedLine || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "fleetUpdateMode"; visible: (updatesRoot.fu.mode || "") !== ""; text: updatesRoot.fu.mode || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Card {
                     objectName: "fleetUpdateConfirm"
@@ -5233,10 +5346,34 @@ ApplicationWindow {
                             validator: RegularExpressionValidator { regularExpression: /[0-9]{0,6}/ }
                             Layout.preferredWidth: 140
                         }
+                        Text { visible: updatesRoot.fu.needsPassword === true || updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.fu.needsPassword === true; text: updatesRoot.fu.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: fuProofPassword
+                            objectName: "fuProofPassword"
+                            visible: updatesRoot.fu.needsPassword === true
+                            echoMode: pwEyeFu.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeFu }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: fuProofCode
+                            objectName: "fuProofCode"
+                            visible: updatesRoot.fu.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
                         RowLayout {
                             spacing: 8
-                            Button { objectName: "fleetUpdateConfirmYes"; text: updatesRoot.fu.confirmYes || ""; enabled: updatesRoot.fu.needsCode !== true || fleetUpdateCode.text.length === 6; onClicked: { suiteBackend.confirmFleetUpdate(fleetUpdateCode.text); fleetUpdateCode.clear() } }
-                            Button { objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); suiteBackend.cancelFleetUpdate() } }
+                            Button {
+                                objectName: "fleetUpdateConfirmYes"
+                                text: updatesRoot.fu.confirmYes || ""
+                                enabled: (updatesRoot.fu.needsCode !== true || fleetUpdateCode.text.length === 6) && (updatesRoot.fu.needsPassword !== true || fuProofPassword.text.length > 0) && (updatesRoot.fu.needsAccountCode !== true || fuProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmFleetUpdateWithProof(fleetUpdateCode.text, fuProofPassword.text, fuProofCode.text); fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear() }
+                            }
+                            Button { objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear(); suiteBackend.cancelFleetUpdate() } }
                         }
                     }
                 }
@@ -6448,7 +6585,9 @@ ApplicationWindow {
                             TextField {
                                 id: ipPassField
                                 Layout.fillWidth: true
-                                echoMode: TextInput.Password
+                                echoMode: pwEye5.revealed ? TextInput.Normal : TextInput.Password
+                                rightPadding: 44
+                                EyeButton { id: pwEye5 }
                                 text: camCard.modelData.ipPassword
                                 onEditingFinished: suiteBackend.setCameraField(camCard.modelData.id, "ip_password", text)
                             }
@@ -8229,6 +8368,26 @@ ApplicationWindow {
                     rows[index] = Object.assign({}, rows[index], patch)
                     edit({ rows: rows })
                 }
+                // The motion request of version 2.0 (off as shipped): its own section of the form.
+                readonly property var presetNames: ["slow", "medium", "fast"]
+                readonly property var presetKeys: ["LBL_SAFETY_PRESET_SLOW", "LBL_SAFETY_PRESET_MEDIUM", "LBL_SAFETY_PRESET_FAST"]
+                readonly property var typeNames: ["joint", "jog", "home", "stop_ramp"]
+                readonly property var typeKeys: ["LBL_SAFETY_TYPE_JOINT", "LBL_SAFETY_TYPE_JOG", "LBL_SAFETY_TYPE_HOME", "LBL_SAFETY_TYPE_STOP_RAMP"]
+                function editMotion(patch) {
+                    edit({ motion: Object.assign({}, safetyBody.form.motion, patch) })
+                }
+                function editMotionTcp(name, value) {
+                    var tcp = Object.assign({}, safetyBody.form.motion.tcp)
+                    tcp[name] = value
+                    editMotion({ tcp: tcp })
+                }
+                function toggleMotionType(name, on) {
+                    var list = safetyBody.form.motion.allowedTypes.slice()
+                    var at = list.indexOf(name)
+                    if (on && at < 0) list.push(name)
+                    if (!on && at >= 0) list.splice(at, 1)
+                    editMotion({ allowedTypes: list })
+                }
                 Connections {
                     target: suiteBackend
                     function onSecurityChanged() {
@@ -8420,6 +8579,86 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                        }
+                    }
+                    Card {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: motionColumn.implicitHeight + 28
+                        ColumnLayout {
+                            id: motionColumn
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+                            Text { text: suiteBackend.uiText("GROUP_SAFETY_MOTION"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            CheckBox {
+                                objectName: "motionEnabledBox"
+                                text: suiteBackend.uiText("LBL_SAFETY_MOTION_ENABLED")
+                                checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.enabled === true
+                                onToggled: safetyBody.editMotion({ enabled: checked })
+                                palette.windowText: window.textPrimary
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_ENABLED"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            RowLayout {
+                                spacing: 8
+                                Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_MAX_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
+                                ComboBox {
+                                    objectName: "motionMaxPresetBox"
+                                    model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
+                                    currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.maxPreset)
+                                    onActivated: function(index) { safetyBody.editMotion({ maxPreset: safetyBody.presetNames[index] }) }
+                                    Layout.preferredWidth: 160
+                                }
+                            }
+                            RowLayout {
+                                spacing: 8
+                                Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_DEFAULT_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
+                                ComboBox {
+                                    objectName: "motionDefaultPresetBox"
+                                    model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
+                                    currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.defaultPreset)
+                                    onActivated: function(index) { safetyBody.editMotion({ defaultPreset: safetyBody.presetNames[index] }) }
+                                    Layout.preferredWidth: 160
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_TYPES"); color: window.muted }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Repeater {
+                                    model: safetyBody.typeNames
+                                    delegate: CheckBox {
+                                        id: typeBox
+                                        required property var modelData
+                                        required property int index
+                                        objectName: "motionType_" + typeBox.modelData
+                                        text: suiteBackend.uiText(safetyBody.typeKeys[typeBox.index])
+                                        checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.allowedTypes.indexOf(typeBox.modelData) >= 0
+                                        onToggled: safetyBody.toggleMotionType(typeBox.modelData, checked)
+                                        palette.windowText: window.textPrimary
+                                    }
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_TYPES"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_TCP"); color: window.muted }
+                            Repeater {
+                                model: safetyBody.presetNames
+                                delegate: RowLayout {
+                                    id: tcpRow
+                                    required property var modelData
+                                    required property int index
+                                    spacing: 8
+                                    Text { text: suiteBackend.uiText(safetyBody.presetKeys[tcpRow.index]); color: window.muted; Layout.preferredWidth: 120 }
+                                    TextField {
+                                        objectName: "motionTcp_" + tcpRow.modelData
+                                        text: safetyBody.form.motion === undefined ? "" : safetyBody.form.motion.tcp[tcpRow.modelData]
+                                        onTextEdited: safetyBody.editMotionTcp(tcpRow.modelData, text)
+                                        Layout.preferredWidth: 130; color: window.textPrimary
+                                        background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
+                                    }
+                                }
+                            }
+                            Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION_EVIDENCE"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
                     }
                     RowLayout {
@@ -8676,7 +8915,9 @@ ApplicationWindow {
                             id: usersChangePassword
                             objectName: "usersChangePassword"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye6.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye6 }
                             placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
@@ -8716,7 +8957,9 @@ ApplicationWindow {
                             id: usersNewPassword
                             objectName: "usersNewPassword"
                             Layout.fillWidth: true
-                            echoMode: TextInput.Password
+                            echoMode: pwEye7.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEye7 }
                             placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
