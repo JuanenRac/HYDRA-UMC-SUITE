@@ -55,6 +55,11 @@ def check(label, actual, expected):
         print(f"ok   {label}")
 
 
+def holds(label, condition):
+    # for the answers about the trusted networks: only the verdict goes to the log, never the values compared
+    check(label, bool(condition), True)
+
+
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
@@ -246,15 +251,15 @@ def switch(loop):
     check("switch: every key of the view exists without a server", set(sec.view(None)) == set(sec.view(locked)), True)
 
     trusted_plain = sec.parse_state(base)
-    check("trusted networks: a server without the option shows no switch", (trusted_plain["trustedNetworks"], sec.view(trusted_plain)["trustedNetworksAvailable"]), (None, False))
+    holds("trusted networks: a server without the option shows no switch", (trusted_plain["trustedNetworks"], sec.view(trusted_plain)["trustedNetworksAvailable"]) == (None, False))
     trusted_off = sec.parse_state({**base, "trustedNetworks": {"enabled": {"value": False, "source": "default"}}})
     trusted_locked = sec.parse_state({**base, "trustedNetworks": {"enabled": {"value": True, "source": "env"}}})
-    check("trusted networks: off by default, source shown", (sec.view(trusted_off)["trustedNetworksEnabled"], sec.view(trusted_off)["trustedNetworksEnabledLocked"], sec.view(trusted_off)["trustedNetworksEnabledSource"]), (False, False, _("SECURITY_SOURCE_DEFAULT")))
-    check("trusted networks: fixed by the environment it is locked", (sec.view(trusted_locked)["trustedNetworksEnabled"], sec.view(trusted_locked)["trustedNetworksEnabledLocked"]), (True, True))
-    check("trusted networks: a damaged value shows no switch", sec.parse_state({**base, "trustedNetworks": {"enabled": {"value": "yes", "source": "default"}}})["trustedNetworks"], None)
-    check("trusted networks: what is sent", (sec.trusted_networks_patch(True), sec.trusted_networks_patch(False)), ({"trustedNetworks": {"enabled": True}}, {"trustedNetworks": {"enabled": False}}))
-    check("trusted networks: the warning has its own sentence", (sec.known_warning(["trusted_networks_on"]) != "", sec.known_warning(["trusted_networks_on"]) == _("SECURITY_TRUSTED_WARNING")), (True, True))
-    check("trusted networks: every key of the view exists without a server", set(sec.view(None)) == set(sec.view(trusted_locked)), True)
+    holds("trusted networks: off by default, source shown", (sec.view(trusted_off)["trustedNetworksEnabled"], sec.view(trusted_off)["trustedNetworksEnabledLocked"], sec.view(trusted_off)["trustedNetworksEnabledSource"]) == (False, False, _("SECURITY_SOURCE_DEFAULT")))
+    holds("trusted networks: fixed by the environment it is locked", (sec.view(trusted_locked)["trustedNetworksEnabled"], sec.view(trusted_locked)["trustedNetworksEnabledLocked"]) == (True, True))
+    holds("trusted networks: a damaged value shows no switch", sec.parse_state({**base, "trustedNetworks": {"enabled": {"value": "yes", "source": "default"}}})["trustedNetworks"] == None)
+    holds("trusted networks: what is sent", (sec.trusted_networks_patch(True), sec.trusted_networks_patch(False)) == ({"trustedNetworks": {"enabled": True}}, {"trustedNetworks": {"enabled": False}}))
+    holds("trusted networks: the warning has its own sentence", (sec.known_warning(["trusted_networks_on"]) != "", sec.known_warning(["trusted_networks_on"]) == _("SECURITY_TRUSTED_WARNING")) == (True, True))
+    holds("trusted networks: every key of the view exists without a server", set(sec.view(None)) == set(sec.view(trusted_locked)))
 
     def opt(value, default, risky, **extra):
         return {"value": value, "source": "default" if value == default else "config", "default": default, "risky": risky, "localName": "LOCAL", **extra}
