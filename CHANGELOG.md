@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The Help can be read aloud:** a new choice in the Preferences, *Read the Help aloud* (off by default), adds Read aloud and Stop reading buttons to the Help, with a reading speed of slow, normal or fast. It uses the speech of the computer, as the voice of the assistant of Studio does: nothing is downloaded, no microphone is used and nothing is sent to a server; long texts are read in pieces at the ends of sentences, and a computer with no voice for the language simply does not read. In the eight languages, with new checks. Nothing here changes the machine.
+
 - **The Help has a chapter for every screen, in four levels:** besides the step-by-step guides, each of the 46 screens now has its own chapter with a basic level (what the screen is for), a medium one (how to use it), an advanced one (its limits and what to do when it fails) and a technical one (the routes of the server it uses, who may use it and how often it asks again, written only from routes the program really calls). The Help opens at the chapter of the screen it was asked from, with a choice between that screen and every screen, from the new entry *Help for this screen* of the application menu or from the Help tab of the configuration; the search covers chapters and guides, the level is kept as before (a new *Medium* level, and the guides are spread over the four levels), and the guides name the screens by the menu in use. In the eight languages, with new checks that every screen has its chapter and every technical route exists. Nothing here changes the machine.
 
 ## [0.8.1.1] - Password and one-time code before updating, grouped menu, password eyes and motion request limits

@@ -100,7 +100,7 @@ from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
-from hydra_suite.panel_logic import nav_menu
+from hydra_suite.panel_logic import nav_menu, read_aloud
 from hydra_suite.panel_logic import submitted_models
 from hydra_suite.panel_logic import totp as totp_panel
 from hydra_suite.panel_logic import users as users_panel
@@ -590,6 +590,10 @@ class SuiteQtBridge(QObject):
         self._help_search = ""
         self._help_from = ""  # the screen the Help was asked from ("": from nowhere in particular) and what it shows: its own chapter ("this") or all of them
         self._help_scope = "this"
+        self._read_aloud = read_aloud.enabled_from_config(load_config())  # whether the Help can be read aloud (off by default, kept in the configuration file)
+        self._read_speed = read_aloud.speed_from_config(load_config())
+        self._speech: object | None = None  # the voice of the system, made only when something is read
+        self._speech_queue: list[str] = []
         self._ui_scale = preferences.scale_from_config(load_config())  # the scale of the interface in percent, kept in the configuration file
         self._tours_on = preferences.tours_from_config(load_config())  # whether the guided tours are offered (off by default)
         self._tour_id = ""  # the tour that is open ("" : none) and its step
@@ -969,6 +973,78 @@ class SuiteQtBridge(QObject):
     def settingsTabs(self) -> list[dict[str, object]]:
         """The tabs of the configuration in their four groups while one of them is on screen (the grouped menu only)."""
         return [] if self._classic_menu else nav_menu.settings_tabs(self._active_key, _)
+
+    # -- Reading the Help aloud (off until the Preferences turn it on) -------------------------------------------------------------------
+
+    @Property(bool, constant=True)
+    def speechAvailable(self) -> bool:
+        """Whether this computer has a speech engine; without one nothing is read and nothing fails."""
+        try:
+            from PySide6.QtTextToSpeech import QTextToSpeech
+
+            return bool(QTextToSpeech.availableEngines())
+        except Exception:  # an installation without the speech module
+            return False
+
+    def _voice(self) -> object | None:
+        if self._speech is None:
+            try:
+                from PySide6.QtCore import QLocale
+                from PySide6.QtTextToSpeech import QTextToSpeech
+
+                if not QTextToSpeech.availableEngines():
+                    return None
+                speech = QTextToSpeech(self)
+                speech.setLocale(QLocale(read_aloud.locale_for(current_language())))
+                speech.stateChanged.connect(self._on_speech_state)
+                self._speech = speech
+            except Exception as error:  # speech is an extra, never a requirement
+                logger.warning("the speech engine could not start: %s", error)
+                return None
+        return self._speech
+
+    def _speak(self, text: str) -> None:
+        """Reads a text, piece by piece; nothing happens when the voice is off or this computer has none."""
+        pieces = read_aloud.pieces_of(text)
+        voice = self._voice() if self._read_aloud and pieces else None
+        if voice is None:
+            return
+        self._stop_speaking()
+        voice.setRate(read_aloud.QT_RATES[self._read_speed])
+        self._speech_queue = pieces[1:]
+        voice.say(pieces[0])
+        self.changed.emit()
+
+    def _is_speaking(self) -> bool:
+        if self._speech_queue:
+            return True
+        if self._speech is None:
+            return False
+        try:
+            from PySide6.QtTextToSpeech import QTextToSpeech
+
+            return self._speech.state() == QTextToSpeech.State.Speaking
+        except Exception:
+            return False
+
+    def _on_speech_state(self, state: object) -> None:
+        """When a piece ends the next one is read; the Help shows its buttons again when the last one has ended."""
+        from PySide6.QtTextToSpeech import QTextToSpeech
+
+        if state == QTextToSpeech.State.Ready:
+            if self._speech_queue and self._speech is not None:
+                self._speech.say(self._speech_queue.pop(0))
+            else:
+                self.changed.emit()
+
+    def _stop_speaking(self) -> None:
+        self._speech_queue = []
+        if self._speech is not None:
+            try:
+                self._speech.stop()
+            except Exception as error:
+                logger.warning("the speech engine did not stop: %s", error)
+        self.changed.emit()
 
     @Slot()
     def openHelp(self) -> None:
@@ -2724,10 +2800,10 @@ class SuiteQtBridge(QObject):
             return {}
         if key == "setup_preferences":
             # personal preferences need no server
-            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu)
+            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu, self._read_aloud, self._read_speed)
         if key == "setup_help":
             # the guides need no server
-            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope)
+            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope, self._read_aloud, self._is_speaking())
         if conn is None:
             return setup_screens.no_server_view(key, _("LBL_ES_NO_ACTIVE_SERVER"))
         admin = conn.is_admin is True and conn.login_ok is True
@@ -3354,6 +3430,10 @@ class SuiteQtBridge(QObject):
             return
         if button_id == "refresh":
             asyncio.ensure_future(self._refresh_setup(self._active_key))
+        elif button_id == "speak" and self._active_key == "setup_help" and self._read_aloud:
+            self._speak(help_levels.speakable_text(self.setupView.get("checks", [])))
+        elif button_id == "stop_speaking" and self._active_key == "setup_help":
+            self._stop_speaking()
         elif button_id == "rotate" and self._active_key == "setup_security" and self._setup_allow_rotation:
             asyncio.ensure_future(self._rotate_setup_key())
         elif self._active_key == "setup_installation" and button_id.partition(":")[0] in (*next_steps.KINDS, "show"):
@@ -3391,6 +3471,14 @@ class SuiteQtBridge(QObject):
                 if not self._tours_on and self._tour_id:
                     self._tour_id = ""  # turning the tours off closes a tour that is open
                 self.tourChanged.emit()
+            elif group == "voice":
+                self._read_aloud = value == "on"
+                save_config(read_aloud.config_update_enabled(self._read_aloud))
+                if not self._read_aloud:
+                    self._stop_speaking()
+            elif group == "speed":
+                self._read_speed = value
+                save_config(read_aloud.config_update_speed(value))
             elif group == "menu":
                 self._classic_menu = value == "classic"
                 save_config(nav_menu.config_update_classic(self._classic_menu))
