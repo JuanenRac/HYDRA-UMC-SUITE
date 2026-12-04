@@ -222,6 +222,49 @@ def sim_combined_and_lowering():
     check("limits: a changed models map goes whole", access.changed_only(models_a, models_b), {"jog": {"models": models_b["jog"]["models"]}})
 
 
+def motion_request():
+    state = access.parse_safety_limits({"limits": {"motion": {"enabled": False, "maxPreset": "medium", "defaultPreset": "medium", "allowedTypes": ["joint", "jog", "bogus"],
+                                                               "presets": {"slow": {"tcp_speed_limit_mm_s": 40}, "medium": {"tcp_speed_limit_mm_s": 120}, "fast": {"tcp_speed_limit_mm_s": 999}}}}})
+    limits = state.limits
+    check("motion: read with the types it knows and a ceiling over 250 not used", (limits.motion_enabled, limits.motion_max_preset, limits.motion_allowed_types, limits.motion_tcp_mm_s), (False, "medium", ["joint", "jog"], {"slow": 40.0, "medium": 120.0, "fast": 250.0}))
+    old = access.parse_safety_limits({"limits": {"jog": {"armRequired": False}}}).limits
+    check("motion: a server that predates it keeps it off, slow, with every type", (old.motion_enabled, old.motion_max_preset, old.motion_default_preset, old.motion_allowed_types), (False, "slow", "slow", list(access.MOTION_TYPES)))
+    form_ = access.form_from_limits(limits)
+    check("motion: the form carries it as text", form_["motion"], {"enabled": False, "maxPreset": "medium", "defaultPreset": "medium", "allowedTypes": ["joint", "jog"], "tcp": {"slow": "40", "medium": "120", "fast": "250"}})
+    built = access.build_full_patch(form_, state.hard)
+    check("motion: the request carries its own section", (built["ok"], sorted(built["patch"]["motion"]), built["patch"]["motion"]["presets"]["slow"]), (True, ["allowedTypes", "defaultPreset", "enabled", "maxPreset", "presets"], {"tcp_speed_limit_mm_s": 40.0}))
+    check("motion: an older form without the section sends none", "motion" in access.build_full_patch({k: v for k, v in form_.items() if k != "motion"}, state.hard)["patch"], False)
+    base = built["patch"]
+    on = access.build_full_patch({**form_, "motion": {**form_["motion"], "enabled": True}}, state.hard)["patch"]
+    check("motion: only the switch is sent when only it changed", access.changed_only(base, on), {"motion": {"enabled": True}})
+
+    def motion_with(**change):
+        return access.build_motion_patch({**form_["motion"], **change})
+
+    for label, change, problem, field_name in (
+        ("a ceiling over 250", {"tcp": {"slow": "40", "medium": "120", "fast": "251"}}, "range", "motion.fast"),
+        ("a ceiling of zero", {"tcp": {"slow": "0", "medium": "120", "fast": "250"}}, "range", "motion.slow"),
+        ("a ceiling that is not a number", {"tcp": {"slow": "40", "medium": "", "fast": "250"}}, "number", "motion.medium"),
+        ("a faster preset slower than a slower one", {"tcp": {"slow": "200", "medium": "100", "fast": "250"}}, "motion_order", "motion.tcp"),
+        ("a default preset above the highest allowed", {"maxPreset": "slow", "defaultPreset": "fast"}, "motion_default_above_max", "motion.defaultPreset"),
+    ):
+        result = motion_with(**change)
+        check(f"motion: refused, {label}", (result["ok"], result["problem"], result["field"]), (False, problem, field_name))
+    read = access.form_from_limits(limits)
+    after = lambda **change: {**read, "motion": {**read["motion"], **change}}
+    check("motion: the same form lowers nothing", access.lowers_protection(read, dict(read)), False)
+    check("motion: turning it on lowers the protection", access.lowers_protection(read, after(enabled=True)), True)
+    check("motion: a higher highest preset lowers it", access.lowers_protection(read, after(maxPreset="fast")), True)
+    check("motion: one more type lowers it", access.lowers_protection(read, after(allowedTypes=["joint", "jog", "home"])), True)
+    check("motion: a higher ceiling lowers it", access.lowers_protection(read, after(tcp={"slow": "50", "medium": "120", "fast": "250"})), True)
+    check("motion: turning it off, a lower preset, fewer types and lower ceilings do not", [
+        access.lowers_protection(after(enabled=True), read),
+        access.lowers_protection(read, after(maxPreset="slow", defaultPreset="slow")),
+        access.lowers_protection(read, after(allowedTypes=["joint"])),
+        access.lowers_protection(read, after(tcp={"slow": "30", "medium": "100", "fast": "200"})),
+    ], [False, False, False, False])
+
+
 def listen_only_servers():
     state = access.ListenOnlyState()
     check("listen only servers: none by default", (state.servers, state.applies("a:1"), state.blocks("jog", "a:1")), (set(), False, False))
@@ -296,6 +339,7 @@ def main():
     limits()
     jog()
     form()
+    motion_request()
     warnings()
     live_sim()
     sim_combined_and_lowering()

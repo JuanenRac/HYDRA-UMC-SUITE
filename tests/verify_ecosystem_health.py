@@ -42,12 +42,14 @@ from hydra_suite.panel_logic import ecosystem_health as eh
 from hydra_suite.panel_logic import server_security as sec
 
 failures = 0
+failed: list = []  # printed again at the end: a test runner that cuts the middle of the output still shows which checks failed
 
 
 def check(label, actual, expected):
     global failures
     if actual != expected:
         print(f"FAIL {label}: expected {expected!r}, got {actual!r}")
+        failed.append(f"{label}: expected {expected!r}, got {actual!r}"[:400])
         failures += 1
     else:
         print(f"ok   {label}")
@@ -452,7 +454,7 @@ def self_update_logic(loop):
     check("updates: a way back says it is back", back_done["done"], _("SELFUPD_DONE_ROLLBACK", version="0.9.0"))
     fail = sl.job_view(failed, None, False)
     check("updates: a failed job says why, in words", (fail["failed"], fail["done"]), (_("SELFUPD_ERR_SIGNATURE_INVALID"), ""))
-    check("updates: the start failures have their sentences", [sl.start_failure_text(k) for k in sl.START_FAILURES] == [_("SELFUPD_START_" + k.upper()) for k in sl.START_FAILURES] and len(set(sl.start_failure_text(k) for k in sl.START_FAILURES)) == 5, True)
+    check("updates: the start failures have their sentences", [sl.start_failure_text(k) for k in sl.START_FAILURES] == [_("SELFUPD_START_" + k.upper()) for k in sl.START_FAILURES] and len(set(sl.start_failure_text(k) for k in sl.START_FAILURES)) == 8, True)
     keys = ["SELFUPD_" + k for k in ("TITLE", "INTRO", "SWITCH_TITLE", "SWITCH_HINT", "CHECK", "UPDATE", "ROLLBACK", "NO_PACKAGE", "CONFIRM_TITLE", "CONFIRM_NOTE", "LOOK_AGAIN", "GAVE_UP", "WAITING", "RATE_LIMITED")]
     keys += [f"SELFUPD_COL_{x}" for x in ("PROGRAM", "INSTALLED", "PREVIOUS", "LATEST", "STATE")] + [f"SELFUPD_STATE_{x.upper()}" for x in sl.ITEM_STATES]
     keys += [f"SELFUPD_STEP_{x.upper()}" for x in sl.PROGRESS_STEPS] + [f"SELFUPD_COMPONENT_{x.replace('-', '_').upper()}" for x in sl.COMPONENTS] + ["HELP_SELFUPDATE_Q", "HELP_SELFUPDATE_S1", "HELP_SELFUPDATE_S2", "HELP_SELFUPDATE_S3"]
@@ -863,7 +865,7 @@ def fleet_update_logic(loop):
     keys = ["FLEETUPD_" + k for k in ("TITLE", "INTRO", "UNSUPPORTED", "LOOK", "LOOKING", "NO_PLAN", "COL_LATEST", "COL_ACTION", "COL_PROGRESS", "DISK_LINE", "DISK_LOW", "UPDATE_ALL", "RESUME", "CONFIRM_TITLE",
                                            "CONFIRM_BODY", "CONFIRM_RESUME", "CONFIRM_SERVER", "MODE_APPLY", "UNIT_NOT_RESTORED", "WAITING", "GAVE_UP")] + ["HELP_FLEETUPDATE_Q", "HELP_FLEETUPDATE_S1", "HELP_FLEETUPDATE_S2", "HELP_FLEETUPDATE_S3"]
     check("fleet: every sentence of the part exists", [k for k in keys if _(k) == k], [])
-    check("fleet: the start failures have their sentences, the busy one its own", [fl.start_failure_text(k) for k in fl.START_FAILURES] == [_("SELFUPD_START_DISABLED"), _("SELFUPD_START_FORBIDDEN"), _("FLEETUPD_START_BUSY"), _("SELFUPD_START_REFUSED"), _("SELFUPD_START_NETWORK")], True)
+    check("fleet: the start failures have their sentences, the busy one its own", [fl.start_failure_text(k) for k in fl.START_FAILURES[:5]] == [_("SELFUPD_START_DISABLED"), _("SELFUPD_START_FORBIDDEN"), _("FLEETUPD_START_BUSY"), _("SELFUPD_START_REFUSED"), _("SELFUPD_START_NETWORK")], True)
     check("fleet: the read failures have their sentences", [fl.read_failure_text(k) for k in ("unsupported", "forbidden", "no_server", "http")], [_("FLEETUPD_UNSUPPORTED"), _("SELFUPD_FORBIDDEN"), _("LBL_ES_NO_ACTIVE_SERVER"), _("SELFUPD_LOAD_ERROR")])
     waiting = fl.view(fl.parse_status(fl_running()), "", True, 12, False, None, "", False)
     check("fleet: the screen says it waits, how long, and offers nothing while the run goes on", (waiting["waiting"], waiting["running"], waiting["canUpdateAll"], waiting["canLook"]), (_("FLEETUPD_WAITING", seconds=12), True, False, False))
@@ -1132,6 +1134,151 @@ def fleet_update_screen(loop, port):
     controller._active_id = "s"
 
 
+UG_CONFIG = {"success": True, "updateCheck": {"enabled": {"value": False, "source": "default"}},
+             "maintenance": {"enabled": {"value": False, "source": "default"}, "requireReauth": {"value": True}, "requireTotp": {"value": True}, "reauthSeconds": {"value": 300}}}
+
+
+def update_guard_logic():
+    ug = __import__("hydra_suite.panel_logic.update_guard", fromlist=["x"])
+    sl = __import__("hydra_suite.panel_logic.self_update", fromlist=["x"])
+    fl = __import__("hydra_suite.panel_logic.fleet_update", fromlist=["x"])
+    check("update guard: the switches are read, with the strict defaults when a value is missing",
+          (ug.parse_switches(UG_CONFIG), ug.parse_switches({"updateCheck": {}, "maintenance": {}}), ug.parse_switches({}), ug.parse_switches(None)),
+          ({"look": False, "apply": False, "requireReauth": True, "requireTotp": True, "reauthSeconds": 300},
+           {"look": False, "apply": False, "requireReauth": True, "requireTotp": True, "reauthSeconds": 300}, None, None))
+    check("update guard: the seconds are cut to their limits",
+          [ug.parse_switches({"updateCheck": {}, "maintenance": {"reauthSeconds": {"value": v}}})["reauthSeconds"] for v in (3, 99999, 120, True, "9")], [30, 3600, 120, 300, 300])
+    strict = {"look": True, "apply": True, "requireReauth": True, "requireTotp": True, "reauthSeconds": 300}
+    off = {**strict, "apply": False}
+    check("update guard: the confirmation is asked only where the server asks it",
+          [ug.needs_confirmation(k, v, c) for k, v, c in (("apply", True, off), ("apply", False, strict), ("requireReauth", False, strict), ("requireTotp", True, {**strict, "requireTotp": False}), ("look", True, off))],
+          [True, False, True, False, False])
+    check("update guard: the body of each change", [ug.change_body("look", True, False), ug.change_body("apply", True, True), ug.change_body("requireTotp", False, True), ug.change_body("reauthSeconds", 90, False)],
+          [{"updateCheck": {"enabled": True}}, {"maintenance": {"enabled": True, "confirm": True}}, {"maintenance": {"requireTotp": False, "confirm": True}}, {"maintenance": {"reauthSeconds": 90}}])
+    check("update guard: a change that is not valid has no body", [ug.change_body(k, v, False) for k, v in (("reauthSeconds", 10), ("reauthSeconds", 9999), ("reauthSeconds", True), ("look", "yes"), ("other", True))], [None] * 5)
+    check("update guard: what the confirmation asks", (ug.proof_needs(None), ug.proof_needs(strict), ug.proof_needs({**strict, "requireTotp": False}), ug.proof_needs({**strict, "requireReauth": False, "requireTotp": False}), ug.proof_needs(None, {"password": True})),
+          ({"password": False, "code": False}, {"password": True, "code": True}, {"password": True, "code": False}, {"password": False, "code": False}, {"password": True, "code": False}))
+    both = {"password": True, "code": True}
+    check("update guard: the proof is ready when each asked field is filled", [ug.proof_ready(both, "x", "12345"), ug.proof_ready(both, "x", "123456"), ug.proof_ready(both, "", "123456"), ug.proof_ready({"password": False, "code": False}, "", "")], [False, True, False, True])
+    check("update guard: a 403 says what is missing", [ug.guard_kind(403, {"code": c}) for c in ("REAUTH_REQUIRED", "SECOND_FACTOR_REQUIRED", "SECOND_FACTOR_NOT_SET_UP", "OTHER")] + [ug.guard_kind(404, {"code": "REAUTH_REQUIRED"}), ug.guard_kind(403, None)],
+          ["reauth", "second_factor", "second_factor_missing", None, None, None])
+    check("update guard: the fields that the server asked for show from then on", (ug.reveal({}, "reauth"), ug.reveal({}, "second_factor"), ug.reveal({"code": True}, "reauth")), ({"password": True}, {"password": True, "code": True}, {"code": True, "password": True}))
+    check("update guard: the answers of a save are classified", [ug.classify_save(r)[0] for r in ((200, UG_CONFIG), (403, {}), (409, {}), (500, {}), None)], ["ok", "forbidden", "locked", "refused", "network"])
+    check("update guard: both starts tell the guard apart from a plain refusal",
+          ([sl.classify_start((403, {"code": c}))[0] for c in ("REAUTH_REQUIRED", "SECOND_FACTOR_REQUIRED", "SECOND_FACTOR_NOT_SET_UP")], sl.classify_start((403, {}))[0],
+           [fl.classify_start((403, {"code": c}))[0] for c in ("REAUTH_REQUIRED", "SECOND_FACTOR_REQUIRED", "SECOND_FACTOR_NOT_SET_UP")], fl.classify_start((403, {}))[0]),
+          (["reauth", "second_factor", "second_factor_missing"], "forbidden", ["reauth", "second_factor", "second_factor_missing"], "forbidden"))
+    check("update guard: every kind has its sentence", all(_("SELFUPD_START_" + k.upper()) != "SELFUPD_START_" + k.upper() for k in ug.GUARD_KINDS), True)
+    report = {"helper": "", "requireSignedTags": True}
+    check("update guard: the line about signed release tags", (fl.signed_line(report), fl.signed_line({**report, "requireSignedTags": False}), fl.signed_line({**report, "helper": "root"}), fl.signed_line(None)),
+          (_("FLEETUPD_SIGNED_ON"), _("FLEETUPD_SIGNED_OFF"), "", ""))
+    check("update guard: the notices of a tag that will not verify have a sentence each", [fl.reason_text(r) != "" for r in ("no_trusted_keys", "tag_not_annotated", "tag_not_signed")], [True] * 3)
+    view = ug.switches_view(strict, "300", None, "")
+    check("update guard: the card lists the four switches and the seconds", ([row["key"] for row in view["switches"]], view["seconds"], view["canSaveSeconds"], view["confirm"]), (["look", "apply", "requireReauth", "requireTotp"], "300", False, ""))
+    check("update guard: the card asks its confirmation and allows only valid seconds",
+          (ug.switches_view(strict, "90", {"kind": "apply", "value": True}, "")["confirm"], ug.switches_view(strict, "90", None, "")["canSaveSeconds"], ug.switches_view(strict, "10", None, "")["canSaveSeconds"], ug.switches_view(None, "", None, "")),
+          (_("UPDGUARD_CONFIRM_APPLY"), True, False, {"loaded": False}))
+
+
+def update_guard_screen(loop):
+    sl = __import__("hydra_suite.panel_logic.self_update", fromlist=["x"])
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = HydraConnection(ServerInfo(host="127.0.0.1", port=1, username="ana", password="pw"))
+    conn._token = "tok"
+    conn.login_ok = True
+    conn.role = "admin"
+    controller.connections["s"] = conn
+    controller._active_id = "s"
+    for timers in bridge._poller_gates().values():
+        for timer in timers:
+            timer.stop()
+    sl.INTERVAL_S, sl.SILENCE_LIMIT_S = 0.02, 3.0
+    qs.save_config = lambda update: True
+    calls, answers = [], {"reauth": "ok", "start": (202, su_job(state="done")), "config": (200, UG_CONFIG)}
+
+    async def config():
+        return answers["config"]
+
+    async def put(body):
+        calls.append(("put", body))
+        # the answer says applying is on only once it was asked for: the card must still ask its confirmation after the switch of the look
+        applying = "enabled" in body.get("maintenance", {})
+        return 200, {**UG_CONFIG, "maintenance": {**UG_CONFIG["maintenance"], "enabled": {"value": applying, "source": "config"}}}
+
+    async def start(action, component):
+        calls.append(("start", action, component))
+        return answers["start"]
+
+    async def reauth(password, code=""):
+        calls.append(("reauth", password, code))
+        return answers["reauth"]
+
+    async def table(refresh=False):
+        return 200, SU_STATUS
+
+    async def job(job_id):
+        return 200, su_job(state="done")
+
+    async def fleet():
+        return 404, {}
+
+    conn.fetch_admin_server_config, conn.put_admin_server_config, conn.start_self_update, conn.reauthenticate = config, put, start, reauth
+    conn.fetch_self_update, conn.fetch_self_update_job, conn.fetch_fleet_update = table, job, fleet
+    loop.run_until_complete(bridge._refresh_update_switches())
+    loop.run_until_complete(bridge._refresh_self_update(True))
+    view = bridge.updateSwitchesView
+    check("update guard screen: the card is shown with the switches of the server", (view["loaded"], [(r["key"], r["on"]) for r in view["switches"]]), (True, [("look", False), ("apply", False), ("requireReauth", True), ("requireTotp", True)]))
+    async def flip_look():  # the slots start their tasks inside the running loop, as they do in the program
+        bridge.setUpdateSwitch("look", True)
+        await asyncio.sleep(0.05)
+
+    loop.run_until_complete(flip_look())
+    check("update guard screen: turning on the look is sent at once", calls[-1], ("put", {"updateCheck": {"enabled": True}}))
+    del calls[:]
+    bridge.setUpdateSwitch("apply", True)
+    check("update guard screen: allowing applying asks first and sends nothing", (calls, bridge.updateSwitchesView["confirm"] != ""), ([], True))
+    bridge.cancelUpdateSwitch()
+    check("update guard screen: cancelling drops the question", bridge.updateSwitchesView["confirm"], "")
+    bridge.setUpdateSwitch("apply", True)
+
+    async def confirm_switch():
+        bridge.confirmUpdateSwitch()
+        await asyncio.sleep(0.05)
+
+    loop.run_until_complete(confirm_switch())
+    check("update guard screen: the confirmed change goes with confirm", calls[-1], ("put", {"maintenance": {"enabled": True, "confirm": True}}))
+    del calls[:]
+    bridge._su_apply_on = True
+    bridge.requestSelfUpdate("apply", "server")
+    view = bridge.selfUpdateView
+    check("update guard screen: the confirmation asks the password and the code", (view["confirm"] != "", view["needsPassword"], view["needsAccountCode"]), (True, True, True))
+    loop.run_until_complete(bridge._start_self_update("", ""))
+    check("update guard screen: nothing is sent while the proof is missing and the question stays", (calls, bridge.selfUpdateView["confirm"] != ""), ([], True))
+    answers["reauth"] = "invalid"
+    loop.run_until_complete(bridge._start_self_update("wrong", "123456"))
+    check("update guard screen: a wrong password starts nothing, says so and keeps the question", ([c[0] for c in calls], bridge.selfUpdateView["message"], bridge.selfUpdateView["confirm"] != ""), (["reauth"], _("UPDGUARD_REAUTH_INVALID"), True))
+    del calls[:]
+    answers["reauth"] = "ok"
+    loop.run_until_complete(bridge._start_self_update("pw", "123456"))
+    check("update guard screen: the sign-in is made before the update starts", calls, [("reauth", "pw", "123456"), ("start", "apply", "server")])
+    pump(loop, 0.2)
+    # a server that did not tell its switches: the 403 of the start shows the fields and keeps the question
+    bridge._ug_switches, bridge._ug_revealed, bridge._su_job = None, {}, None
+    del calls[:]
+    answers["start"] = (403, {"code": "REAUTH_REQUIRED"})
+    bridge.requestSelfUpdate("apply", "server")
+    check("update guard screen: without the switches nothing is asked at first", (bridge.selfUpdateView["needsPassword"], bridge.selfUpdateView["needsAccountCode"]), (False, False))
+    loop.run_until_complete(bridge._start_self_update())
+    view = bridge.selfUpdateView
+    check("update guard screen: a 403 of the server shows the password and keeps the question", (view["needsPassword"], view["needsAccountCode"], view["confirm"] != "", view["message"]), (True, False, True, _("SELFUPD_START_REAUTH")))
+    answers["start"] = (403, {"code": "SECOND_FACTOR_NOT_SET_UP"})
+    bridge._ug_revealed = {}
+    bridge.requestSelfUpdate("apply", "server")
+    loop.run_until_complete(bridge._start_self_update())
+    check("update guard screen: an account without the second factor is told to turn it on and the question closes", (bridge.selfUpdateView["message"], bridge.selfUpdateView["confirm"]), (_("SELFUPD_START_SECOND_FACTOR_MISSING"), ""))
+
+
 def main():
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     loop = SteadyLoop(app)
@@ -1154,10 +1301,14 @@ def main():
     switch(loop)
     self_update_logic(loop)
     self_update_screen(loop, server.server_address[1])
+    update_guard_logic()
+    update_guard_screen(loop)
     fleet_root_helper_logic()
     fleet_update_logic(loop)
     fleet_update_screen(loop, server.server_address[1])
     server.shutdown()
+    for line in failed:
+        print("FAILED CHECK", line)
     print("FAILURES:", failures)
     return 1 if failures else 0
 

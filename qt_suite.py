@@ -98,6 +98,7 @@ from hydra_suite.panel_logic import flasher as flasher_logic
 from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
+from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
 from hydra_suite.panel_logic import submitted_models
@@ -341,6 +342,8 @@ class SuiteQtBridge(QObject):
     selfUpdateChanged = Signal()
     # The part "every program installed on this machine" of the Updates screen has a signal of its own, too.
     fleetUpdateChanged = Signal()
+    # The card with the switches of the server that decide whether updating is possible and what is asked first.
+    updateSwitchesChanged = Signal()
     flasherChanged = Signal()
     # The Rack Manager, Pick and Place and XY Table screens: public names, because the robot pickers and the preview of the vacuum table
     # of the screens listen to them from QML.
@@ -620,6 +623,13 @@ class SuiteQtBridge(QObject):
         self._fu_serial = 0
         self._fu_conn = None  # the connection the table on screen was read from
         controller.active_connection_changed.connect(self._on_fleet_update_connection_changed)
+        # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
+        # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
+        self._ug_switches: dict | None = None
+        self._ug_revealed: dict = {}
+        self._ug_pending: dict | None = None
+        self._ug_seconds = ""
+        self._ug_message = ""
         self._developer_nodes: dict | None = None  # the latest status of each developer node (None: not read or not available)
         self._developer_nodes_problem = ""
         self._security_message = ""
@@ -1124,6 +1134,7 @@ class SuiteQtBridge(QObject):
             elif key == "updates":
                 asyncio.ensure_future(self._refresh_self_update(False))
                 asyncio.ensure_future(self._refresh_fleet_update())
+                asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
                 self._setup_notice = ""
@@ -1839,6 +1850,7 @@ class SuiteQtBridge(QObject):
             "bedMaxC": hard.bed_max_c,
             "auditMotionMinS": hard.audit_motion_min_s,
             "auditMotionMaxS": hard.audit_motion_max_s,
+            "motionTcpMaxMmS": access.MOTION_TCP_HARD_MM_S,
         }
 
     @Property(int, notify=securityChanged)
@@ -1878,13 +1890,13 @@ class SuiteQtBridge(QObject):
             return
         # From QML the form arrives as a JavaScript value; from Python (a check) as a dict.
         values = form.toVariant() if hasattr(form, "toVariant") else form
-        built = access.build_patch(dict(values), conn.safety.hard)
+        built = access.build_full_patch(dict(values), conn.safety.hard)
         if not built["ok"]:
             self._safety_error = _(f"MSG_SAFETY_PROBLEM_{str(built['problem']).upper()}", field=built.get("field", ""))
             self.securityChanged.emit()
             return
         # Only what the person changed is sent, so a value they did not touch is never written over the server's.
-        base = access.build_patch(access.form_from_limits(conn.safety.limits), conn.safety.hard)
+        base = access.build_full_patch(access.form_from_limits(conn.safety.limits), conn.safety.hard)
         patch = access.changed_only(base["patch"], built["patch"]) if base["ok"] else built["patch"]
         if not patch:
             self._safety_message = _("MSG_SAFETY_NOTHING_CHANGED")
@@ -2879,9 +2891,10 @@ class SuiteQtBridge(QObject):
     @Property("QVariantMap", notify=selfUpdateChanged)
     def selfUpdateView(self) -> dict[str, object]:
         """The section "HYDRA-UMC updates": the table, the switch, the confirmation and the job."""
-        return self_update_logic.view(
+        view = self_update_logic.view(
             self._su_status, self._su_failure, self._su_apply_on, self._su_job, self._su_silent, self._su_gave_up, self._su_pending, self._su_message, self._su_busy,
         )
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
 
     @Slot(bool)
     def setSelfUpdateApply(self, on: bool) -> None:
@@ -2916,6 +2929,11 @@ class SuiteQtBridge(QObject):
     def confirmSelfUpdate(self) -> None:
         asyncio.ensure_future(self._start_self_update())
 
+    @Slot(str, str)
+    def confirmSelfUpdateWithProof(self, password: str, code: str) -> None:
+        """The confirmation with the password and the one-time code of the account, which the server may ask before it applies."""
+        asyncio.ensure_future(self._start_self_update(password, code))
+
     @Slot()
     def lookAgainSelfUpdate(self) -> None:
         """After a long silence: ask again for the job that was going on."""
@@ -2930,9 +2948,12 @@ class SuiteQtBridge(QObject):
         self._su_conn = None
         self._su_status, self._su_failure, self._su_job, self._su_silent = None, "", None, None
         self._su_pending, self._su_message, self._su_following, self._su_gave_up = None, "", None, False
+        self._ug_switches, self._ug_revealed, self._ug_pending, self._ug_seconds, self._ug_message = None, {}, None, "", ""
         if self._active_key == "updates":
             asyncio.ensure_future(self._refresh_self_update(False))
+            asyncio.ensure_future(self._refresh_update_switches())
         self.selfUpdateChanged.emit()
+        self.updateSwitchesChanged.emit()
 
     async def _refresh_self_update(self, refresh: bool, keep_on_failure: bool = False) -> bool:
         """Reads the table. True when there is nothing more to try (it was read, or there is no server / another server was chosen); False when the read
@@ -2981,8 +3002,31 @@ class SuiteQtBridge(QObject):
                 return
             await asyncio.sleep(self_update_logic.INTERVAL_S)
 
-    async def _start_self_update(self) -> None:
+    def _proof_needs(self) -> dict:
+        return update_guard_logic.proof_needs(self._ug_switches, self._ug_revealed)
+
+    async def _prove_recent_sign_in(self, conn, password: str, code: str) -> str:
+        """The sign-in of the same account that the server asks before it applies (a request of its own: the session is not touched). "ok" when it is not asked."""
+        try:
+            return await conn.reauthenticate(password, code)
+        except Exception as error:
+            logger.warning("signing in again before an update failed: %s", error)
+            return "network"
+
+    async def _start_self_update(self, password: str = "", code: str = "") -> None:
         pending, conn = self._su_pending, self._controller.active_connection
+        needs = self._proof_needs()
+        if pending is not None and conn is not None and needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, code):
+                return  # what the server asks for is missing: the question stays on screen
+            self._su_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._su_message = update_guard_logic.reauth_text(proven)
+                self.selfUpdateChanged.emit()
+                return
         self._su_pending, self._su_message = None, ""
         if pending is None or conn is None:
             self.selfUpdateChanged.emit()
@@ -2998,6 +3042,12 @@ class SuiteQtBridge(QObject):
             kind, job = "network", None
         if kind != "ok" or job is None:
             self._su_message = self_update_logic.start_failure_text(kind)
+            if kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+                self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+                if kind != "second_factor_missing":
+                    self._su_pending = pending
+                self.updateSwitchesChanged.emit()
+                self.fleetUpdateChanged.emit()
         else:
             self._su_job, self._su_silent, self._su_gave_up = job, None, False
             asyncio.ensure_future(self._follow_self_update(job["id"]))
@@ -3052,12 +3102,98 @@ class SuiteQtBridge(QObject):
 
     # -- Update of every program installed on the device (the same switch as above: off until it is turned on) ---------------------------------
 
+    # -- The switches of the server that decide whether updating is possible and what is asked first ------------------------------------------------
+
+    @Property("QVariantMap", notify=updateSwitchesChanged)
+    def updateSwitchesView(self) -> dict[str, object]:
+        """The card of switches of the Updates screen: look, allow applying, ask for the password, ask for the code, seconds a sign-in counts. Not loaded on an older server."""
+        return update_guard_logic.switches_view(self._ug_switches, self._ug_seconds, self._ug_pending, self._ug_message)
+
+    @Slot()
+    def refreshUpdateSwitches(self) -> None:
+        asyncio.ensure_future(self._refresh_update_switches())
+
+    async def _refresh_update_switches(self) -> None:
+        conn = self._controller.active_connection
+        switches = None
+        if conn is not None:
+            try:
+                status, body = await conn.fetch_admin_server_config() or (0, None)
+                switches = update_guard_logic.parse_switches(body) if status == 200 else None
+            except Exception as error:
+                logger.warning("reading the switches of the updates failed: %s", error)
+        self._ug_switches = switches
+        self._ug_seconds = str(switches["reauthSeconds"]) if switches else ""
+        self.updateSwitchesChanged.emit()
+        self.selfUpdateChanged.emit()
+        self.fleetUpdateChanged.emit()
+
+    @Slot(str, bool)
+    def setUpdateSwitch(self, kind: str, value: bool) -> None:
+        """A switch of the card. Turning on applying and turning down the proof ask a confirmation first; nothing is sent until it is given."""
+        self._ug_message = ""
+        if update_guard_logic.change_body(kind, bool(value), False) is None:
+            return
+        if update_guard_logic.needs_confirmation(kind, bool(value), self._ug_switches):
+            self._ug_pending = {"kind": kind, "value": bool(value)}
+            self.updateSwitchesChanged.emit()
+            return
+        asyncio.ensure_future(self._save_update_switch(kind, bool(value), False))
+
+    @Slot(str)
+    def setUpdateSwitchSeconds(self, text: str) -> None:
+        self._ug_seconds = "".join(ch for ch in str(text) if ch.isdigit())[:4]
+        self.updateSwitchesChanged.emit()
+
+    @Slot()
+    def saveUpdateSwitchSeconds(self) -> None:
+        if self._ug_seconds.isdigit():
+            asyncio.ensure_future(self._save_update_switch("reauthSeconds", int(self._ug_seconds), False))
+
+    @Slot()
+    def confirmUpdateSwitch(self) -> None:
+        pending, self._ug_pending = self._ug_pending, None
+        if pending is not None:
+            asyncio.ensure_future(self._save_update_switch(pending["kind"], pending["value"], True))
+        else:
+            self.updateSwitchesChanged.emit()
+
+    @Slot()
+    def cancelUpdateSwitch(self) -> None:
+        self._ug_pending = None
+        self.updateSwitchesChanged.emit()
+
+    async def _save_update_switch(self, kind: str, value: object, confirmed: bool) -> None:
+        conn, body = self._controller.active_connection, update_guard_logic.change_body(kind, value, confirmed)
+        if conn is None or body is None:
+            return
+        try:
+            result = await conn.put_admin_server_config(body)
+        except Exception as error:
+            logger.warning("saving a switch of the updates failed: %s", error)
+            result = None
+        if self._controller.active_connection is not conn:
+            return
+        outcome, switches = update_guard_logic.classify_save(result)
+        if outcome != "ok":
+            self._ug_message = update_guard_logic.save_failure_text(outcome)
+            self.updateSwitchesChanged.emit()
+            return
+        if switches is not None:
+            self._ug_switches, self._ug_seconds = switches, str(switches["reauthSeconds"])
+        self._ug_message = _("UPDGUARD_SAVED")
+        self.updateSwitchesChanged.emit()
+        # the two tables read the server again: applying may now be on or off
+        asyncio.ensure_future(self._refresh_self_update(False))
+        asyncio.ensure_future(self._refresh_fleet_update())
+
     @Property("QVariantMap", notify=fleetUpdateChanged)
     def fleetUpdateView(self) -> dict[str, object]:
         """The part "every program installed on this machine" of the Updates screen: the table, the confirmation and the run."""
-        return fleet_update_logic.view(
+        view = fleet_update_logic.view(
             self._fu_status, self._fu_failure, self._su_apply_on, self._fu_silent, self._fu_gave_up, self._fu_pending, self._fu_message, self._fu_looking,
         )
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
 
     @Slot()
     def lookFleetUpdate(self) -> None:
@@ -3095,6 +3231,11 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def confirmFleetUpdate(self, code: str = "") -> None:
         asyncio.ensure_future(self._start_fleet_update(code))
+
+    @Slot(str, str, str)
+    def confirmFleetUpdateWithProof(self, code: str, password: str, account_code: str) -> None:
+        """The confirmation with the one-time code of the device (root helper) and the password and one-time code of the account, which the server may ask before it applies."""
+        asyncio.ensure_future(self._start_fleet_update(code, password, account_code))
 
     @Slot()
     def lookAgainFleetUpdate(self) -> None:
@@ -3155,11 +3296,23 @@ class SuiteQtBridge(QObject):
             self._fu_message = fleet_update_logic.start_failure_text(kind)
         self.fleetUpdateChanged.emit()
 
-    async def _start_fleet_update(self, code: str = "") -> None:
+    async def _start_fleet_update(self, code: str = "", password: str = "", account_code: str = "") -> None:
         pending, conn = self._fu_pending, self._controller.active_connection
         second = fleet_update_logic.confirmation(self._fu_status, code)
         if pending is not None and second is None:
             return  # the code the device asks for is missing or is not six digits: the question stays on screen
+        needs = self._proof_needs()
+        if pending is not None and conn is not None and needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, account_code):
+                return  # what the server asks for is missing: the question stays on screen
+            self._fu_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, account_code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._fu_message = update_guard_logic.reauth_text(proven)
+                self.fleetUpdateChanged.emit()
+                return
         self._fu_pending, self._fu_message = None, ""
         if pending is None or conn is None:
             self.fleetUpdateChanged.emit()
@@ -3181,6 +3334,12 @@ class SuiteQtBridge(QObject):
             return
         if kind != "ok" or status is None:
             self._fu_message = fleet_update_logic.start_failure_text(kind)
+            if kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+                self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+                if kind != "second_factor_missing":
+                    self._fu_pending = pending
+                self.updateSwitchesChanged.emit()
+                self.selfUpdateChanged.emit()
         else:
             self._fu_status, self._fu_silent, self._fu_gave_up = status, None, False
             asyncio.ensure_future(self._follow_fleet_update())
