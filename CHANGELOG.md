@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.1.2] - Update from a signed file, current ecosystem map and fixes
 
 - **The evidence of the Map of the ecosystem is the current one:** `assets/maturity_ledger.json` is again the copy of the ledger of the documentation hub.
 - **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
