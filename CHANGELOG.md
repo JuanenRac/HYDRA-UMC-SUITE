@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The check of the routes runs against the current release of the SDK** (0.7.9; it was still on 0.7.5).
+
 - The help of the switch that makes a global stop hold the robots says that the server now ships it on (eight languages).
 - **The Help can be read aloud:** a new choice in the Preferences, *Read the Help aloud* (off by default), adds Read aloud and Stop reading buttons to the Help, with a reading speed of slow, normal or fast. It uses the speech of the computer, as the voice of the assistant of Studio does: nothing is downloaded, no microphone is used and nothing is sent to a server; long texts are read in pieces at the ends of sentences, and a computer with no voice for the language simply does not read. In the eight languages, with new checks. Nothing here changes the machine.
 
