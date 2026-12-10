@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
+
 - **The device can be updated from a signed file, in Updates:** the new part *Update from a file* sends a package file chosen on this computer, shows what the device would change (each program, from which version to which, and its notes) and installs it only after the confirmation, with the one-time code of the device and, for an older version, the password again. Installing uses the same switch as the other updates (off by default); the server must have the upload switched on. Eight languages. Tested against a simulated server only.
 
 - **The check of the routes runs against the current release of the SDK** (0.7.9; it was still on 0.7.5).
