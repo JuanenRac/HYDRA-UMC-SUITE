@@ -37,10 +37,13 @@ ERRORS = (
     "account_failed", "bad_package", "deploy_failed", "download_failed", "first_install_off", "layout_unknown", "migration_failed", "missing_system_package",
     "needs_first_setup", "no_earlier_release", "not_installed", "not_newer", "restart_failed", "rollback_failed", "signature_invalid", "units_failed",
     "write_failed", "wrong_python",
+    # an uploaded package: this program was installed and then put back with the rest, or the package asks for an action that is off
+    "rolled_back_with_bundle", "hooks_off",
 )
 REASONS = (
     "special_stack", "no_release", "version_unreadable", "installed_newer", "unit_inactive", "repo_dirty", "goes_with_server", "not_asked", "no_checkout",
     "migrated_needs_packages", "migrated_no_package", "own_package", "first_install", "needs_newer_rustc", "no_signed_package",
+    "first_install_off", "downgrade",
     # a notice on a program that is to be updated: its release tag is expected not to verify
     "no_trusted_keys", "tag_not_annotated", "tag_not_signed",
 )
@@ -112,7 +115,7 @@ def parse_report(data: object) -> dict | None:
     if not isinstance(data, dict) or not isinstance(data.get("services"), list):
         return None
     disk = data.get("disk") if isinstance(data.get("disk"), dict) else {}
-    return {
+    parsed = {
         "id": str(data.get("id") or "")[:40],
         "mode": "run" if data.get("mode") == "run" else "plan",
         "state": _pick(data.get("state"), RUN_STATES),
@@ -128,6 +131,27 @@ def parse_report(data: object) -> dict | None:
         "planId": data["planId"] if data.get("helper") == "root" and isinstance(data.get("planId"), str) and PLAN_ID.match(data["planId"]) else "",
         "totpRequired": data.get("helper") == "root" and data.get("totpRequired") is not False,
     }
+    if data.get("source") == "bundle":
+        _add_bundle(parsed, data)
+    return parsed
+
+
+def _add_bundle(report: dict, data: dict) -> None:
+    """What the report about an uploaded file also says: the file, and for each program whether it goes back to an older version and what changes."""
+    bundle = data.get("bundle") if isinstance(data.get("bundle"), dict) else {}
+    report["source"] = "bundle"
+    report["bundle"] = {
+        "name": str(bundle.get("name") or "")[:61],
+        "downgrade": bundle.get("downgrade") is True,
+        "rolledBack": bundle["rolledBack"] if isinstance(bundle.get("rolledBack"), bool) else None,
+        "detail": str(bundle.get("detail") or "")[:200],
+    }
+    raw = {entry["name"]: entry for entry in data["services"] if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
+    for row in report["services"]:
+        entry = raw[row["name"]]
+        row["downgrade"] = entry.get("downgrade") is True
+        changes = entry.get("changes") if isinstance(entry.get("changes"), list) else []
+        row["changes"] = [str(line)[:300] for line in changes[:40]]
 
 
 def parse_status(data: object) -> dict | None:

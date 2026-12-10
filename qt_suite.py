@@ -98,6 +98,7 @@ from hydra_suite.panel_logic import flasher as flasher_logic
 from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
+from hydra_suite.panel_logic import update_bundle as update_bundle_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
@@ -342,6 +343,7 @@ class SuiteQtBridge(QObject):
     selfUpdateChanged = Signal()
     # The part "every program installed on this machine" of the Updates screen has a signal of its own, too.
     fleetUpdateChanged = Signal()
+    updateBundleChanged = Signal()
     # The card with the switches of the server that decide whether updating is possible and what is asked first.
     updateSwitchesChanged = Signal()
     flasherChanged = Signal()
@@ -623,6 +625,20 @@ class SuiteQtBridge(QObject):
         self._fu_serial = 0
         self._fu_conn = None  # the connection the table on screen was read from
         controller.active_connection_changed.connect(self._on_fleet_update_connection_changed)
+        # Updating from a signed file chosen here (/api/admin/update-bundle); installing uses the same switch, off by default
+        self._ub_status: dict | None = None
+        self._ub_failure = ""
+        self._ub_path = ""
+        self._ub_size: int | None = None
+        self._ub_uploading = False
+        self._ub_confirming = False
+        self._ub_message = ""
+        self._ub_silent: int | None = None
+        self._ub_gave_up = False
+        self._ub_following: int | None = None
+        self._ub_serial = 0
+        self._ub_conn = None
+        controller.active_connection_changed.connect(self._on_update_bundle_connection_changed)
         # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
         # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
         self._ug_switches: dict | None = None
@@ -1134,6 +1150,7 @@ class SuiteQtBridge(QObject):
             elif key == "updates":
                 asyncio.ensure_future(self._refresh_self_update(False))
                 asyncio.ensure_future(self._refresh_fleet_update())
+                asyncio.ensure_future(self._refresh_update_bundle())
                 asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
@@ -2905,8 +2922,10 @@ class SuiteQtBridge(QObject):
         if not self._su_apply_on:
             self._su_pending = None
             self._fu_pending = None
+            self._ub_confirming = False
         self.selfUpdateChanged.emit()
         self.fleetUpdateChanged.emit()
+        self.updateBundleChanged.emit()
 
     @Slot()
     def refreshSelfUpdate(self) -> None:
@@ -3127,6 +3146,7 @@ class SuiteQtBridge(QObject):
         self.updateSwitchesChanged.emit()
         self.selfUpdateChanged.emit()
         self.fleetUpdateChanged.emit()
+        self.updateBundleChanged.emit()
 
     @Slot(str, bool)
     def setUpdateSwitch(self, kind: str, value: bool) -> None:
@@ -3186,6 +3206,7 @@ class SuiteQtBridge(QObject):
         # the two tables read the server again: applying may now be on or off
         asyncio.ensure_future(self._refresh_self_update(False))
         asyncio.ensure_future(self._refresh_fleet_update())
+        asyncio.ensure_future(self._refresh_update_bundle())
 
     @Property("QVariantMap", notify=fleetUpdateChanged)
     def fleetUpdateView(self) -> dict[str, object]:
@@ -3388,6 +3409,191 @@ class SuiteQtBridge(QObject):
         else:
             self._fu_silent = None
         self.fleetUpdateChanged.emit()
+
+    # -- updating from a signed file ------------------------------------------------------------------------------------------------------------
+
+    @Property("QVariantMap", notify=updateBundleChanged)
+    def updateBundleView(self) -> dict[str, object]:
+        """The part "update from a file" of the Updates screen: the file, what it would change, the confirmation and the run."""
+        view = update_bundle_logic.view(
+            self._ub_status, self._ub_failure, self._su_apply_on, Path(self._ub_path).name if self._ub_path else "", self._ub_size, self._ub_uploading,
+            self._ub_confirming, self._ub_message, self._ub_silent, self._ub_gave_up,
+        )
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+
+    @Slot(str)
+    def chooseUpdateBundle(self, url: str) -> None:
+        """The file picked in the dialog (a file: address or a path)."""
+        path = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        try:
+            size = os.path.getsize(path) if os.path.isfile(path) else None
+        except OSError:
+            size = None
+        self._ub_path, self._ub_size, self._ub_message = (path, size, "") if size is not None else ("", None, "")
+        self.updateBundleChanged.emit()
+
+    @Slot()
+    def uploadUpdateBundle(self) -> None:
+        """Sends the file to be checked; nothing is installed."""
+        asyncio.ensure_future(self._upload_update_bundle())
+
+    async def _upload_update_bundle(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None or not update_bundle_logic.can_upload(self._ub_status, self._ub_size, self._ub_uploading):
+            return
+        self._ub_uploading, self._ub_message, self._ub_confirming = True, "", False
+        self.updateBundleChanged.emit()
+        try:
+            kind, status, detail = update_bundle_logic.classify_answer(await conn.upload_update_bundle(self._ub_path))
+        except Exception as error:
+            logger.warning("sending the update file failed: %s", error)
+            kind, status, detail = "network", None, ""
+        if self._controller.active_connection is not conn:
+            return
+        self._ub_uploading = False
+        if kind == "ok" and status is not None:
+            self._ub_status = status
+        else:
+            self._ub_message = update_bundle_logic.refusal_text(kind) + (f" ({detail})" if detail else "")
+        self.updateBundleChanged.emit()
+
+    @Slot()
+    def requestBundleInstall(self) -> None:
+        """Asks for the confirmation; nothing is sent until confirmBundleInstall."""
+        self._ub_confirming = update_bundle_logic.can_install(self._su_apply_on, self._ub_status, self._ub_uploading)
+        self._ub_message = ""
+        self.updateBundleChanged.emit()
+
+    @Slot()
+    def cancelBundleInstall(self) -> None:
+        self._ub_confirming = False
+        self.updateBundleChanged.emit()
+
+    @Slot(str, str, str, str)
+    def confirmBundleInstall(self, code: str, bundle_password: str, password: str, account_code: str) -> None:
+        asyncio.ensure_future(self._install_update_bundle(code, bundle_password, password, account_code))
+
+    async def _install_update_bundle(self, code: str, bundle_password: str, password: str, account_code: str) -> None:
+        conn = self._controller.active_connection
+        confirmation = update_bundle_logic.confirmation(self._ub_status, code, bundle_password)
+        if conn is None or not self._ub_confirming or confirmation is None:
+            return  # something that is needed is missing: the question stays on screen
+        needs = self._proof_needs()
+        if needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, account_code):
+                return
+            self._ub_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, account_code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._ub_message = update_guard_logic.reauth_text(proven)
+                self.updateBundleChanged.emit()
+                return
+        # asked again here: the switches or the file may have changed since the question was shown
+        if not update_bundle_logic.can_install(self._su_apply_on, self._ub_status, self._ub_uploading):
+            self._ub_confirming = False
+            self.updateBundleChanged.emit()
+            return
+        self._ub_confirming, self._ub_message = False, ""
+        try:
+            kind, status, detail = update_bundle_logic.classify_answer(await conn.install_update_bundle(confirmation))
+        except Exception as error:
+            logger.warning("starting the installation of the update file failed: %s", error)
+            kind, status, detail = "network", None, ""
+        if self._controller.active_connection is not conn:
+            return
+        if kind == "ok" and status is not None:
+            self._ub_status, self._ub_silent, self._ub_gave_up = status, None, False
+            asyncio.ensure_future(self._follow_update_bundle())
+        elif kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+            self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+            self._ub_confirming = kind != "second_factor_missing"
+            self._ub_message = fleet_update_logic.start_failure_text(kind)
+            self.updateSwitchesChanged.emit()
+            self.selfUpdateChanged.emit()
+            self.fleetUpdateChanged.emit()
+        else:
+            self._ub_message = update_bundle_logic.refusal_text(kind) + (f" ({detail})" if detail else "")
+        self.updateBundleChanged.emit()
+
+    @Slot()
+    def lookAgainUpdateBundle(self) -> None:
+        self._ub_gave_up, self._ub_silent = False, None
+        asyncio.ensure_future(self._refresh_update_bundle())
+
+    def _on_update_bundle_connection_changed(self, _conn_id: str) -> None:
+        # another server: nothing of the old one stays on screen and its run is no longer followed
+        if self._controller.active_connection is not None and self._controller.active_connection is self._ub_conn:
+            return
+        self._ub_conn = None
+        self._ub_status, self._ub_failure, self._ub_uploading, self._ub_confirming = None, "", False, False
+        self._ub_message, self._ub_silent, self._ub_gave_up, self._ub_following = "", None, False, None
+        if self._active_key == "updates":
+            asyncio.ensure_future(self._refresh_update_bundle())
+        self.updateBundleChanged.emit()
+
+    async def _refresh_update_bundle(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None:
+            return
+        try:
+            kind, status = update_bundle_logic.classify_read(await conn.fetch_update_bundle())
+        except Exception as error:
+            logger.warning("reading the state of the update from a file failed: %s", error)
+            kind, status = "wait", None
+        if self._controller.active_connection is not conn:
+            return
+        self._ub_conn = conn
+        if kind == "status" and status is not None:
+            self._ub_status, self._ub_failure = status, ""
+            if fleet_update_logic.running(update_bundle_logic.as_followed(status)):
+                asyncio.ensure_future(self._follow_update_bundle())
+        else:
+            self._ub_failure = kind
+        self.updateBundleChanged.emit()
+
+    async def _follow_update_bundle(self) -> None:
+        """Follows the installation to its end; the server may restart in the middle, so a failed look is only a reason to wait."""
+        conn = self._controller.active_connection
+        if self._ub_following is not None or conn is None:
+            return
+        self._ub_serial += 1
+        token = self._ub_following = self._ub_serial
+        self._ub_gave_up = False
+
+        async def read() -> tuple[str, dict | None]:
+            try:
+                return update_bundle_logic.classify_follow(await conn.fetch_update_bundle())
+            except Exception as error:  # nothing says the run failed
+                logger.warning("reading the progress of the installation failed: %s", error)
+                return "wait", None
+
+        def on_status(status: dict) -> None:
+            limit = self._ub_status["maxBytes"] if self._ub_status else 0
+            self._ub_status, self._ub_silent = {"maxBytes": limit, "busy": status["busy"], "report": status["report"]}, None
+            self.updateBundleChanged.emit()
+
+        def on_waiting(seconds: int) -> None:
+            self._ub_silent = seconds
+            self.updateBundleChanged.emit()
+
+        kind = "error"
+        try:
+            kind, _value = await fleet_update_logic.follow_run(read, on_status, on_waiting, cancelled=lambda: self._ub_following != token)
+        except Exception as error:  # the follower must never die and leave the screen waiting for ever
+            logger.warning("following the installation of the update file failed: %s", error)
+        finally:
+            current = self._ub_following == token
+            if current:
+                self._ub_following = None
+        if not current:
+            return
+        if kind in ("silent", "error"):
+            self._ub_gave_up = True
+        else:
+            self._ub_silent = None
+        self.updateBundleChanged.emit()
 
     @Property(float, notify=serversChanged)
     def uiScaleFactor(self) -> float:

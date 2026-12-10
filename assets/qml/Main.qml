@@ -4975,6 +4975,7 @@ ApplicationWindow {
             boundsBehavior: Flickable.StopAtBounds
             property var su: suiteBackend.selfUpdateView
             property var fu: suiteBackend.fleetUpdateView
+            property var ub: suiteBackend.updateBundleView
             property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
@@ -5386,6 +5387,146 @@ ApplicationWindow {
                     spacing: 8
                     Text { objectName: "fleetUpdateGaveUp"; text: updatesRoot.fu.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Button { objectName: "fleetUpdateLookAgain"; text: updatesRoot.fu.lookAgain || ""; onClicked: suiteBackend.lookAgainFleetUpdate() }
+                }
+
+                // -- Update from a signed file chosen on this computer, with no GitHub. Installing uses the same switch (off by default). --
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
+                Text { objectName: "bundleTitle"; text: updatesRoot.ub.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: updatesRoot.ub.intro || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleUnavailable"; visible: (updatesRoot.ub.unavailable || "") !== ""; text: updatesRoot.ub.unavailable || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                FileDialog {
+                    options: FileDialog.DontUseNativeDialog
+                    popupType: Popup.Item
+                    id: bundleFileDialog
+                    title: updatesRoot.ub.browseLabel || ""
+                    fileMode: FileDialog.OpenFile
+                    nameFilters: ["HYDRA-UMC (*.tar)"]
+                    onAccepted: suiteBackend.chooseUpdateBundle(selectedFile.toString())
+                }
+                Text { visible: updatesRoot.ub.loaded === true; text: updatesRoot.ub.chooseLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                RowLayout {
+                    visible: updatesRoot.ub.loaded === true
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Button { objectName: "bundleBrowse"; text: updatesRoot.ub.browseLabel || ""; enabled: updatesRoot.ub.canChoose === true; onClicked: bundleFileDialog.open() }
+                    Text { objectName: "bundleFileName"; text: updatesRoot.ub.fileName || ""; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); elide: Text.ElideMiddle; Layout.fillWidth: true }
+                    Button { objectName: "bundleUpload"; text: updatesRoot.ub.uploadLabel || ""; enabled: updatesRoot.ub.canUpload === true; onClicked: suiteBackend.uploadUpdateBundle() }
+                }
+                Text { objectName: "bundleTooLarge"; visible: (updatesRoot.ub.tooLarge || "") !== ""; text: updatesRoot.ub.tooLarge || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleName"; visible: (updatesRoot.ub.name || "") !== ""; text: updatesRoot.ub.name || ""; color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleRefused"; visible: (updatesRoot.ub.refused || "") !== ""; text: updatesRoot.ub.refused || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleDowngrade"; visible: (updatesRoot.ub.downgradeWarning || "") !== ""; text: updatesRoot.ub.downgradeWarning || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Repeater {
+                    model: updatesRoot.ub.rows || []
+                    delegate: Card {
+                        objectName: "bundleRow_" + modelData.name
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: bundleRowColumn.implicitHeight + 20
+                        ColumnLayout {
+                            id: bundleRowColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 10
+                            spacing: 4
+                            property bool open: false
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                Text { text: modelData.name; color: window.textPrimary; font.bold: true; font.family: "Cascadia Mono"; font.pixelSize: window.fs(11); Layout.fillWidth: true; elide: Text.ElideRight }
+                                Text { text: modelData.installed + " -> " + modelData.latest; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(11) }
+                            }
+                            Text { visible: modelData.older !== ""; text: modelData.older; color: window.amber; font.pixelSize: window.fs(10) }
+                            Text { visible: modelData.reason !== ""; text: modelData.reason; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            Text { objectName: "bundleProgress_" + modelData.name; text: modelData.progressText; color: modelData.tone === "bad" ? "#ee6b80" : modelData.tone === "good" ? "#4fd08a" : modelData.tone === "unknown" ? window.amber : window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            Text { visible: modelData.detail !== ""; text: modelData.detail; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+                            Button { objectName: "bundleChangesButton_" + modelData.name; text: modelData.changesLabel; flat: true; enabled: modelData.changes !== ""; onClicked: bundleRowColumn.open = !bundleRowColumn.open }
+                            Text { objectName: "bundleChanges_" + modelData.name; visible: bundleRowColumn.open && modelData.changes !== ""; text: modelData.changes; textFormat: Text.PlainText; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                    }
+                }
+                Text { objectName: "bundleNothing"; visible: (updatesRoot.ub.nothing || "") !== ""; text: updatesRoot.ub.nothing || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Button { objectName: "bundleInstall"; visible: updatesRoot.ub.showInstall === true; text: updatesRoot.ub.installLabel || ""; enabled: updatesRoot.ub.canInstall === true; onClicked: suiteBackend.requestBundleInstall() }
+                Text { objectName: "bundleCheckOnly"; visible: (updatesRoot.ub.checkOnly || "") !== ""; text: updatesRoot.ub.checkOnly || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Card {
+                    objectName: "bundleConfirm"
+                    visible: (updatesRoot.ub.confirm || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: bundleConfirmColumn.implicitHeight + 20
+                    border.color: window.amber
+                    ColumnLayout {
+                        id: bundleConfirmColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 6
+                        Text { text: updatesRoot.ub.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                        Text { objectName: "bundleConfirmText"; text: updatesRoot.ub.confirm || ""; textFormat: Text.PlainText; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.ub.needsBundlePassword === true; text: updatesRoot.ub.bundlePasswordLabel || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        TextField {
+                            id: bundlePassword
+                            objectName: "bundlePassword"
+                            visible: updatesRoot.ub.needsBundlePassword === true
+                            echoMode: pwEyeBundle.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeBundle }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.ub.needsCode === true; text: updatesRoot.ub.codeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        TextField {
+                            id: bundleCode
+                            objectName: "bundleCode"
+                            visible: updatesRoot.ub.needsCode === true
+                            maximumLength: 6
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            validator: RegularExpressionValidator { regularExpression: /[0-9]{0,6}/ }
+                            Layout.preferredWidth: 140
+                        }
+                        Text { visible: updatesRoot.ub.needsPassword === true || updatesRoot.ub.needsAccountCode === true; text: updatesRoot.ub.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.ub.needsPassword === true; text: updatesRoot.ub.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: ubProofPassword
+                            objectName: "ubProofPassword"
+                            visible: updatesRoot.ub.needsPassword === true
+                            echoMode: pwEyeUbProof.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeUbProof }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.ub.needsAccountCode === true; text: updatesRoot.ub.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: ubProofCode
+                            objectName: "ubProofCode"
+                            visible: updatesRoot.ub.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                objectName: "bundleConfirmYes"
+                                text: updatesRoot.ub.installLabel || ""
+                                enabled: (updatesRoot.ub.needsCode !== true || bundleCode.text.length === 6) && (updatesRoot.ub.needsBundlePassword !== true || bundlePassword.text.length > 0) && (updatesRoot.ub.needsPassword !== true || ubProofPassword.text.length > 0) && (updatesRoot.ub.needsAccountCode !== true || ubProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmBundleInstall(bundleCode.text, bundlePassword.text, ubProofPassword.text, ubProofCode.text); bundleCode.clear(); bundlePassword.clear(); ubProofPassword.clear(); ubProofCode.clear() }
+                            }
+                            Button { objectName: "bundleConfirmNo"; text: updatesRoot.ub.confirmNo || ""; onClicked: { bundleCode.clear(); bundlePassword.clear(); ubProofPassword.clear(); ubProofCode.clear(); suiteBackend.cancelBundleInstall() } }
+                        }
+                    }
+                }
+                Text { objectName: "bundleMessage"; visible: (updatesRoot.ub.message || "") !== ""; text: updatesRoot.ub.message || ""; textFormat: Text.PlainText; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleRunning"; visible: (updatesRoot.ub.running || "") !== ""; text: updatesRoot.ub.running || ""; color: window.cyan; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleDone"; visible: (updatesRoot.ub.done || "") !== ""; text: updatesRoot.ub.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleFailed"; visible: (updatesRoot.ub.failed || "") !== ""; text: updatesRoot.ub.failed || ""; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { visible: (updatesRoot.ub.failedDetail || "") !== ""; text: updatesRoot.ub.failedDetail || ""; textFormat: Text.PlainText; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+                Text { objectName: "bundleInterrupted"; visible: (updatesRoot.ub.interrupted || "") !== ""; text: updatesRoot.ub.interrupted || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "bundleWaiting"; visible: (updatesRoot.ub.waiting || "") !== ""; text: updatesRoot.ub.waiting || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                RowLayout {
+                    visible: (updatesRoot.ub.gaveUp || "") !== ""
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text { objectName: "bundleGaveUp"; text: updatesRoot.ub.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Button { objectName: "bundleLookAgain"; text: updatesRoot.ub.lookAgain || ""; onClicked: suiteBackend.lookAgainUpdateBundle() }
                 }
             }
         }

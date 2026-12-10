@@ -86,6 +86,19 @@ STOP_ALL_TIMEOUT_S = 2.0
 STOP_ALL_RETRY_DELAY_S = 0.3
 
 
+class _FileBody:
+    """A file as the body of a request, read a megabyte at a time. It can be read again (the request is repeated when the session is renewed)."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.size = os.path.getsize(path)
+
+    async def __aiter__(self):
+        with open(self.path, "rb") as stream:
+            while piece := stream.read(1024 * 1024):
+                yield piece
+
+
 @dataclass
 class StopAllRobot:
     """What the server did to one robot when the global STOP reached it."""
@@ -792,6 +805,23 @@ class HydraConnection(QObject):
         """POST /api/admin/fleet-update/apply (administrator) for the programs named, with the confirmation the person gave. 404 when the server has applying
         switched off, 409 when another look or run is going on or there is nothing to update. Listen-only mode refuses it before it leaves the program."""
         return await self._status_and_body("POST", "/api/admin/fleet-update/apply", json={"services": list(names), "confirm": True, **(confirmation or {})}, timeout=30.0)
+
+    async def fetch_update_bundle(self) -> tuple[int, object] | None:
+        """GET /api/admin/update-bundle (administrator): the last look or installation of an uploaded file. 404 until the server has the upload switched on."""
+        return await self._status_and_body("GET", "/api/admin/update-bundle", timeout=5.0)
+
+    async def upload_update_bundle(self, path: str) -> tuple[int, object] | None:
+        """POST /api/admin/update-bundle/upload (administrator): sends the file, piece by piece; the device checks it and answers what it would change.
+        Nothing is installed. Listen-only mode refuses it before it leaves the program."""
+        body = _FileBody(path)
+        return await self._status_and_body(
+            "POST", "/api/admin/update-bundle/upload", content=body, headers={"Content-Type": "application/octet-stream", "Content-Length": str(body.size)},
+            timeout=900.0,
+        )
+
+    async def install_update_bundle(self, confirmation: dict[str, str]) -> tuple[int, object] | None:
+        """POST /api/admin/update-bundle/install (administrator) with the identifier of the look, the one-time code and, for an older version, the password."""
+        return await self._status_and_body("POST", "/api/admin/update-bundle/install", json={"confirm": True, **confirmation}, timeout=60.0)
 
     async def resume_fleet_update(self, name: str, confirmation: dict[str, str] | None = None, rollback: bool = False) -> tuple[int, object] | None:
         """POST /api/admin/fleet-update/resume (administrator): takes up one program whose step was cut or that failed, from its first step, with the

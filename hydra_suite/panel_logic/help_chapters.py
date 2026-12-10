@@ -75,7 +75,7 @@ CHAPTER_FACTS: dict[str, tuple[tuple[str, ...], str, int]] = {
     "setup_notifications": (("/api/admin/push",), ACCESS_ADMIN, 0),
     "setup_remote": (_STATE, ACCESS_SETTINGS, 0),
     "submitted_models": (("/api/models",), ACCESS_ANY, 0),
-    "updates": (("/api/admin/self-update", "/api/admin/fleet-update"), ACCESS_ADMIN, 0),
+    "updates": (("/api/admin/self-update", "/api/admin/fleet-update", "/api/admin/update-bundle"), ACCESS_ADMIN, 0),
     "setup_versions": (("/api/hydra-info", "/api/ecosystem/status"), ACCESS_ANY, 0),
     "setup_installation": (("/api/hydra-info", "/api/ecosystem/status"), ACCESS_ANY, 0),
     "setup_history": (("/api/connections/clients", "/api/connections/events", "/api/audit"), ACCESS_ANY, 0),
