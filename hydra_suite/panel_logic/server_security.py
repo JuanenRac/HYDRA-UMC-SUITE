@@ -722,7 +722,7 @@ def parse_estop_watch_text(text: str) -> int | None:
 def safety_patch(publish_global_stop: bool | None, fram_erase: bool | None = None, estop_watch_ms: int | None = None, latch_global_stop: bool | None = None) -> dict:
     """The request body for the options of the safety block: the announcement of a global stop on the MQTT bridge (off by default; announcing a stop never
     asks) and, only when given, the F-RAM erase of the kinematic brain (off by default; turning it on carries the confirmation the server asks for) and the
-    interval of the emergency stop watch, and the latch of the global stop (off by default: while the stop is on the server refuses every command that moves a
+    interval of the emergency stop watch, and the latch of the global stop (on by default in the server: while the stop is on the server refuses every command that moves a
     robot; stop and disable still work). None leaves the announcement out: a server that has it fixed by its environment refuses a request that names it."""
     safety: dict = {}
     if publish_global_stop is not None:
