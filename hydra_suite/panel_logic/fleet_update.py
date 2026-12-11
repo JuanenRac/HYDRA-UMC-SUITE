@@ -89,7 +89,7 @@ def parse_row(data: object) -> dict | None:
                 log.append({"at": str(line.get("at") or "")[:30], "text": line["text"][:300]})
     return {
         "name": data["name"],
-        "kind": data["kind"] if data.get("kind") in ("repo", "svc", "frontend") else "svc",
+        "kind": data["kind"] if data.get("kind") in ("repo", "svc", "frontend", "app") else "svc",
         "repo": str(data.get("repo") or "")[:80],
         "installed": _text(data.get("installed"), 40),
         "latest": _text(data.get("latest"), 40),

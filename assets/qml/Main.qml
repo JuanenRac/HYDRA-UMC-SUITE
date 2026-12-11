@@ -4976,6 +4976,7 @@ ApplicationWindow {
             property var su: suiteBackend.selfUpdateView
             property var fu: suiteBackend.fleetUpdateView
             property var ub: suiteBackend.updateBundleView
+            property var au: suiteBackend.appUpdatesView
             property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
@@ -5528,6 +5529,64 @@ ApplicationWindow {
                     Text { objectName: "bundleGaveUp"; text: updatesRoot.ub.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Button { objectName: "bundleLookAgain"; text: updatesRoot.ub.lookAgain || ""; onClicked: suiteBackend.lookAgainUpdateBundle() }
                 }
+
+                // -- The Android apps of the phone and of the watch the server hands out, with no GitHub. --
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
+                Text { objectName: "appsTitle"; text: updatesRoot.au.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: updatesRoot.au.intro || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "appsUnavailable"; visible: (updatesRoot.au.unavailable || "") !== ""; text: updatesRoot.au.unavailable || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Repeater {
+                    model: updatesRoot.au.rows || []
+                    delegate: RowLayout {
+                        objectName: "appsRow_" + modelData.app
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text { text: modelData.label; color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11); Layout.preferredWidth: 110; elide: Text.ElideRight }
+                        Text { objectName: "appsVersion_" + modelData.app; text: modelData.version; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(11) }
+                        Text { text: modelData.sha256; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9) }
+                        Text { text: modelData.source; color: "#7f8ea1"; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
+                        Button { objectName: "appsRemove_" + modelData.app; visible: modelData.canRemove; text: updatesRoot.au.removeLabel || ""; flat: true; onClicked: suiteBackend.removeAppUpdate(modelData.app, auProofPassword.text, auProofCode.text) }
+                    }
+                }
+                FileDialog {
+                    options: FileDialog.DontUseNativeDialog
+                    popupType: Popup.Item
+                    id: appFileDialog
+                    title: updatesRoot.au.browseLabel || ""
+                    fileMode: FileDialog.OpenFile
+                    nameFilters: ["Android (*.apk)"]
+                    onAccepted: suiteBackend.chooseAppUpdate(selectedFile.toString())
+                }
+                Text { visible: updatesRoot.au.loaded === true; text: updatesRoot.au.chooseLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { visible: updatesRoot.au.loaded === true && (updatesRoot.au.needsPassword === true || updatesRoot.au.needsAccountCode === true); text: updatesRoot.au.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { visible: updatesRoot.au.loaded === true && updatesRoot.au.needsPassword === true; text: updatesRoot.au.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                TextField {
+                    id: auProofPassword
+                    objectName: "auProofPassword"
+                    visible: updatesRoot.au.loaded === true && updatesRoot.au.needsPassword === true
+                    echoMode: pwEyeAuProof.revealed ? TextInput.Normal : TextInput.Password
+                    rightPadding: 44
+                    EyeButton { id: pwEyeAuProof }
+                    Layout.preferredWidth: 240
+                }
+                Text { visible: updatesRoot.au.loaded === true && updatesRoot.au.needsAccountCode === true; text: updatesRoot.au.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                TextField {
+                    id: auProofCode
+                    objectName: "auProofCode"
+                    visible: updatesRoot.au.loaded === true && updatesRoot.au.needsAccountCode === true
+                    maximumLength: 20
+                    Layout.preferredWidth: 200
+                }
+                RowLayout {
+                    visible: updatesRoot.au.loaded === true
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Button { objectName: "appsBrowse"; text: updatesRoot.au.browseLabel || ""; enabled: updatesRoot.au.canChoose === true; onClicked: appFileDialog.open() }
+                    Text { objectName: "appsFileName"; text: updatesRoot.au.fileName || ""; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); elide: Text.ElideMiddle; Layout.fillWidth: true }
+                    Button { objectName: "appsUpload"; text: updatesRoot.au.uploadLabel || ""; enabled: updatesRoot.au.canUpload === true; onClicked: suiteBackend.uploadAppUpdate(auProofPassword.text, auProofCode.text) }
+                }
+                Text { objectName: "appsTooLarge"; visible: (updatesRoot.au.tooLarge || "") !== ""; text: updatesRoot.au.tooLarge || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "appsMessage"; visible: (updatesRoot.au.message || "") !== ""; text: updatesRoot.au.message || ""; textFormat: Text.PlainText; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
             }
         }
     }

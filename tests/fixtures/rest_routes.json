@@ -1,4 +1,7 @@
 [
+  "/api/admin/app-updates",
+  "/api/admin/app-updates/upload",
+  "/api/admin/app-updates/{p}",
   "/api/admin/clients",
   "/api/admin/fleet-update",
   "/api/admin/fleet-update/apply",

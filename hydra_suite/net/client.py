@@ -823,6 +823,25 @@ class HydraConnection(QObject):
         """POST /api/admin/update-bundle/install (administrator) with the identifier of the look, the one-time code and, for an older version, the password."""
         return await self._status_and_body("POST", "/api/admin/update-bundle/install", json={"confirm": True, **confirmation}, timeout=60.0)
 
+    async def fetch_app_updates(self) -> tuple[int, object] | None:
+        """GET /api/admin/app-updates (administrator): the Android apps the server hands out. 404 until the server has it switched on."""
+        return await self._status_and_body("GET", "/api/admin/app-updates", timeout=10.0)
+
+    async def upload_app_update(self, path: str) -> tuple[int, object] | None:
+        """POST /api/admin/app-updates/upload (administrator): sends an APK, piece by piece; the server reads which app it is. Listen-only mode refuses it
+        before it leaves the program."""
+        body = _FileBody(path)
+        return await self._status_and_body(
+            "POST", "/api/admin/app-updates/upload", content=body, headers={"Content-Type": "application/octet-stream", "Content-Length": str(body.size)},
+            timeout=600.0,
+        )
+
+    async def remove_app_update(self, app: str) -> tuple[int, object] | None:
+        """DELETE /api/admin/app-updates/{app} (administrator): takes the uploaded APK of the phone or the watch away."""
+        if app not in ("phone", "watch"):
+            raise ValueError(f"unknown app {app!r}")
+        return await self._status_and_body("DELETE", f"/api/admin/app-updates/{app}", timeout=20.0)
+
     async def resume_fleet_update(self, name: str, confirmation: dict[str, str] | None = None, rollback: bool = False) -> tuple[int, object] | None:
         """POST /api/admin/fleet-update/resume (administrator): takes up one program whose step was cut or that failed, from its first step, with the
         confirmation the person gave. Same answers as the start."""

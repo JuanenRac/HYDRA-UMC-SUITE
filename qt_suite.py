@@ -99,6 +99,7 @@ from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
 from hydra_suite.panel_logic import update_bundle as update_bundle_logic
+from hydra_suite.panel_logic import app_updates as app_updates_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
@@ -344,6 +345,7 @@ class SuiteQtBridge(QObject):
     # The part "every program installed on this machine" of the Updates screen has a signal of its own, too.
     fleetUpdateChanged = Signal()
     updateBundleChanged = Signal()
+    appUpdatesChanged = Signal()
     # The card with the switches of the server that decide whether updating is possible and what is asked first.
     updateSwitchesChanged = Signal()
     flasherChanged = Signal()
@@ -639,6 +641,15 @@ class SuiteQtBridge(QObject):
         self._ub_serial = 0
         self._ub_conn = None
         controller.active_connection_changed.connect(self._on_update_bundle_connection_changed)
+        # The Android apps the server hands to the phones (/api/admin/app-updates)
+        self._au_status: dict | None = None
+        self._au_failure = ""
+        self._au_path = ""
+        self._au_size: int | None = None
+        self._au_busy = False
+        self._au_message = ""
+        self._au_conn = None
+        controller.active_connection_changed.connect(self._on_app_updates_connection_changed)
         # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
         # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
         self._ug_switches: dict | None = None
@@ -1151,6 +1162,7 @@ class SuiteQtBridge(QObject):
                 asyncio.ensure_future(self._refresh_self_update(False))
                 asyncio.ensure_future(self._refresh_fleet_update())
                 asyncio.ensure_future(self._refresh_update_bundle())
+                asyncio.ensure_future(self._refresh_app_updates())
                 asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
@@ -3147,6 +3159,7 @@ class SuiteQtBridge(QObject):
         self.selfUpdateChanged.emit()
         self.fleetUpdateChanged.emit()
         self.updateBundleChanged.emit()
+        self.appUpdatesChanged.emit()
 
     @Slot(str, bool)
     def setUpdateSwitch(self, kind: str, value: bool) -> None:
@@ -3207,6 +3220,7 @@ class SuiteQtBridge(QObject):
         asyncio.ensure_future(self._refresh_self_update(False))
         asyncio.ensure_future(self._refresh_fleet_update())
         asyncio.ensure_future(self._refresh_update_bundle())
+        asyncio.ensure_future(self._refresh_app_updates())
 
     @Property("QVariantMap", notify=fleetUpdateChanged)
     def fleetUpdateView(self) -> dict[str, object]:
@@ -3594,6 +3608,106 @@ class SuiteQtBridge(QObject):
         else:
             self._ub_silent = None
         self.updateBundleChanged.emit()
+
+    # -- the Android apps the server hands out --------------------------------------------------------------------------------------------------
+
+    @Property("QVariantMap", notify=appUpdatesChanged)
+    def appUpdatesView(self) -> dict[str, object]:
+        """The part "Android apps" of the Updates screen: the version held of each and the upload of a newer APK."""
+        view = app_updates_logic.view(
+            self._au_status, self._au_failure, Path(self._au_path).name if self._au_path else "", self._au_size, self._au_busy, self._au_message,
+        )
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+
+    @Slot(str)
+    def chooseAppUpdate(self, url: str) -> None:
+        """The APK picked in the dialog (a file: address or a path)."""
+        path = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        try:
+            size = os.path.getsize(path) if os.path.isfile(path) else None
+        except OSError:
+            size = None
+        self._au_path, self._au_size, self._au_message = (path, size, "") if size is not None else ("", None, "")
+        self.appUpdatesChanged.emit()
+
+    @Slot(str, str)
+    def uploadAppUpdate(self, password: str, code: str) -> None:
+        asyncio.ensure_future(self._change_app_updates("", password, code))
+
+    @Slot(str, str, str)
+    def removeAppUpdate(self, app: str, password: str, code: str) -> None:
+        asyncio.ensure_future(self._change_app_updates(app, password, code))
+
+    async def _change_app_updates(self, remove: str, password: str, code: str) -> None:
+        """Sends the chosen APK, or takes the uploaded one of `remove` away, after the proof of a recent sign-in when the server asks for it."""
+        conn = self._controller.active_connection
+        if conn is None or self._au_busy or (not remove and not app_updates_logic.can_upload(self._au_status, self._au_size, self._au_busy)):
+            return
+        needs = self._proof_needs()
+        if needs["password"] and not update_guard_logic.proof_ready(needs, password, code):
+            self._au_message = _("UPDGUARD_HINT")  # what the server asks for is missing
+            self.appUpdatesChanged.emit()
+            return
+        self._au_busy, self._au_message = True, ""
+        self.appUpdatesChanged.emit()
+        if needs["password"]:
+            proven = await self._prove_recent_sign_in(conn, password, code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._au_busy, self._au_message = False, update_guard_logic.reauth_text(proven)
+                self.appUpdatesChanged.emit()
+                return
+        try:
+            answer = await (conn.remove_app_update(remove) if remove else conn.upload_app_update(self._au_path))
+            kind, status, detail = app_updates_logic.classify_answer(answer)
+        except Exception as error:
+            logger.warning("changing the apps of the server failed: %s", error)
+            kind, status, detail = "network", None, ""
+        if self._controller.active_connection is not conn:
+            return
+        self._au_busy = False
+        if kind == "ok" and status is not None:
+            self._au_status = status
+            self._au_message = _("APPS_REMOVED") if remove else _("APPS_UPLOADED")
+        elif kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: its fields show
+            self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+            self._au_message = fleet_update_logic.start_failure_text(kind)
+            self.updateSwitchesChanged.emit()
+            self.selfUpdateChanged.emit()
+            self.fleetUpdateChanged.emit()
+            self.updateBundleChanged.emit()
+        else:
+            self._au_message = app_updates_logic.refusal_text(kind) + (f" ({detail})" if detail else "")
+        self.appUpdatesChanged.emit()
+
+    def _on_app_updates_connection_changed(self, _conn_id: str) -> None:
+        # another server: nothing of the old one stays on screen
+        if self._controller.active_connection is not None and self._controller.active_connection is self._au_conn:
+            return
+        self._au_conn = None
+        self._au_status, self._au_failure, self._au_busy, self._au_message = None, "", False, ""
+        if self._active_key == "updates":
+            asyncio.ensure_future(self._refresh_app_updates())
+        self.appUpdatesChanged.emit()
+
+    async def _refresh_app_updates(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None:
+            return
+        try:
+            kind, status = app_updates_logic.classify_read(await conn.fetch_app_updates())
+        except Exception as error:
+            logger.warning("reading the apps of the server failed: %s", error)
+            kind, status = "wait", None
+        if self._controller.active_connection is not conn:
+            return
+        self._au_conn = conn
+        if kind == "status" and status is not None:
+            self._au_status, self._au_failure = status, ""
+        else:
+            self._au_failure = kind
+        self.appUpdatesChanged.emit()
 
     @Property(float, notify=serversChanged)
     def uiScaleFactor(self) -> float:
