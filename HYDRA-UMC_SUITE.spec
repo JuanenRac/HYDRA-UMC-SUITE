@@ -4,6 +4,12 @@
 # (docs/MESH_PACKAGE.md). Stop here, with the way out, instead of building a program with no models.
 import subprocess
 import sys
+import os
+import PySide6
+
+# The Qt plugins come from the PySide6 the build runs with, not from a fixed folder.
+_PYSIDE_PLUGINS = os.path.join(os.path.dirname(PySide6.__file__), 'plugins')
+
 
 if subprocess.call([sys.executable, '-m', 'hydra_suite.mesh_pack', 'ensure', '--source', 'auto']) != 0:
     raise SystemExit('The 3D models are missing and could not be fetched (see above). Run build_exe.bat / build_exe.sh, '
@@ -14,7 +20,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets', 'assets'), ('C:/Users/juane/Documents/GitHub/HYDRA-UMC-SUITE/.venv/Lib/site-packages/PySide6/plugins/platforms', 'PySide6/plugins/platforms'), ('C:/Users/juane/Documents/GitHub/HYDRA-UMC-SUITE/.venv/Lib/site-packages/PySide6/plugins/styles', 'PySide6/plugins/styles'), ('C:/Users/juane/Documents/GitHub/HYDRA-UMC-SUITE/.venv/Lib/site-packages/PySide6/plugins/imageformats', 'PySide6/plugins/imageformats'), ('C:/Users/juane/Documents/GitHub/HYDRA-UMC-SUITE/.venv/Lib/site-packages/PySide6/plugins/iconengines', 'PySide6/plugins/iconengines')],
+    datas=[('assets', 'assets')] + [(os.path.join(_PYSIDE_PLUGINS, name), 'PySide6/plugins/' + name) for name in ('platforms', 'styles', 'imageformats', 'iconengines')],
     hiddenimports=['qasync', 'websockets', 'zeroconf', 'zeroconf.asyncio', 'zeroconf._utils.ipaddress', 'ifaddr', 'PySide6.QtOpenGL', 'OpenGL.platform.win32', 'keyring', 'keyring.backends', 'keyring.backends.Windows', 'keyring.backends.macOS', 'keyring.backends.SecretService', 'keyring.backends.kwallet', 'keyring.backends.fail', 'keyring.backends.null'],
     hookspath=[],
     hooksconfig={},

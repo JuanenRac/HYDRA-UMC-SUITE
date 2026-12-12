@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The packaging spec no longer names a folder of one computer:** `HYDRA-UMC_SUITE.spec` took the Qt plugin folders from a fixed path into a user profile; it now finds them in the PySide6 the build runs with. `tools/extra_checks.py` also fails when a versioned text file holds a path into a user profile (`C:/Users/<name>/...`, with backslashes or seen from WSL), tested in `tests/test_profile_paths.py`.
+
 - **Updates has a section for the Android apps:** as in Studio, it shows the version of the phone app and of the watch app the server holds, uploads a newer signed APK (or takes an uploaded one away) with the same proof of a recent sign-in as any other update, and says why the server refused a file. It needs a server with `appUpdates.enabled` in its configuration. The update from a file shows the apps a bundle carries as rows of their own.
 
 ## [0.8.1.2] - Update from a signed file, current ecosystem map and fixes
