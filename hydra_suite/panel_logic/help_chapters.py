@@ -69,7 +69,7 @@ CHAPTER_FACTS: dict[str, tuple[tuple[str, ...], str, int]] = {
     "admin_server": (("/api/admin/server-config", "/api/admin/restart", "/api/hydra-info", "/api/admin/watch/release-notice"), ACCESS_ADMIN, 0),
     "system_supervisor": (("/api/system/supervisor",), ACCESS_ADMIN, 0),
     "setup_preferences": ((), ACCESS_LOCAL, 0),
-    "setup_help": ((), ACCESS_LOCAL, 0),
+    "setup_help": (("/api/docs/search",), ACCESS_ANY, 0),
     "users": (("/api/users",), ACCESS_ADMIN, 0),
     "setup_security": (("/api/admin/jwt-keys", "/api/admin/jwt-keys/rotate"), ACCESS_ADMIN, 0),
     "setup_notifications": (("/api/admin/push",), ACCESS_ADMIN, 0),

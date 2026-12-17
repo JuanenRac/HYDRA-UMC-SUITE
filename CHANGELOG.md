@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **The checks of the Help panel and the count of verifier scripts follow the search of the documentation:** `tests/verify_qml_panels.py` expects the new Search the documentation button in the Help (the only button when reading aloud is off, off until something is typed, first of three when it is on), and the README and its seven translations say 82 offline verify/smoke scripts, the number `tests/verify_readme_facts.py` counts.
+
+- **The Help can search the documentation of the installation, as Studio does:** a new button, Search the documentation, sends what is typed in the search box to the server (`GET /api/docs/search`, which asks the documentation service) and shows above the chapters the sections that match, each with the sentence that answers it, the document it comes from and its citation, and whether the documentation is signed. It only reads: nothing is generated and no machine is moved. It says so when no server is chosen, when the server has no documentation service (or is an older one), when the session may not use it, when the question is refused, when the service answers something that cannot be read and when the connection fails. In the eight languages, with the words of Studio. `panel_logic/docs_search.py` holds the logic and `tests/verify_docs_search.py` checks it; the route is listed as not yet in the pinned release of the shared contracts until the pin moves.
+
 ## [0.8.1.2] - Update from a signed file, current ecosystem map and fixes
 
 - **The shared tool lock no longer names the removed workflow:** `tools/shared_tools.lock.json` drops `dashboard-dispatch.yml`, which is not part of the repository any more.

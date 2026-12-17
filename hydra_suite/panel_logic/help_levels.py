@@ -15,7 +15,7 @@ from __future__ import annotations
 import unicodedata
 
 from hydra_suite.i18n import _
-from hydra_suite.panel_logic import help_chapters, nav_menu
+from hydra_suite.panel_logic import docs_search, help_chapters, nav_menu
 
 LEVELS = ("all", "basic", "medium", "advanced", "technical")
 #: What the Help shows: the chapter of the screen it was asked from (with the guides that open that screen) or every chapter.
@@ -145,9 +145,10 @@ def matching_chapters(level: str, search: str, screen: str = "") -> list[dict]:
     return found
 
 
-def view(level: str, search: str, empty_view: dict, classic: bool = False, screen: str = "", scope: str = "all", voice_on: bool = False, speaking: bool = False) -> dict:
+def view(level: str, search: str, empty_view: dict, classic: bool = False, screen: str = "", scope: str = "all", voice_on: bool = False, speaking: bool = False, docs: dict | None = None) -> dict:
     """What the screen shows; `empty_view` is the generic view with every part the screen can draw. `screen` is the screen the Help was asked from
-    (empty: from nowhere in particular); with the scope "this" only its chapter and the guides that open it are shown."""
+    (empty: from nowhere in particular); with the scope "this" only its chapter and the guides that open it are shown. `docs` is the search of the
+    documentation of the installation ({"busy": bool, "outcome": what came of the last question or None}); without it the Help offers no such search."""
     level = level if level in LEVELS else "all"
     screen = screen if screen in help_chapters.chapter_ids() else ""
     scope = scope if scope in SCOPES else "all"
@@ -186,13 +187,20 @@ def view(level: str, search: str, empty_view: dict, classic: bool = False, scree
         }
         for topic in shown
     ]
+    buttons: list[dict] = []
+    if docs is not None:
+        # the question is what is typed in the search box; the answer comes first, above the chapters
+        checks = docs_search.checks(docs.get("outcome")) + checks
+        buttons += docs_search.buttons(clean_search(search), bool(docs.get("busy")))
     result["checks"] = checks
     if voice_on:
         # reading aloud is an extra the person turned on in the Preferences; the buttons exist only then
-        result["buttons"] = [
+        buttons += [
             {"id": "speak", "label": _("HELP_SPEAK"), "enabled": bool(checks) and not speaking, "danger": False, "confirm": ""},
             {"id": "stop_speaking", "label": _("HELP_STOP_SPEAKING"), "enabled": speaking, "danger": False, "confirm": ""},
         ]
+    if buttons:
+        result["buttons"] = buttons
     if not checks:
         result["note"] = _("HELP_NO_MATCH")
     return result
