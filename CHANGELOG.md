@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **A floor for the test coverage of `hydra_suite/` and `tools/`:** the workflow `coverage-floor.yml` runs the verifiers (each in its own process, followed by coverage through `.coveragerc`), the profile-path tests and the route check under coverage and fails when the lines or the branches fall below the floor in `docs/coverage_threshold.json`; `tools/hold_coverage_floor.py` makes that comparison.
+- **A floor for the test coverage of `hydra_suite/` and `tools/`:** the workflow `coverage-floor.yml` runs the verifiers (each in its own process, followed by coverage through `.coveragerc`), the profile-path tests and the route check under coverage and fails when the lines or the branches fall below the floor in `docs/coverage_threshold.json` (67 % of the lines and 60 % of the branches as measured, the verifiers leave most of the tools of the repository unreached); `tools/hold_coverage_floor.py` makes that comparison.
 
 - **The checks of the Help panel and the count of verifier scripts follow the search of the documentation:** `tests/verify_qml_panels.py` expects the new Search the documentation button in the Help (the only button when reading aloud is off, off until something is typed, first of three when it is on), and the README and its seven translations say 82 offline verify/smoke scripts, the number `tests/verify_readme_facts.py` counts.
 

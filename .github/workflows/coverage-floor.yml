@@ -71,7 +71,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           HYDRA_UMC_SDK_DIR: ${{ runner.temp }}/hydra-umc-sdk
         run: |
-          python -m coverage run --rcfile=.coveragerc -m pytest tests/test_offline_verifiers.py tests/test_rest_routes.py tests/test_profile_paths.py -q
+          python -m coverage run --rcfile=.coveragerc -m pytest tests/test_offline_verifiers.py tests/test_rest_routes.py tests/test_profile_paths.py tests/test_hold_coverage_floor.py -q
           python -m coverage combine --rcfile=.coveragerc
           python -m coverage report --rcfile=.coveragerc --show-missing --skip-empty
           python -m coverage json --rcfile=.coveragerc -o coverage.json
