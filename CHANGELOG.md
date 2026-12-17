@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Host tests for the tools and for the parts of the app that had none:** one test file for each of `lessons_lint`, `workflow_hygiene`, `hydra_project_tool`, `status_lights`, `ci_validate`, `universal_readme_check`, `make_structure`, `make_architecture`, `_readme_svg`, `_doc_policy` and `build_test` (small repositories written in a temporary folder, child processes and the network replaced by doubles), plus `net/discovery.py` (a mock HTTP transport and a fake multicast browser) and `render/viewport.py` (OpenGL as a recording stand-in), none of which needs a display, a graphics card or a network. The workflow `coverage-floor.yml` now runs them too.
+
 - **A floor for the test coverage of `hydra_suite/` and `tools/`:** the workflow `coverage-floor.yml` runs the verifiers (each in its own process, followed by coverage through `.coveragerc`), the profile-path tests and the route check under coverage and fails when the lines or the branches fall below the floor in `docs/coverage_threshold.json` (67 % of the lines and 60 % of the branches as measured, the verifiers leave most of the tools of the repository unreached); `tools/hold_coverage_floor.py` makes that comparison.
 
 - **The checks of the Help panel and the count of verifier scripts follow the search of the documentation:** `tests/verify_qml_panels.py` expects the new Search the documentation button in the Help (the only button when reading aloud is off, off until something is typed, first of three when it is on), and the README and its seven translations say 82 offline verify/smoke scripts, the number `tests/verify_readme_facts.py` counts.
