@@ -75,7 +75,9 @@ def test_notes_without_test_counts():
         assert found and "hand-written test count" in found[0]
 
 
-def test_changelog_sections_and_notes():
+def test_changelog_sections_and_notes(monkeypatch):
+    for variable in ("GITHUB_REF", "GITHUB_REF_TYPE", "GITHUB_REF_NAME"):
+        monkeypatch.delenv(variable, raising=False)
     changelog = "# Log\n\n## 1.2.3\n\n- one\n\n## 1.2.2\n\n- old\n"
     assert "one" in cv.changelog_version_section(changelog, "1.2.3")
     assert "old" not in cv.changelog_version_section(changelog, "1.2.3")
@@ -284,6 +286,8 @@ def build_repo(tmp_path: Path, monkeypatch) -> Path:
     (repo / ".gitignore").write_text(".env\n!.env.example\n", encoding="utf-8")
     (repo / "hydra-umc.project.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
     monkeypatch.setattr(cv, "ROOT", repo)
+    for variable in ("GITHUB_REF", "GITHUB_REF_TYPE", "GITHUB_REF_NAME"):
+        monkeypatch.delenv(variable, raising=False)
     monkeypatch.setattr(cv, "MANIFEST_PATH", repo / "hydra-umc.project.json")
     monkeypatch.setattr(cv, "check_readme_section_parity", lambda root: [])
     monkeypatch.setattr(cv, "_universal_readme_ci", lambda root: [])
