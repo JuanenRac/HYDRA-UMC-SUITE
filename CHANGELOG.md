@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The tests of the validator no longer depend on the reference of the run:** `build_repo` clears `GITHUB_REF`, `GITHUB_REF_TYPE` and `GITHUB_REF_NAME`, so the coverage workflow passes when it runs for a pushed tag as well as for a branch.
+
 ## [0.8.1.3] - Search of the installation documentation in the Help, host tests and a coverage floor
 
 - **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
