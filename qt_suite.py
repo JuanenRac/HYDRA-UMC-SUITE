@@ -94,6 +94,7 @@ from hydra_suite.panel_logic.admin_clients import _relative_duration
 from hydra_suite.panel_logic.admin_logs import _extract_tag
 from hydra_suite.panel_logic.admin_server import _format_uptime
 from hydra_suite.panel_logic import audit_record
+from hydra_suite.panel_logic import docs_search
 from hydra_suite.panel_logic import flasher as flasher_logic
 from hydra_suite.panel_logic import tours as tours_logic
 from hydra_suite.panel_logic import self_update as self_update_logic
@@ -594,6 +595,8 @@ class SuiteQtBridge(QObject):
         self._help_search = ""
         self._help_from = ""  # the screen the Help was asked from ("": from nowhere in particular) and what it shows: its own chapter ("this") or all of them
         self._help_scope = "this"
+        self._docs_outcome: dict | None = None  # what came of the last question to the documentation of the installation, and whether one is awaited
+        self._docs_busy = False
         self._read_aloud = read_aloud.enabled_from_config(load_config())  # whether the Help can be read aloud (off by default, kept in the configuration file)
         self._read_speed = read_aloud.speed_from_config(load_config())
         self._speech: object | None = None  # the voice of the system, made only when something is read
@@ -2832,7 +2835,7 @@ class SuiteQtBridge(QObject):
             return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu, self._read_aloud, self._read_speed)
         if key == "setup_help":
             # the guides need no server
-            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope, self._read_aloud, self._is_speaking())
+            return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope, self._read_aloud, self._is_speaking(), {"busy": self._docs_busy, "outcome": self._docs_outcome})
         if conn is None:
             return setup_screens.no_server_view(key, _("LBL_ES_NO_ACTIVE_SERVER"))
         admin = conn.is_admin is True and conn.login_ok is True
@@ -3754,12 +3757,31 @@ class SuiteQtBridge(QObject):
             self._speak(help_levels.speakable_text(self.setupView.get("checks", [])))
         elif button_id == "stop_speaking" and self._active_key == "setup_help":
             self._stop_speaking()
+        elif button_id == "docs_ask" and self._active_key == "setup_help":
+            asyncio.ensure_future(self._ask_docs(self._help_search))
         elif button_id == "rotate" and self._active_key == "setup_security" and self._setup_allow_rotation:
             asyncio.ensure_future(self._rotate_setup_key())
         elif self._active_key == "setup_installation" and button_id.partition(":")[0] in (*next_steps.KINDS, "show"):
             self._put_off_step(button_id)
         elif button_id == "close_all" and self._active_key == "setup_remote":
             self._set_remote_access(setup_screens.close_all_setting)
+
+    async def _ask_docs(self, question: str) -> None:
+        """Asks the documentation of the installation through the active server (a read only) and keeps what came of it for the Help to show."""
+        if self._docs_busy or docs_search.question_problem(question) is not None:
+            return
+        conn = self._controller.active_connection
+        if conn is None:
+            self._docs_outcome = {"kind": "no_server"}
+            self.changed.emit()
+            return
+        self._docs_busy = True
+        self.changed.emit()
+        try:
+            self._docs_outcome = docs_search.outcome_of(await conn.fetch_docs_search(question.strip(), docs_search.TOP_K))
+        finally:
+            self._docs_busy = False
+            self.changed.emit()
 
     @Slot(str)
     def setupSearch(self, text: str) -> None:

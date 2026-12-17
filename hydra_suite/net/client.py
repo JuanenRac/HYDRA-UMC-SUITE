@@ -1627,6 +1627,11 @@ class HydraConnection(QObject):
             return None
         return resp.text if resp.status_code == 200 else None
 
+    async def fetch_docs_search(self, question: str, top_k: int = 5) -> tuple[int, object] | None:
+        """GET /api/docs/search (any signed-in account): the sections of the documentation of the installation that match the question, as the
+        server relays them from the documentation service. A read only; None when there was no connection."""
+        return await self._request_json("GET", "/api/docs/search", auth=True, params={"q": question, "top_k": str(top_k)})
+
     async def fetch_submitted_models(self) -> tuple[int, object] | None:
         """GET /api/models: the models the editors submitted to the server (any signed-in account)."""
         return await self._request_json("GET", "/api/models", auth=True)
