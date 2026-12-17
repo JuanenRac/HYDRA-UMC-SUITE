@@ -1,0 +1,13 @@
+# The measure of the test coverage, read by the workflow coverage-floor.yml.
+# Every verifier runs in a process of its own: `patch = subprocess` makes coverage follow them and `parallel` writes one data file each, joined by `coverage combine`.
+[run]
+branch = True
+parallel = True
+patch = subprocess
+source =
+    hydra_suite
+    tools
+
+[report]
+omit =
+    tools/pretty_run.py

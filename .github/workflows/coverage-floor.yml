@@ -1,0 +1,81 @@
+# =============================================================================
+# HYDRA-UMC - the floor of the test coverage of this repository
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# The tests (the verifiers under the headless Qt platform, the profile paths and the routes the app calls) are run under coverage, lines and branches of hydra_suite/ and tools/,
+# and the run fails when either figure falls below the floor in docs/coverage_threshold.json. Every verifier runs in its own process; .coveragerc makes coverage follow them.
+# The floor is a little under what the tests reach; raising it is a change of that file, made with a figure measured by a run of this workflow.
+name: Coverage floor
+
+on:
+  push:
+    paths:
+      - "hydra_suite/**"
+      - "tools/**"
+      - "tests/**"
+      - "language/**"
+      - "assets/**"
+      - "main.py"
+      - "qt_suite.py"
+      - "verify_qt_suite_shell.py"
+      - "meshes.pack.json"
+      - "requirements.txt"
+      - ".coveragerc"
+      - "docs/coverage_threshold.json"
+      - ".github/workflows/coverage-floor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  floor:
+    name: Measure the coverage and hold the floor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cache the 3D mesh package
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/hydra-umc/meshes
+          key: hydra-meshes-${{ hashFiles('meshes.pack.json') }}
+
+      - name: Install the system libraries for the headless Qt platform and the Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+          pip install -r requirements.txt pytest "coverage>=7.10"
+
+      - name: Fetch and verify the 3D meshes
+        run: python -m hydra_suite.mesh_pack ensure --source download
+
+      - name: Fetch the contracts of the SDK the routes are compared with
+        run: |
+          mkdir -p "$RUNNER_TEMP/hydra-umc-sdk"
+          curl -fsSL --retry 3 https://github.com/JuanenRac/HYDRA-UMC-SDK/archive/refs/tags/v0.8.0.0.tar.gz | tar -xz --strip-components=1 -C "$RUNNER_TEMP/hydra-umc-sdk"
+
+      - name: Run the tests under coverage
+        env:
+          QT_QPA_PLATFORM: offscreen
+          HYDRA_UMC_SDK_DIR: ${{ runner.temp }}/hydra-umc-sdk
+        run: |
+          python -m coverage run --rcfile=.coveragerc -m pytest tests/test_offline_verifiers.py tests/test_rest_routes.py tests/test_profile_paths.py tests/test_hold_coverage_floor.py -q
+          python -m coverage combine --rcfile=.coveragerc
+          python -m coverage report --rcfile=.coveragerc --show-missing --skip-empty
+          python -m coverage json --rcfile=.coveragerc -o coverage.json
+
+      - name: Hold the floor
+        run: |
+          python tools/hold_coverage_floor.py coverage.json docs/coverage_threshold.json
