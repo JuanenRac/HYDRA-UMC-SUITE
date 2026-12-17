@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
 - **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
 
 - **Host tests for the tools and for the parts of the app that had none:** one test file for each of `lessons_lint`, `workflow_hygiene`, `hydra_project_tool`, `status_lights`, `ci_validate`, `universal_readme_check`, `make_structure`, `make_architecture`, `_readme_svg`, `_doc_policy` and `build_test` (small repositories written in a temporary folder, child processes and the network replaced by doubles), plus `net/discovery.py` (a mock HTTP transport and a fake multicast browser) and `render/viewport.py` (OpenGL as a recording stand-in), none of which needs a display, a graphics card or a network. The workflow `coverage-floor.yml` now runs them too, and the floor of `docs/coverage_threshold.json` is raised to 92.9 % of the lines and 89.3 % of the branches (the run measures 93.05 % and 89.45 %).
