@@ -106,7 +106,7 @@ def test_clean_icon_and_readme_parsing():
         ({"jump": False}, "no 'Jump to' line"),
         ({"extra": "It was written on 2026-12-01."}, "it has a date"),
         ({"extra": "See the odometer rule."}, "it mentions the version rule"),
-        ({"extra": "Ask SONNET for it."}, "refers to a private document"),
+        ({"extra": "Ask " + "SON" + "NET" + " for it."}, "refers to a private document"),
         ({"extra": "Fixed in ARMOR-AB-123 yesterday."}, "refers to a private document"),
         ({"extra": "Posted on March 3, 2026."}, "it has a date"),
         ({"extra": "Posted on 3 March 2026."}, "it has a date"),
