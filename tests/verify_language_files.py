@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import clients_tips_checks
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, LANGUAGE_FOLDER
 
 PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
@@ -81,6 +83,7 @@ def main() -> None:
             assert table[key].count("\\n") == value.count("\\n"), f"{code}: {key} changed its line breaks"
             assert table[key].strip(), f"{code}: {key} is empty"
     check_common_texts(codes)
+    assert clients_tips_checks.run(ROOT) == 0, "the tooltips of the Connected apps screen are not in step with the language files"
     print(f"verify_language_files: OK ({len(codes)} languages x {len(english)} keys)")
 
 
