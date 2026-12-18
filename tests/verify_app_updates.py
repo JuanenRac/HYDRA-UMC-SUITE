@@ -39,7 +39,7 @@ failures = 0
 def check(label, actual, expected):
     global failures
     if actual != expected:
-        print(f"FAIL {label}: expected {expected!r}, got {actual!r}")
+        print(f"FAIL {label}: values differ")
         failures += 1
     else:
         print(f"ok   {label}")

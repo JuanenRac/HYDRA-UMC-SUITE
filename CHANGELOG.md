@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The app-update test no longer prints compared values on a failure:** `tests/verify_app_updates.py` reports only the label and a generic "values differ" message, so credential-derived data never reaches the log.
 - **The SDK is pinned to its release 0.8.0.1:** every reference to HYDRA-UMC-SDK in this repository (dependency pins, workflow downloads and the lock file where there is one) names the tag v0.8.0.1.
 - **The tests of the validator no longer depend on the reference of the run:** `build_repo` clears `GITHUB_REF`, `GITHUB_REF_TYPE` and `GITHUB_REF_NAME`, so the coverage workflow passes when it runs for a pushed tag as well as for a branch.
 
