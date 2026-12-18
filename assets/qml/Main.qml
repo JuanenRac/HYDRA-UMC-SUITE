@@ -1773,6 +1773,9 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LBL_CLIENTS_STAT_CONNECTED"); color: window.muted; font.pixelSize: window.fs(9); font.bold: true }
                         Text { text: suiteBackend.adminClientsConnectedCount; color: window.textPrimary; font.pixelSize: window.fs(20); font.bold: true }
                     }
+                    ToolTip.visible: clientsStatHoverConnected.hovered
+                    ToolTip.text: suiteBackend.uiText("TIP_CLIENTS_STAT_CONNECTED")
+                    HoverHandler { id: clientsStatHoverConnected }
                 }
                 Card {
                     Layout.preferredWidth: 140
@@ -1784,6 +1787,9 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LBL_CLIENTS_STAT_ADMINS"); color: window.muted; font.pixelSize: window.fs(9); font.bold: true }
                         Text { text: suiteBackend.adminClientsAdminCount; color: window.textPrimary; font.pixelSize: window.fs(20); font.bold: true }
                     }
+                    ToolTip.visible: clientsStatHoverAdmins.hovered
+                    ToolTip.text: suiteBackend.uiText("TIP_CLIENTS_STAT_ADMINS")
+                    HoverHandler { id: clientsStatHoverAdmins }
                 }
             }
             Text {
@@ -1823,8 +1829,8 @@ ApplicationWindow {
                             Text { textFormat: Text.PlainText; text: modelData.username; color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                             Text { textFormat: Text.PlainText; text: modelData.address; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9) }
                         }
-                        Text { text: modelData.roleLabel; color: modelData.isAdmin ? window.green : "#38bdf8"; font.bold: true; font.pixelSize: window.fs(9) }
-                        Text { text: modelData.duration; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9) }
+                        Text { text: modelData.roleLabel; color: modelData.isAdmin ? window.green : "#38bdf8"; font.bold: true; font.pixelSize: window.fs(9); ToolTip.visible: roleHover.hovered; ToolTip.text: suiteBackend.uiText("TIP_CLIENTS_ROLE"); HoverHandler { id: roleHover } }
+                        Text { text: modelData.duration; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); ToolTip.visible: sinceHover.hovered; ToolTip.text: suiteBackend.uiText("TIP_CLIENTS_SINCE"); HoverHandler { id: sinceHover } }
                         Text { text: "●"; color: modelData.connected ? window.green : "#ee6b80"; font.pixelSize: window.fs(10) }
                     }
                 }
