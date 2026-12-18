@@ -898,6 +898,16 @@ class HydraConnection(QObject):
         ble). The answer carries the options as the server now has them and the warnings it wants to show."""
         return await self._request_json("PUT", "/api/admin/server-config", auth=True, json_body=patch)
 
+    async def fetch_operator_pin(self) -> tuple[int, object] | None:
+        """GET /api/admin/operator-pin (admin-only): whether the order that resets the operator PIN of the display is on, whether the server holds the key that signs
+        it, the order that waits for the display and the last result it reported. 404 while the switch of the server is off."""
+        return await self._request_json("GET", "/api/admin/operator-pin", auth=True)
+
+    async def post_operator_pin_reset(self, body: dict) -> tuple[int, object] | None:
+        """POST /api/admin/operator-pin/reset (admin-only, a recent sign-in with the password and a one-time code): {\"confirm\": true, \"code\": the six digits}. 202 when the
+        order was signed and waits for the display."""
+        return await self._request_json("POST", "/api/admin/operator-pin/reset", auth=True, json_body=body)
+
     async def fetch_connector_hub_gate_settings(self) -> tuple[int, object] | None:
         """GET /api/connector-hub/gate/settings (any signed-in account): the switch of the connector hub gate that answers a caller
         without identity. 404 on a server that predates the route; 503 with available false while the gate is not configured."""
