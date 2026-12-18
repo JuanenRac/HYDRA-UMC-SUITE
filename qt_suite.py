@@ -103,6 +103,7 @@ from hydra_suite.panel_logic import update_bundle as update_bundle_logic
 from hydra_suite.panel_logic import app_updates as app_updates_logic
 from hydra_suite.panel_logic import maintenance as maintenance_logic
 from hydra_suite.panel_logic import manifest_flash as manifest_flash_logic
+from hydra_suite.panel_logic import operator_pin as operator_pin_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
@@ -353,6 +354,8 @@ class SuiteQtBridge(QObject):
     maintenanceChanged = Signal()
     # The switch of the flash with a signed update manifest (updateManifest.flashEnabled of /api/admin/server-config), under the same section.
     manifestFlashChanged = Signal()
+    # The order that makes the display forget its operator PIN (operatorPin of /api/admin/server-config and /api/admin/operator-pin), under the same section.
+    operatorPinChanged = Signal()
     # The card with the switches of the server that decide whether updating is possible and what is asked first.
     updateSwitchesChanged = Signal()
     flasherChanged = Signal()
@@ -681,6 +684,17 @@ class SuiteQtBridge(QObject):
         self._mf_done = ""
         self._mf_conn = None
         controller.active_connection_changed.connect(self._on_manifest_flash_connection_changed)
+        # The order that resets the operator PIN of the display: the switch of the server (None: not read, an older server or an account that cannot read it), the state
+        # of the order (None while the switch is off), what waits for the person ("switch", "reset" or "") and the texts
+        self._op_state: dict | None = None
+        self._op_order: dict | None = None
+        self._op_failure = ""
+        self._op_busy = False
+        self._op_asking = ""
+        self._op_message = ""
+        self._op_done = ""
+        self._op_conn = None
+        controller.active_connection_changed.connect(self._on_operator_pin_connection_changed)
         # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
         # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
         self._ug_switches: dict | None = None
@@ -1196,6 +1210,7 @@ class SuiteQtBridge(QObject):
                 asyncio.ensure_future(self._refresh_app_updates())
                 asyncio.ensure_future(self._refresh_maintenance())
                 asyncio.ensure_future(self._refresh_manifest_flash())
+                asyncio.ensure_future(self._refresh_operator_pin())
                 asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
@@ -3197,6 +3212,7 @@ class SuiteQtBridge(QObject):
         self.appUpdatesChanged.emit()
         self.maintenanceChanged.emit()
         self.manifestFlashChanged.emit()
+        self.operatorPinChanged.emit()
 
     @Slot(str, bool)
     def setUpdateSwitch(self, kind: str, value: bool) -> None:
@@ -3999,6 +4015,183 @@ class SuiteQtBridge(QObject):
                 self.maintenanceChanged.emit()
         self.manifestFlashChanged.emit()
         await self._refresh_manifest_flash()
+
+    # -- the order that makes the display forget its operator PIN (operatorPin of /api/admin/server-config and /api/admin/operator-pin; administrator only) ---------
+
+    @Property("QVariantMap", notify=operatorPinChanged)
+    def operatorPinView(self) -> dict[str, object]:
+        """The switch of the order that resets the operator PIN and the order itself on the Updates screen: the state and its source, the state of the order, the
+        confirmations and the result. Not loaded on an older server or for an account that cannot read the configuration."""
+        view = operator_pin_logic.view(self._op_state, self._op_order, self._op_failure, self._op_busy, self._op_asking, self._op_message, self._op_done)
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+
+    @Slot()
+    def refreshOperatorPin(self) -> None:
+        asyncio.ensure_future(self._refresh_operator_pin())
+
+    @Slot(bool)
+    def setOperatorPin(self, value: bool) -> None:
+        """The switch. Turning it on asks a confirmation first (with the proof of a recent sign-in); turning it off is sent at once."""
+        self._op_message, self._op_done = "", ""
+        if self._op_state is None or self._op_state["locked"] or self._op_busy:
+            self.operatorPinChanged.emit()
+            return
+        if operator_pin_logic.needs_confirmation(bool(value), self._op_state):
+            self._op_asking = "switch"
+            self.operatorPinChanged.emit()
+            return
+        self._op_asking = ""
+        asyncio.ensure_future(self._save_operator_pin(bool(value)))
+
+    @Slot()
+    def cancelOperatorPin(self) -> None:
+        self._op_asking = ""
+        self.operatorPinChanged.emit()
+
+    @Slot(str, str)
+    def confirmOperatorPinWithProof(self, password: str, code: str) -> None:
+        """The confirmation of turning the switch on, with the password and the one-time code of the account, which the server may ask before it changes anything."""
+        asyncio.ensure_future(self._turn_on_operator_pin(password, code))
+
+    @Slot()
+    def askOperatorPinReset(self) -> None:
+        """The button of the order: it asks a confirmation that always wants the password and the code of the account (nothing is sent yet)."""
+        self._op_message, self._op_done = "", ""
+        view = operator_pin_logic.view(self._op_state, self._op_order, self._op_failure, self._op_busy, "", "", "")
+        if view.get("canOrder") is True:
+            self._op_asking = "reset"
+        self.operatorPinChanged.emit()
+
+    @Slot()
+    def cancelOperatorPinReset(self) -> None:
+        self._op_asking = ""
+        self.operatorPinChanged.emit()
+
+    @Slot(str, str)
+    def confirmOperatorPinReset(self, password: str, code: str) -> None:
+        """Signs in again with the password and the code, then gives the order with the same six-digit code."""
+        asyncio.ensure_future(self._order_operator_pin_reset(password, code))
+
+    def _on_operator_pin_connection_changed(self, _conn_id: str) -> None:
+        # another server: nothing of the old one stays on screen (a signal about the same server changes nothing)
+        if self._controller.active_connection is not None and self._controller.active_connection is self._op_conn:
+            return
+        self._op_conn = None
+        self._op_state, self._op_order, self._op_failure, self._op_busy, self._op_asking, self._op_message, self._op_done = None, None, "", False, "", "", ""
+        if self._active_key == "updates":
+            asyncio.ensure_future(self._refresh_operator_pin())
+        self.operatorPinChanged.emit()
+
+    async def _refresh_operator_pin(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None:
+            self._op_state, self._op_order, self._op_failure = None, None, "no_server"
+            self.operatorPinChanged.emit()
+            return
+        order = None
+        try:
+            kind, state = operator_pin_logic.classify_read(await conn.fetch_admin_server_config())
+            if state is not None and state["enabled"]:
+                order_kind, order = operator_pin_logic.classify_order(await conn.fetch_operator_pin())
+                if order_kind != "ok":
+                    order = None
+        except Exception as error:  # a damaged answer must not stop the screen
+            logger.warning("reading the order that resets the operator PIN failed: %s", error)
+            kind, state, order = "network", None, None
+        if self._controller.active_connection is not conn:
+            return  # another server was chosen meanwhile
+        self._op_conn = conn
+        self._op_state, self._op_order, self._op_failure = state, order, ("" if state is not None else kind)
+        self.operatorPinChanged.emit()
+
+    async def _turn_on_operator_pin(self, password: str, code: str) -> None:
+        """The proof of a recent sign-in when the server asks for it, then the change; what is missing keeps the question on screen."""
+        conn = self._controller.active_connection
+        if self._op_asking != "switch" or conn is None or self._op_busy:
+            return
+        needs = self._proof_needs()
+        if needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, code):
+                return  # what the server asks for is missing: the question stays on screen
+            self._op_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._op_message = update_guard_logic.reauth_text(proven)
+                self.operatorPinChanged.emit()
+                return
+        self._op_asking = ""
+        await self._save_operator_pin(True)
+
+    async def _save_operator_pin(self, wanted: bool) -> None:
+        conn, body = self._controller.active_connection, operator_pin_logic.switch_body(wanted)
+        if conn is None or body is None or self._op_busy:
+            return
+        self._op_busy, self._op_message, self._op_done = True, "", ""
+        self.operatorPinChanged.emit()
+        try:
+            result = await conn.put_admin_server_config(body)
+        except Exception as error:
+            logger.warning("saving the switch of the order that resets the operator PIN failed: %s", error)
+            result = None
+        self._op_busy = False
+        if self._controller.active_connection is not conn:
+            return
+        kind, _warnings = operator_pin_logic.classify_save(result)
+        if kind == "ok":
+            self._op_done = operator_pin_logic.done_text("on" if wanted else "off")
+        else:
+            self._op_message = operator_pin_logic.save_failure_text(kind)
+            if kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+                self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+                if wanted and kind != "second_factor_missing":
+                    self._op_asking = "switch"
+                self.updateSwitchesChanged.emit()
+                self.selfUpdateChanged.emit()
+                self.fleetUpdateChanged.emit()
+                self.updateBundleChanged.emit()
+                self.appUpdatesChanged.emit()
+                self.maintenanceChanged.emit()
+                self.manifestFlashChanged.emit()
+        self.operatorPinChanged.emit()
+        await self._refresh_operator_pin()
+
+    async def _order_operator_pin_reset(self, password: str, code: str) -> None:
+        """The order: the password and the code are always asked (a recent sign-in with both), and the six digits go in the body of the order too."""
+        conn = self._controller.active_connection
+        if self._op_asking != "reset" or conn is None or self._op_busy:
+            return
+        body = operator_pin_logic.reset_body(code)
+        if not password or body is None:
+            return  # what is asked for is missing: the question stays on screen
+        self._op_busy, self._op_message, self._op_done = True, "", ""
+        self.operatorPinChanged.emit()
+        proven = await self._prove_recent_sign_in(conn, password, code)
+        if self._controller.active_connection is not conn:
+            self._op_busy = False
+            return
+        if proven != "ok":
+            self._op_busy, self._op_message = False, update_guard_logic.reauth_text(proven)
+            self.operatorPinChanged.emit()
+            return
+        try:
+            result = await conn.post_operator_pin_reset(body)
+        except Exception as error:
+            logger.warning("giving the order that resets the operator PIN failed: %s", error)
+            result = None
+        self._op_busy = False
+        if self._controller.active_connection is not conn:
+            return
+        kind, _counter = operator_pin_logic.classify_reset(result)
+        if kind == "ok":
+            self._op_asking, self._op_done = "", operator_pin_logic.done_text("sent")
+        else:
+            self._op_message = operator_pin_logic.reset_failure_text(kind)
+            if kind in ("off", "busy", "no_key"):
+                self._op_asking = ""
+        self.operatorPinChanged.emit()
+        await self._refresh_operator_pin()
 
     @Property(float, notify=serversChanged)
     def uiScaleFactor(self) -> float:

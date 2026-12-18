@@ -4985,6 +4985,7 @@ ApplicationWindow {
             property var au: suiteBackend.appUpdatesView
             property var mt: suiteBackend.maintenanceView
             property var mf: suiteBackend.manifestFlashView
+            property var op: suiteBackend.operatorPinView
             property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
@@ -5471,6 +5472,129 @@ ApplicationWindow {
                 }
                 Text { objectName: "mflashMessage"; visible: (updatesRoot.mf.message || "") !== ""; text: updatesRoot.mf.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "mflashDone"; visible: (updatesRoot.mf.done || "") !== ""; text: updatesRoot.mf.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+
+                // -- The order that makes the display forget its operator PIN: the switch of the server (off by default, turning it on asks first) and, once it is on, the order (it always asks for the password and a one-time code). Only an administrator, and only on a server that carries it. --
+                Rectangle { visible: updatesRoot.op.loaded === true; Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
+                Text { objectName: "opinTitle"; visible: updatesRoot.op.loaded === true; text: updatesRoot.op.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { visible: updatesRoot.op.loaded === true; text: updatesRoot.op.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                ColumnLayout {
+                    visible: updatesRoot.op.loaded === true
+                    Layout.fillWidth: true
+                    spacing: 2
+                    CheckBox {
+                        objectName: "opinToggle"
+                        text: updatesRoot.op.toggleTitle || ""
+                        palette.windowText: window.textPrimary
+                        enabled: updatesRoot.op.canToggle === true
+                        checked: updatesRoot.op.enabled === true
+                        onToggled: suiteBackend.setOperatorPin(checked)
+                    }
+                    Text { text: updatesRoot.op.toggleHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "opinStatus"; text: updatesRoot.op.status || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "opinLocked"; visible: (updatesRoot.op.locked || "") !== ""; text: updatesRoot.op.locked || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "opinNoKey"; visible: (updatesRoot.op.noKey || "") !== ""; text: updatesRoot.op.noKey || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+                Card {
+                    objectName: "opinConfirm"
+                    visible: (updatesRoot.op.confirm || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: opinConfirmColumn.implicitHeight + 20
+                    border.color: window.amber
+                    ColumnLayout {
+                        id: opinConfirmColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 6
+                        Text { text: updatesRoot.op.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                        Text { objectName: "opinConfirmText"; text: updatesRoot.op.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.op.needsPassword === true || updatesRoot.op.needsAccountCode === true; text: updatesRoot.op.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.op.needsPassword === true; text: updatesRoot.op.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: opProofPassword
+                            objectName: "opProofPassword"
+                            visible: updatesRoot.op.needsPassword === true
+                            echoMode: pwEyeOp.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeOp }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.op.needsAccountCode === true; text: updatesRoot.op.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: opProofCode
+                            objectName: "opProofCode"
+                            visible: updatesRoot.op.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                objectName: "opinConfirmYes"
+                                text: updatesRoot.op.confirmYes || ""
+                                enabled: (updatesRoot.op.needsPassword !== true || opProofPassword.text.length > 0) && (updatesRoot.op.needsAccountCode !== true || opProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmOperatorPinWithProof(opProofPassword.text, opProofCode.text); opProofPassword.clear(); opProofCode.clear() }
+                            }
+                            Button { objectName: "opinConfirmNo"; text: updatesRoot.op.confirmNo || ""; onClicked: { opProofPassword.clear(); opProofCode.clear(); suiteBackend.cancelOperatorPin() } }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    visible: updatesRoot.op.loaded === true && updatesRoot.op.orderShown === true
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text { text: updatesRoot.op.resetHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "opinOrderText"; visible: (updatesRoot.op.orderText || "") !== ""; text: updatesRoot.op.orderText || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Button { objectName: "opinReset"; text: updatesRoot.op.resetButton || ""; enabled: updatesRoot.op.canOrder === true; onClicked: suiteBackend.askOperatorPinReset() }
+                }
+                Card {
+                    objectName: "opinResetConfirm"
+                    visible: (updatesRoot.op.resetConfirm || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: opinResetColumn.implicitHeight + 20
+                    border.color: window.amber
+                    ColumnLayout {
+                        id: opinResetColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 6
+                        Text { text: updatesRoot.op.resetConfirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                        Text { objectName: "opinResetConfirmText"; text: updatesRoot.op.resetConfirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { text: updatesRoot.op.resetProofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { text: updatesRoot.op.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: opResetPassword
+                            objectName: "opResetPassword"
+                            echoMode: pwEyeOpReset.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeOpReset }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { text: updatesRoot.op.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: opResetCode
+                            objectName: "opResetCode"
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            maximumLength: 6
+                            Layout.preferredWidth: 200
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                objectName: "opinResetYes"
+                                text: updatesRoot.op.resetYes || ""
+                                enabled: opResetPassword.text.length > 0 && opResetCode.text.trim().length === 6
+                                onClicked: { suiteBackend.confirmOperatorPinReset(opResetPassword.text, opResetCode.text); opResetPassword.clear(); opResetCode.clear() }
+                            }
+                            Button { objectName: "opinResetNo"; text: updatesRoot.op.resetNo || ""; onClicked: { opResetPassword.clear(); opResetCode.clear(); suiteBackend.cancelOperatorPinReset() } }
+                        }
+                    }
+                }
+                Text { objectName: "opinMessage"; visible: (updatesRoot.op.message || "") !== ""; text: updatesRoot.op.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "opinDone"; visible: (updatesRoot.op.done || "") !== ""; text: updatesRoot.op.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                 // -- Every program installed on the machine. The same switch as above: it only looks until the switch is turned on (off by default). --
                 Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }

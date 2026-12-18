@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from steady_qasync_loop import SteadyLoop
 import maintenance_checks
 import manifest_flash_checks
+import operator_pin_checks
 from PySide6.QtGui import QGuiApplication
 
 import qt_suite as qs
@@ -190,6 +191,7 @@ def main() -> int:
         server.shutdown()
     failures += maintenance_checks.run(loop)  # the section next to it on the Updates screen (versions and maintenance of the installed programs)
     failures += manifest_flash_checks.run(loop)  # the switch of the flash with a signed update manifest, under the same section
+    failures += operator_pin_checks.run(loop)  # the order that resets the operator PIN of the display, under the same section
     print(f"{failures} failed checks")
     return 1 if failures else 0
 
