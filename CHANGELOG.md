@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The SDK is pinned to its release 0.8.0.1:** every reference to HYDRA-UMC-SDK in this repository (dependency pins, workflow downloads and the lock file where there is one) names the tag v0.8.0.1.
 - **The tests of the validator no longer depend on the reference of the run:** `build_repo` clears `GITHUB_REF`, `GITHUB_REF_TYPE` and `GITHUB_REF_NAME`, so the coverage workflow passes when it runs for a pushed tag as well as for a branch.
 
 ## [0.8.1.3] - Search of the installation documentation in the Help, host tests and a coverage floor
