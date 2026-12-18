@@ -64,7 +64,7 @@ jobs:
       - name: Fetch the contracts of the SDK the routes are compared with
         run: |
           mkdir -p "$RUNNER_TEMP/hydra-umc-sdk"
-          curl -fsSL --retry 3 https://github.com/JuanenRac/HYDRA-UMC-SDK/archive/refs/tags/v0.8.0.0.tar.gz | tar -xz --strip-components=1 -C "$RUNNER_TEMP/hydra-umc-sdk"
+          curl -fsSL --retry 3 https://github.com/JuanenRac/HYDRA-UMC-SDK/archive/refs/tags/v0.8.0.1.tar.gz | tar -xz --strip-components=1 -C "$RUNNER_TEMP/hydra-umc-sdk"
 
       - name: Run the tests under coverage
         env:
