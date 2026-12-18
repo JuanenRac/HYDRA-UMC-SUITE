@@ -102,6 +102,7 @@ from hydra_suite.panel_logic import fleet_update as fleet_update_logic
 from hydra_suite.panel_logic import update_bundle as update_bundle_logic
 from hydra_suite.panel_logic import app_updates as app_updates_logic
 from hydra_suite.panel_logic import maintenance as maintenance_logic
+from hydra_suite.panel_logic import manifest_flash as manifest_flash_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
@@ -350,6 +351,8 @@ class SuiteQtBridge(QObject):
     appUpdatesChanged = Signal()
     # The part "versions and maintenance of the installed programs" of the Updates screen (/api/admin/maintenance) has a signal of its own, too.
     maintenanceChanged = Signal()
+    # The switch of the flash with a signed update manifest (updateManifest.flashEnabled of /api/admin/server-config), under the same section.
+    manifestFlashChanged = Signal()
     # The card with the switches of the server that decide whether updating is possible and what is asked first.
     updateSwitchesChanged = Signal()
     flasherChanged = Signal()
@@ -669,6 +672,15 @@ class SuiteQtBridge(QObject):
         self._mt_done = ""
         self._mt_conn = None
         controller.active_connection_changed.connect(self._on_maintenance_connection_changed)
+        # The switch of the flash with a signed update manifest (None: not read, an older server or an account that cannot read it)
+        self._mf_state: dict | None = None
+        self._mf_failure = ""
+        self._mf_busy = False
+        self._mf_asking = False
+        self._mf_message = ""
+        self._mf_done = ""
+        self._mf_conn = None
+        controller.active_connection_changed.connect(self._on_manifest_flash_connection_changed)
         # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
         # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
         self._ug_switches: dict | None = None
@@ -1183,6 +1195,7 @@ class SuiteQtBridge(QObject):
                 asyncio.ensure_future(self._refresh_update_bundle())
                 asyncio.ensure_future(self._refresh_app_updates())
                 asyncio.ensure_future(self._refresh_maintenance())
+                asyncio.ensure_future(self._refresh_manifest_flash())
                 asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
@@ -3183,6 +3196,7 @@ class SuiteQtBridge(QObject):
         self.updateBundleChanged.emit()
         self.appUpdatesChanged.emit()
         self.maintenanceChanged.emit()
+        self.manifestFlashChanged.emit()
 
     @Slot(str, bool)
     def setUpdateSwitch(self, kind: str, value: bool) -> None:
@@ -3869,6 +3883,122 @@ class SuiteQtBridge(QObject):
         if kind in ("ok", "failed", "timed_out", "network"):
             # the tool may have changed the state even when it failed (an install that was put back): the list is read again
             await self._refresh_maintenance()
+
+    # -- the switch of the flash with a signed update manifest (updateManifest.flashEnabled of /api/admin/server-config; administrator only) -------------------------
+
+    @Property("QVariantMap", notify=manifestFlashChanged)
+    def manifestFlashView(self) -> dict[str, object]:
+        """The switch of the flash with a signed update manifest on the Updates screen: the state and its source, the confirmation and the result. Not loaded on an older
+        server or for an account that cannot read the configuration."""
+        view = manifest_flash_logic.view(self._mf_state, self._mf_failure, self._mf_busy, self._mf_asking, self._mf_message, self._mf_done)
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+
+    @Slot()
+    def refreshManifestFlash(self) -> None:
+        asyncio.ensure_future(self._refresh_manifest_flash())
+
+    @Slot(bool)
+    def setManifestFlash(self, value: bool) -> None:
+        """The switch. Turning it on asks a confirmation first (with the proof of a recent sign-in); turning it off is sent at once."""
+        self._mf_message, self._mf_done = "", ""
+        if self._mf_state is None or self._mf_state["locked"] or self._mf_busy:
+            self.manifestFlashChanged.emit()
+            return
+        if manifest_flash_logic.needs_confirmation(bool(value), self._mf_state):
+            self._mf_asking = True
+            self.manifestFlashChanged.emit()
+            return
+        self._mf_asking = False
+        asyncio.ensure_future(self._save_manifest_flash(bool(value)))
+
+    @Slot()
+    def cancelManifestFlash(self) -> None:
+        self._mf_asking = False
+        self.manifestFlashChanged.emit()
+
+    @Slot(str, str)
+    def confirmManifestFlashWithProof(self, password: str, code: str) -> None:
+        """The confirmation of turning it on, with the password and the one-time code of the account, which the server may ask before it changes anything."""
+        asyncio.ensure_future(self._turn_on_manifest_flash(password, code))
+
+    def _on_manifest_flash_connection_changed(self, _conn_id: str) -> None:
+        # another server: nothing of the old one stays on screen (a signal about the same server changes nothing)
+        if self._controller.active_connection is not None and self._controller.active_connection is self._mf_conn:
+            return
+        self._mf_conn = None
+        self._mf_state, self._mf_failure, self._mf_busy, self._mf_asking, self._mf_message, self._mf_done = None, "", False, False, "", ""
+        if self._active_key == "updates":
+            asyncio.ensure_future(self._refresh_manifest_flash())
+        self.manifestFlashChanged.emit()
+
+    async def _refresh_manifest_flash(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None:
+            self._mf_state, self._mf_failure = None, "no_server"
+            self.manifestFlashChanged.emit()
+            return
+        try:
+            kind, state = manifest_flash_logic.classify_read(await conn.fetch_admin_server_config())
+        except Exception as error:  # a damaged answer must not stop the screen
+            logger.warning("reading the switch of the flash with a signed update manifest failed: %s", error)
+            kind, state = "network", None
+        if self._controller.active_connection is not conn:
+            return  # another server was chosen meanwhile
+        self._mf_conn = conn
+        self._mf_state, self._mf_failure = state, ("" if state is not None else kind)
+        self.manifestFlashChanged.emit()
+
+    async def _turn_on_manifest_flash(self, password: str, code: str) -> None:
+        """The proof of a recent sign-in when the server asks for it, then the change; what is missing keeps the question on screen."""
+        conn = self._controller.active_connection
+        if not self._mf_asking or conn is None or self._mf_busy:
+            return
+        needs = self._proof_needs()
+        if needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, code):
+                return  # what the server asks for is missing: the question stays on screen
+            self._mf_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._mf_message = update_guard_logic.reauth_text(proven)
+                self.manifestFlashChanged.emit()
+                return
+        self._mf_asking = False
+        await self._save_manifest_flash(True)
+
+    async def _save_manifest_flash(self, wanted: bool) -> None:
+        conn, body = self._controller.active_connection, manifest_flash_logic.change_body(wanted)
+        if conn is None or body is None or self._mf_busy:
+            return
+        self._mf_busy, self._mf_message, self._mf_done = True, "", ""
+        self.manifestFlashChanged.emit()
+        try:
+            result = await conn.put_admin_server_config(body)
+        except Exception as error:
+            logger.warning("saving the switch of the flash with a signed update manifest failed: %s", error)
+            result = None
+        self._mf_busy = False
+        if self._controller.active_connection is not conn:
+            return
+        kind, _warnings = manifest_flash_logic.classify_save(result)
+        if kind == "ok":
+            self._mf_done = manifest_flash_logic.done_text(wanted)
+        else:
+            self._mf_message = manifest_flash_logic.save_failure_text(kind)
+            if kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+                self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+                if wanted and kind != "second_factor_missing":
+                    self._mf_asking = True
+                self.updateSwitchesChanged.emit()
+                self.selfUpdateChanged.emit()
+                self.fleetUpdateChanged.emit()
+                self.updateBundleChanged.emit()
+                self.appUpdatesChanged.emit()
+                self.maintenanceChanged.emit()
+        self.manifestFlashChanged.emit()
+        await self._refresh_manifest_flash()
 
     @Property(float, notify=serversChanged)
     def uiScaleFactor(self) -> float:
