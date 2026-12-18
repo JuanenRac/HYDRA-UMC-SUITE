@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Moves with presets (motion request of version 2.0), off by default:** Configuration, Preferences has the option of this program and the preset (slow, medium or fast). With it on, and only when the server announces the capability, the joint sliders, plain jogs and the reset of the arm go out as `POST /api/robot/{id}/motion`; the server clips them to the limits of the machine. Jogs that move an axis and carry joints solved by the program, the XY table and STOP are sent as before. The texts are in the eight languages. Evidence: simulator.
+
 ## [0.8.1.4] - Flash and operator PIN switches, versions and maintenance in Updates, and tooltips in Connected apps
 
 - **The flash switch always asks for the password and a one-time code:** turning on the flash with a signed update manifest now asks for both every time, whatever the update switches of the server say, because the server refuses the change without them.

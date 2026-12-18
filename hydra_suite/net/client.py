@@ -37,6 +37,7 @@ import httpx
 import websockets
 from PySide6.QtCore import QObject, Signal
 
+from hydra_suite.panel_logic import motion_request
 from hydra_suite import __version__, access, command_sequence, robot_edits
 from hydra_suite.panel_logic import stop_state as stop_state_logic, submitted_models
 from hydra_suite.panel_logic.totp import normalize_code
@@ -384,6 +385,8 @@ class HydraConnection(QObject):
         # Whether the server was last seen to understand the edit commands of a robot (points, loop, model, role, combine,
         # joints, xyTableConfig: hydra_suite/robot_edits.py); true until it says otherwise, then the settings tree carries them.
         self.has_edit_commands = True
+        # Whether the server announces the motion request of version 2.0 (asked only while the option is on; panel_logic/motion_request.py).
+        self.motion_announced = False
 
     @property
     def is_connected(self) -> bool:
@@ -1444,11 +1447,19 @@ class HydraConnection(QObject):
             STOP): a 412 means someone else changed the robot in between and nothing was applied."""
             ticket = self.revisions.begin(robot_id, name)
             headers = {"If-Match": ticket.if_match} if ticket.if_match else None
+            motion = motion_request.active_request(self.motion_announced, name, body_params)
             try:
-                resp = await self._http(
-                    "POST", f"/api/robot/{robot_id}/command", headers=headers,
-                    json={"command": name, "params": body_params, "controllerId": access.get_controller_id(), **command_sequence.next_for(name)},
-                )
+                if motion is not None:
+                    # The body of the version 2.0 request is closed: the controller goes in its header.
+                    resp = await self._http(
+                        "POST", f"/api/robot/{robot_id}/motion", headers={**(headers or {}), "X-Controller-Id": access.get_controller_id()},
+                        json={**motion, **command_sequence.next_for(name)},
+                    )
+                else:
+                    resp = await self._http(
+                        "POST", f"/api/robot/{robot_id}/command", headers=headers,
+                        json={"command": name, "params": body_params, "controllerId": access.get_controller_id(), **command_sequence.next_for(name)},
+                    )
             except BaseException:
                 self.revisions.finish(robot_id, ticket.seq, None)
                 raise
@@ -1456,6 +1467,9 @@ class HydraConnection(QObject):
                 body = resp.json()
             except ValueError:
                 body = None
+            # Switched off on the server in the meantime: nothing moved, and the next command goes out in version 1.
+            if motion is not None and isinstance(body, dict) and body.get("code") == "motion-v2-disabled":
+                self.motion_announced = False
             self.revisions.finish(robot_id, ticket.seq, access.revision_of(body))
             return resp
 
@@ -1607,7 +1621,15 @@ class HydraConnection(QObject):
             if robot_id is not None:
                 self.jog_armed_until[robot_id] = float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None
             got = True
+        if motion_request.OPTION.enabled:
+            await self.refresh_motion_capability()
         return got
+
+    async def refresh_motion_capability(self) -> bool:
+        """GET /api/motion/capability: whether the server takes version 2.0 motion requests. A server without the route does not."""
+        result = await self._access_request("GET", "/api/motion/capability")
+        self.motion_announced = result.ok and motion_request.announced_by(result.body)
+        return self.motion_announced
 
     async def fetch_robot(self, robot_id: int) -> dict | None:
         """GET /api/robot/:id - one robot with its revision (kept for the next write); None when it could not be

@@ -38,6 +38,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from hydra_suite import __version__, access, logging_handler, robot_edits
 from hydra_suite.scheduler import TICK_MS as SCHEDULER_TICK_MS, PollScheduler
 from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
+from hydra_suite.panel_logic import motion_request
 from hydra_suite.panel_logic import stop_state as stop_state_logic
 from hydra_suite.extras_bridge import SuiteExtras
 from hydra_suite.can_ota import (
@@ -2877,7 +2878,8 @@ class SuiteQtBridge(QObject):
             return {}
         if key == "setup_preferences":
             # personal preferences need no server
-            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu, self._read_aloud, self._read_speed)
+            return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu, self._read_aloud, self._read_speed,
+                                    motion_request.OPTION.enabled, motion_request.OPTION.preset, self._motion_announced())
         if key == "setup_help":
             # the guides need no server
             return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope, self._read_aloud, self._is_speaking(), {"busy": self._docs_busy, "outcome": self._docs_outcome})
@@ -4279,6 +4281,17 @@ class SuiteQtBridge(QObject):
             client = toggle_id[len("client_"):]
             self._set_remote_access(lambda setting: setup_screens.with_client(setting, client, checked))
 
+    def _motion_announced(self) -> bool | None:
+        """What the connected server said about version 2.0 motion requests; None while there is no connection."""
+        conn, _robot_id = self._access_target()
+        return None if conn is None else conn.motion_announced
+
+    async def _refresh_motion_capability(self) -> None:
+        conn, _robot_id = self._access_target()
+        if conn is not None:
+            await conn.refresh_motion_capability()
+            self.changed.emit()
+
     @Slot(str)
     def setupPart(self, part: str) -> None:
         if self._active_key == "setup_preferences":
@@ -4297,6 +4310,14 @@ class SuiteQtBridge(QObject):
                 save_config(read_aloud.config_update_enabled(self._read_aloud))
                 if not self._read_aloud:
                     self._stop_speaking()
+            elif group in ("motion", "preset"):
+                if group == "motion":
+                    motion_request.OPTION.enabled = value == "on"
+                else:
+                    motion_request.OPTION.preset = value
+                save_config(motion_request.OPTION.to_config())
+                if group == "motion" and value == "on":
+                    asyncio.ensure_future(self._refresh_motion_capability())
             elif group == "speed":
                 self._read_speed = value
                 save_config(read_aloud.config_update_speed(value))
@@ -10383,6 +10404,7 @@ def run_qtquick() -> int:
     _listen_only = access.ListenOnlyState.from_config(load_config())
     access.LISTEN_ONLY.set(_listen_only.enabled)
     access.LISTEN_ONLY.servers = set(_listen_only.servers)
+    motion_request.OPTION.load(load_config())
     credential_store = CredentialStore(keyring_backend(), load_config, save_config)
     catalog_frame_provider = ViewportFrameProvider()
     frame_provider = CameraFrameProvider()

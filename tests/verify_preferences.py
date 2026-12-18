@@ -53,10 +53,10 @@ check("anything else is not a choice", [pf.parse_choice(c) for c in BAD], [None]
 
 base = setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO")
 view = pf.view(115, "basic", base)
-check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2, 2, 3])
-check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped", "voice:off", "speed:normal"])
+check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2, 2, 3, 2, 3])
+check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow"])
 check("each choice is a valid choice of the screen", all(pf.parse_choice(p["id"]) is not None for g in view["groups"] for p in g["parts"]), True)
-check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped", "voice:off", "speed:normal"])
+check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow"])
 check("the note says there is no animation to reduce", view["note"], _("PREFS_NOTE"))
 check("the empty view is not changed", base["groups"], [])
 check("the view keeps every part the generic screen draws", set(base) <= set(view), True)
@@ -69,7 +69,7 @@ check("every text size goes through the scale", re.findall(r"font\.pixelSize: (?
 check("the scale is a property of the window, so a text is worked out again only when the scale changes", "readonly property real uiScale: suiteBackend.uiScaleFactor" in qml and "function fs(pixels)" in qml, True)
 
 # the eight languages
-KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC", "PREFS_VOICE_TITLE", "PREFS_VOICE_HINT", "PREFS_SPEED_TITLE", "PREFS_SPEED_SLOW", "PREFS_SPEED_NORMAL", "PREFS_SPEED_FAST", "HELP_SPEAK", "HELP_STOP_SPEAKING"]
+KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC", "PREFS_VOICE_TITLE", "PREFS_VOICE_HINT", "PREFS_SPEED_TITLE", "PREFS_SPEED_SLOW", "PREFS_SPEED_NORMAL", "PREFS_SPEED_FAST", "HELP_SPEAK", "HELP_STOP_SPEAKING", "PREFS_MOTION_TITLE", "PREFS_MOTION_HINT", "PREFS_MOTION_SERVER_YES", "PREFS_MOTION_SERVER_NO", "PREFS_PRESET_TITLE", "PREFS_PRESET_HINT"]
 
 
 def read(path):
@@ -125,7 +125,7 @@ check("a text in Japanese is cut at its own full stops", ra.chunk_text("一つ�
 check("a limit that is not positive does not loop", ra.chunk_text("abc", 0), ["a", "b", "c"])
 check("the pieces of a text of the Help are read in order", ra.pieces_of("Title\n1. First step.\n2. Second step."), ["Title. First step. Second step."])
 voice_view = pf.view(100, "all", setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), False, False, True, "fast")
-check("the Preferences offer the voice and the three speeds, the chosen ones selected", ([p["id"] for g in voice_view["groups"][4:] for p in g["parts"] if p["selected"]], [len(g["parts"]) for g in voice_view["groups"][4:]]), (["voice:on", "speed:fast"], [2, 3]))
+check("the Preferences offer the voice and the three speeds, the chosen ones selected", ([p["id"] for g in voice_view["groups"][4:6] for p in g["parts"] if p["selected"]], [len(g["parts"]) for g in voice_view["groups"][4:6]]), (["voice:on", "speed:fast"], [2, 3]))
 check("a choice of the voice and of the speed is read", (pf.parse_choice("voice:on"), pf.parse_choice("speed:slow"), pf.parse_choice("voice:maybe"), pf.parse_choice("speed:warp")), (("voice", "on"), ("speed", "slow"), None, None))
 
 print(f"FAILURES: {failures}")
