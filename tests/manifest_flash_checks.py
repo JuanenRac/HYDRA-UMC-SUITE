@@ -179,16 +179,16 @@ def screen(loop, port):
     # the server asks for the password (the switches of the card are read)
     bridge._ug_switches = {"look": False, "apply": True, "requireReauth": True, "requireTotp": False, "reauthSeconds": 300}
     bridge.setManifestFlash(True)
-    check("screen: the password field shows in the confirmation", (view()["needsPassword"], view()["needsAccountCode"]), (True, False))
+    check("screen: the password and the code are asked, whatever the update switches say", (view()["needsPassword"], view()["needsAccountCode"]), (True, True))
     run(bridge._turn_on_manifest_flash("", ""))
     check("screen: without the password nothing is sent and the question stays", (Sim.puts, view()["confirm"] != ""), ([], True))
     Sim.login_status, Sim.logins = 401, []
-    run(bridge._turn_on_manifest_flash("wrong", ""))
+    run(bridge._turn_on_manifest_flash("wrong", "123456"))
     check("screen: a wrong password sends nothing, says so and keeps the question", (Sim.puts, view()["message"], view()["confirm"] != ""), ([], _("UPDGUARD_REAUTH_INVALID"), True))
     Sim.login_status, Sim.logins = 200, []
-    run(bridge._turn_on_manifest_flash("good-pass", ""))
+    run(bridge._turn_on_manifest_flash("good-pass", "123456"))
     check("screen: the password is proven, then the change goes with its confirmation", (Sim.logins, Sim.puts),
-          ([{"username": "ana", "password": "good-pass"}], [{"updateManifest": {"flashEnabled": True, "confirm": True}}]))
+          ([{"username": "ana", "password": "good-pass", "totp": "123456"}], [{"updateManifest": {"flashEnabled": True, "confirm": True}}]))
     check("screen: done, on, the question closed and the state read again", (view()["done"], view()["enabled"], view()["confirm"], view()["message"]), (_("MFLASH_SAVED_ON"), True, "", ""))
     check("screen: with the keys configured nothing more is said", view()["noKeys"], "")
 
@@ -213,8 +213,8 @@ def screen(loop, port):
     Sim.refuse = (403, {"error": "x", "code": "REAUTH_REQUIRED"})
     bridge._ug_switches, bridge._ug_revealed = None, {}
     bridge.setManifestFlash(True)
-    run(bridge._turn_on_manifest_flash("", ""))
-    check("screen: the server asks for the password after all: its field shows and the question stays", (view()["needsPassword"], view()["confirm"] != "", view()["message"]),
+    run(bridge._turn_on_manifest_flash("good-pass", "123456"))
+    check("screen: the server does not count the proof: the fields and the question stay", (view()["needsPassword"], view()["confirm"] != "", view()["message"]),
           (True, True, _("SELFUPD_START_REAUTH")))
     Sim.refuse = None
     bridge.cancelManifestFlash()

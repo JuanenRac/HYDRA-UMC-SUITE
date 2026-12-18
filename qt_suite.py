@@ -3907,7 +3907,7 @@ class SuiteQtBridge(QObject):
         """The switch of the flash with a signed update manifest on the Updates screen: the state and its source, the confirmation and the result. Not loaded on an older
         server or for an account that cannot read the configuration."""
         view = manifest_flash_logic.view(self._mf_state, self._mf_failure, self._mf_busy, self._mf_asking, self._mf_message, self._mf_done)
-        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+        return {**view, **update_guard_logic.proof_view(operator_pin_logic.STRICT_NEEDS)}
 
     @Slot()
     def refreshManifestFlash(self) -> None:
@@ -3965,22 +3965,20 @@ class SuiteQtBridge(QObject):
         self.manifestFlashChanged.emit()
 
     async def _turn_on_manifest_flash(self, password: str, code: str) -> None:
-        """The proof of a recent sign-in when the server asks for it, then the change; what is missing keeps the question on screen."""
+        """The proof of a recent sign-in (the password and a code, which the server always asks for here), then the change; what is missing keeps the question on screen."""
         conn = self._controller.active_connection
         if not self._mf_asking or conn is None or self._mf_busy:
             return
-        needs = self._proof_needs()
-        if needs["password"]:
-            if not update_guard_logic.proof_ready(needs, password, code):
-                return  # what the server asks for is missing: the question stays on screen
-            self._mf_message = ""
-            proven = await self._prove_recent_sign_in(conn, password, code)
-            if self._controller.active_connection is not conn:
-                return
-            if proven != "ok":
-                self._mf_message = update_guard_logic.reauth_text(proven)
-                self.manifestFlashChanged.emit()
-                return
+        if not update_guard_logic.proof_ready(operator_pin_logic.STRICT_NEEDS, password, code):
+            return  # the password or the code is missing: the question stays on screen
+        self._mf_message = ""
+        proven = await self._prove_recent_sign_in(conn, password, code)
+        if self._controller.active_connection is not conn:
+            return
+        if proven != "ok":
+            self._mf_message = update_guard_logic.reauth_text(proven)
+            self.manifestFlashChanged.emit()
+            return
         self._mf_asking = False
         await self._save_manifest_flash(True)
 
