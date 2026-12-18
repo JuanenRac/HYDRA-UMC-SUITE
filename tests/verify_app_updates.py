@@ -23,6 +23,7 @@ sys.path.insert(0, ".")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from steady_qasync_loop import SteadyLoop
+import maintenance_checks
 from PySide6.QtGui import QGuiApplication
 
 import qt_suite as qs
@@ -173,6 +174,7 @@ def screen(loop, port, folder):
 
 
 def main() -> int:
+    global failures
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     loop = SteadyLoop(app)
     asyncio.set_event_loop(loop)
@@ -185,6 +187,7 @@ def main() -> int:
             screen(loop, server.server_address[1], folder)
     finally:
         server.shutdown()
+    failures += maintenance_checks.run(loop)  # the section next to it on the Updates screen (versions and maintenance of the installed programs)
     print(f"{failures} failed checks")
     return 1 if failures else 0
 

@@ -790,6 +790,19 @@ class HydraConnection(QObject):
         safe_id = urllib.parse.quote(str(job_id), safe="")
         return await self._status_and_body("GET", f"/api/admin/self-update/jobs/{safe_id}", timeout=5.0)
 
+    async def fetch_maintenance(self) -> tuple[int, object] | None:
+        """GET /api/admin/maintenance/status (administrator): for each program installed on the device the release in use, the earlier release and the last events,
+        as the deploy tool prints them. 404 while the maintenance routes are switched off on the server."""
+        return await self._status_and_body("GET", "/api/admin/maintenance/status", timeout=30.0)
+
+    async def run_maintenance(self, action: str, body: dict) -> tuple[int, object] | None:
+        """POST /api/admin/maintenance/install, /rollback or /prune (administrator) with the confirmation the person gave (`body` carries `confirm: true`). 404 while
+        the routes are off, 409 while another run is going on, 502 when the installer ran and failed. The installer may take minutes, so the wait is long; listen-only
+        mode refuses it before it leaves the program."""
+        if action not in ("install", "rollback", "prune"):
+            raise ValueError(f"unknown maintenance action {action!r}")
+        return await self._status_and_body("POST", f"/api/admin/maintenance/{action}", json=body, timeout=1900.0)
+
     async def fetch_fleet_update(self) -> tuple[int, object] | None:
         """GET /api/admin/fleet-update (administrator): the progress file of the update of every program installed on the device, with whether applying is allowed.
         404 until an administrator switches on the look at the newest versions in Server Admin. The status counts even when the body is not JSON (a 502 while the
