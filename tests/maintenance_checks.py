@@ -1,5 +1,5 @@
 # =============================================================================
-# HYDRA-UMC SUITE - tests/verify_maintenance.py
+# HYDRA-UMC SUITE - tests/maintenance_checks.py
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 #
@@ -8,7 +8,8 @@
 #   - the screen only looks until the switch of the updates section is on, and asks first, naming what each action does
 #   - the exact body of each route (always with the confirmation), what the server then holds, the proof of a recent sign-in, a server that has it switched off
 #   - the eight languages carry every text, with the same placeholders (the Portuguese is the European one)
-# Evidence: simulator; the installer of the device is not run here. Run headless: QT_QPA_PLATFORM=offscreen.
+# Evidence: simulator; the installer of the device is not run here. Run by tests/verify_app_updates.py (the Updates screen has one verifier), or alone, headless:
+# QT_QPA_PLATFORM=offscreen python tests/maintenance_checks.py
 # =============================================================================
 import asyncio
 import json
@@ -193,7 +194,7 @@ def screen(loop, port):
     run(bridge._run_maintenance("", ""))
     check("screen: the way back sends the program and the confirmation", Sim.posted, [("/api/admin/maintenance/rollback", {"component": "server", "confirm": True})])
     check("screen: done, and the list is read again with the release now in use", (view()["done"], row("server")["current"], row("server")["previous"], view()["confirm"]),
-          (_("MAINT_DONE_ROLLBACK", subject="server"), "0.8.1", "0.9.0"))
+          (_("MAINT_DONE_ROLLBACK", subject="server"), "0.8.1", "0.9.0", ""))
 
     Sim.posted = []
     bridge.setMaintenanceKeep("4")
@@ -260,10 +261,8 @@ def screen(loop, port):
     check("screen: a server with the routes off says so and shows no table", (view()["failure"], view()["loaded"], view()["rows"]), (_("MAINT_UNSUPPORTED"), False, []))
 
 
-def main() -> int:
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv)
-    loop = SteadyLoop(app)
-    asyncio.set_event_loop(loop)
+def run(loop) -> int:
+    """All the checks of this file (the answers and the screen) on the event loop of the caller; returns how many failed."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     qs.save_config = lambda updates: True
@@ -272,8 +271,15 @@ def main() -> int:
         screen(loop, server.server_address[1])
     finally:
         server.shutdown()
-    print(f"{failures} failed checks")
-    return 1 if failures else 0
+    print(f"{failures} failed checks of the maintenance section")
+    return failures
+
+
+def main() -> int:
+    app = QGuiApplication.instance() or QGuiApplication(sys.argv)
+    loop = SteadyLoop(app)
+    asyncio.set_event_loop(loop)
+    return 1 if run(loop) else 0
 
 
 if __name__ == "__main__":
