@@ -4984,6 +4984,7 @@ ApplicationWindow {
             property var ub: suiteBackend.updateBundleView
             property var au: suiteBackend.appUpdatesView
             property var mt: suiteBackend.maintenanceView
+            property var mf: suiteBackend.manifestFlashView
             property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
@@ -5400,6 +5401,76 @@ ApplicationWindow {
                 Text { objectName: "maintRunning"; visible: (updatesRoot.mt.running || "") !== ""; text: updatesRoot.mt.running || ""; color: "#7f8ea1"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "maintMessage"; visible: (updatesRoot.mt.message || "") !== ""; text: updatesRoot.mt.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "maintDone"; visible: (updatesRoot.mt.done || "") !== ""; text: updatesRoot.mt.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+
+                // -- The switch of the flash with a signed update manifest (updateManifest.flashEnabled): off by default, turning it on asks first. Only an administrator, and only on a server that carries it. --
+                Rectangle { visible: updatesRoot.mf.loaded === true; Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
+                Text { objectName: "mflashTitle"; visible: updatesRoot.mf.loaded === true; text: updatesRoot.mf.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { visible: updatesRoot.mf.loaded === true; text: updatesRoot.mf.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                ColumnLayout {
+                    visible: updatesRoot.mf.loaded === true
+                    Layout.fillWidth: true
+                    spacing: 2
+                    CheckBox {
+                        objectName: "mflashToggle"
+                        text: updatesRoot.mf.toggleTitle || ""
+                        palette.windowText: window.textPrimary
+                        enabled: updatesRoot.mf.canToggle === true
+                        checked: updatesRoot.mf.enabled === true
+                        onToggled: suiteBackend.setManifestFlash(checked)
+                    }
+                    Text { text: updatesRoot.mf.toggleHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "mflashStatus"; text: updatesRoot.mf.status || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "mflashLocked"; visible: (updatesRoot.mf.locked || "") !== ""; text: updatesRoot.mf.locked || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "mflashNoKeys"; visible: (updatesRoot.mf.noKeys || "") !== ""; text: updatesRoot.mf.noKeys || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+                Card {
+                    objectName: "mflashConfirm"
+                    visible: (updatesRoot.mf.confirm || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: mflashConfirmColumn.implicitHeight + 20
+                    border.color: window.amber
+                    ColumnLayout {
+                        id: mflashConfirmColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 6
+                        Text { text: updatesRoot.mf.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                        Text { objectName: "mflashConfirmText"; text: updatesRoot.mf.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.mf.needsPassword === true || updatesRoot.mf.needsAccountCode === true; text: updatesRoot.mf.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.mf.needsPassword === true; text: updatesRoot.mf.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: mfProofPassword
+                            objectName: "mfProofPassword"
+                            visible: updatesRoot.mf.needsPassword === true
+                            echoMode: pwEyeMf.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeMf }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.mf.needsAccountCode === true; text: updatesRoot.mf.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: mfProofCode
+                            objectName: "mfProofCode"
+                            visible: updatesRoot.mf.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                objectName: "mflashConfirmYes"
+                                text: updatesRoot.mf.confirmYes || ""
+                                enabled: (updatesRoot.mf.needsPassword !== true || mfProofPassword.text.length > 0) && (updatesRoot.mf.needsAccountCode !== true || mfProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmManifestFlashWithProof(mfProofPassword.text, mfProofCode.text); mfProofPassword.clear(); mfProofCode.clear() }
+                            }
+                            Button { objectName: "mflashConfirmNo"; text: updatesRoot.mf.confirmNo || ""; onClicked: { mfProofPassword.clear(); mfProofCode.clear(); suiteBackend.cancelManifestFlash() } }
+                        }
+                    }
+                }
+                Text { objectName: "mflashMessage"; visible: (updatesRoot.mf.message || "") !== ""; text: updatesRoot.mf.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "mflashDone"; visible: (updatesRoot.mf.done || "") !== ""; text: updatesRoot.mf.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                 // -- Every program installed on the machine. The same switch as above: it only looks until the switch is turned on (off by default). --
                 Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
