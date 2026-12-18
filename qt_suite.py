@@ -101,6 +101,7 @@ from hydra_suite.panel_logic import self_update as self_update_logic
 from hydra_suite.panel_logic import fleet_update as fleet_update_logic
 from hydra_suite.panel_logic import update_bundle as update_bundle_logic
 from hydra_suite.panel_logic import app_updates as app_updates_logic
+from hydra_suite.panel_logic import maintenance as maintenance_logic
 from hydra_suite.panel_logic import update_guard as update_guard_logic
 from hydra_suite.panel_logic import connection_history, connector_hub_gate, developer_node_status, ecosystem_health, node_health, ecosystem_map, droid_estop, hil_bridge, ops_proposals, planner_identity, ros2_security, planning, server_security, service_identity, setup_screens, detection_hef, help_levels, live_activity, next_steps, preferences, tool_arms, twin_feed, watch_notice
 from hydra_suite.panel_logic import nav_menu, read_aloud
@@ -347,6 +348,8 @@ class SuiteQtBridge(QObject):
     fleetUpdateChanged = Signal()
     updateBundleChanged = Signal()
     appUpdatesChanged = Signal()
+    # The part "versions and maintenance of the installed programs" of the Updates screen (/api/admin/maintenance) has a signal of its own, too.
+    maintenanceChanged = Signal()
     # The card with the switches of the server that decide whether updating is possible and what is asked first.
     updateSwitchesChanged = Signal()
     flasherChanged = Signal()
@@ -653,6 +656,19 @@ class SuiteQtBridge(QObject):
         self._au_message = ""
         self._au_conn = None
         controller.active_connection_changed.connect(self._on_app_updates_connection_changed)
+        # Versions and maintenance of the installed programs (/api/admin/maintenance); changing uses the switch of the section "HYDRA-UMC updates", off by default
+        self._mt_programs: list[dict] | None = None
+        self._mt_failure = ""
+        self._mt_busy = False
+        self._mt_running = False
+        self._mt_keep = str(maintenance_logic.KEEP_DEFAULT)
+        self._mt_package = ""
+        self._mt_downgrade = False
+        self._mt_pending: dict | None = None
+        self._mt_message = ""
+        self._mt_done = ""
+        self._mt_conn = None
+        controller.active_connection_changed.connect(self._on_maintenance_connection_changed)
         # The switches of the server that decide whether updating is possible and what is asked first (None: not read, or an older server), what the server
         # refused for lack of (password / code), the change that waits for its confirmation and the text of the seconds field
         self._ug_switches: dict | None = None
@@ -1166,6 +1182,7 @@ class SuiteQtBridge(QObject):
                 asyncio.ensure_future(self._refresh_fleet_update())
                 asyncio.ensure_future(self._refresh_update_bundle())
                 asyncio.ensure_future(self._refresh_app_updates())
+                asyncio.ensure_future(self._refresh_maintenance())
                 asyncio.ensure_future(self._refresh_update_switches())
             elif key in setup_screens.SCREEN_KEYS:
                 self._setup_allow_rotation = False
@@ -2938,9 +2955,11 @@ class SuiteQtBridge(QObject):
             self._su_pending = None
             self._fu_pending = None
             self._ub_confirming = False
+            self._mt_pending = None
         self.selfUpdateChanged.emit()
         self.fleetUpdateChanged.emit()
         self.updateBundleChanged.emit()
+        self.maintenanceChanged.emit()
 
     @Slot()
     def refreshSelfUpdate(self) -> None:
@@ -3163,6 +3182,7 @@ class SuiteQtBridge(QObject):
         self.fleetUpdateChanged.emit()
         self.updateBundleChanged.emit()
         self.appUpdatesChanged.emit()
+        self.maintenanceChanged.emit()
 
     @Slot(str, bool)
     def setUpdateSwitch(self, kind: str, value: bool) -> None:
@@ -3224,6 +3244,7 @@ class SuiteQtBridge(QObject):
         asyncio.ensure_future(self._refresh_fleet_update())
         asyncio.ensure_future(self._refresh_update_bundle())
         asyncio.ensure_future(self._refresh_app_updates())
+        asyncio.ensure_future(self._refresh_maintenance())
 
     @Property("QVariantMap", notify=fleetUpdateChanged)
     def fleetUpdateView(self) -> dict[str, object]:
@@ -3711,6 +3732,143 @@ class SuiteQtBridge(QObject):
         else:
             self._au_failure = kind
         self.appUpdatesChanged.emit()
+
+    # -- versions and maintenance of the installed programs (/api/admin/maintenance; changing is off until the switch of the updates section is on) ------------------
+
+    @Property("QVariantMap", notify=maintenanceChanged)
+    def maintenanceView(self) -> dict[str, object]:
+        """The part "versions and maintenance of the installed programs" of the Updates screen: the table, the install form, the confirmation and the result."""
+        view = maintenance_logic.view(
+            self._mt_programs, self._mt_failure, self._su_apply_on, self._mt_running, self._mt_busy, self._mt_keep, self._mt_package, self._mt_downgrade,
+            self._mt_pending, self._mt_message, self._mt_done,
+        )
+        return {**view, **update_guard_logic.proof_view(self._proof_needs())}
+
+    @Slot()
+    def refreshMaintenance(self) -> None:
+        asyncio.ensure_future(self._refresh_maintenance())
+
+    @Slot(str)
+    def setMaintenanceKeep(self, text: str) -> None:
+        self._mt_keep = text[:3]
+        self.maintenanceChanged.emit()
+
+    @Slot(str)
+    def setMaintenancePackage(self, text: str) -> None:
+        self._mt_package = text[:128]
+        self.maintenanceChanged.emit()
+
+    @Slot(bool)
+    def setMaintenanceDowngrade(self, on: bool) -> None:
+        self._mt_downgrade = bool(on)
+        self.maintenanceChanged.emit()
+
+    @Slot(str, str)
+    def requestMaintenance(self, action: str, subject: str) -> None:
+        """Asks for the confirmation of an install, a way back or a clean-up; nothing is sent until confirmMaintenanceWithProof."""
+        self._mt_message, self._mt_done = "", ""
+        self._mt_pending = maintenance_logic.make_request(
+            action, subject.strip(), self._mt_keep, self._mt_downgrade, self._su_apply_on, self._mt_programs, self._mt_running,
+        )
+        self.maintenanceChanged.emit()
+
+    @Slot()
+    def cancelMaintenance(self) -> None:
+        self._mt_pending = None
+        self.maintenanceChanged.emit()
+
+    @Slot(str, str)
+    def confirmMaintenanceWithProof(self, password: str, code: str) -> None:
+        """The confirmation, with the password and the one-time code of the account, which the server may ask before it changes anything."""
+        asyncio.ensure_future(self._run_maintenance(password, code))
+
+    def _on_maintenance_connection_changed(self, _conn_id: str) -> None:
+        # another server: nothing of the old one stays on screen (a signal about the same server changes nothing)
+        if self._controller.active_connection is not None and self._controller.active_connection is self._mt_conn:
+            return
+        self._mt_conn = None
+        self._mt_programs, self._mt_failure, self._mt_busy, self._mt_running = None, "", False, False
+        self._mt_pending, self._mt_message, self._mt_done = None, "", ""
+        if self._active_key == "updates":
+            asyncio.ensure_future(self._refresh_maintenance())
+        self.maintenanceChanged.emit()
+
+    async def _refresh_maintenance(self) -> None:
+        conn = self._controller.active_connection
+        if conn is None:
+            self._mt_programs, self._mt_failure = None, "no_server"
+            self.maintenanceChanged.emit()
+            return
+        self._mt_busy = True
+        self.maintenanceChanged.emit()
+        try:
+            kind, programs = maintenance_logic.classify_read(await conn.fetch_maintenance())
+        except Exception as error:  # a damaged answer must not stop the screen
+            logger.warning("reading the maintenance of the programs failed: %s", error)
+            kind, programs = "malformed", None
+        self._mt_busy = False
+        if self._controller.active_connection is not conn:
+            return  # another server was chosen meanwhile
+        self._mt_conn = conn
+        if programs is None:
+            self._mt_programs, self._mt_failure = None, kind
+        else:
+            self._mt_programs, self._mt_failure = programs, ""
+        self.maintenanceChanged.emit()
+
+    async def _run_maintenance(self, password: str, code: str) -> None:
+        """Runs the action that waited for its confirmation, after the proof of a recent sign-in when the server asks for it, and reads the programs again."""
+        pending, conn = self._mt_pending, self._controller.active_connection
+        if pending is None or conn is None or self._mt_running:
+            return
+        needs = self._proof_needs()
+        if needs["password"]:
+            if not update_guard_logic.proof_ready(needs, password, code):
+                return  # what the server asks for is missing: the question stays on screen
+            self._mt_message = ""
+            proven = await self._prove_recent_sign_in(conn, password, code)
+            if self._controller.active_connection is not conn:
+                return
+            if proven != "ok":
+                self._mt_message = update_guard_logic.reauth_text(proven)
+                self.maintenanceChanged.emit()
+                return
+        # asked again here: the switch or the list may have changed since the question was shown
+        request = maintenance_logic.make_request(
+            pending["action"], pending.get("package") or pending.get("component") or "", pending.get("keep"), bool(pending.get("allowDowngrade")),
+            self._su_apply_on, self._mt_programs, self._mt_running,
+        )
+        self._mt_pending, self._mt_message, self._mt_done = None, "", ""
+        if request is None:
+            self.maintenanceChanged.emit()
+            return
+        self._mt_running = True
+        self.maintenanceChanged.emit()
+        try:
+            kind, detail = maintenance_logic.classify_run(await conn.run_maintenance(request["action"], maintenance_logic.request_body(request)))
+        except Exception as error:
+            logger.warning("running a maintenance action failed: %s", error)
+            kind, detail = "network", ""
+        self._mt_running = False
+        if self._controller.active_connection is not conn:
+            return
+        if kind == "ok":
+            self._mt_done = maintenance_logic.done_text(request)
+        else:
+            self._mt_message = maintenance_logic.run_failure_text(kind, detail)
+            if kind in update_guard_logic.GUARD_KINDS:  # the server asks for the proof: the fields show and the question stays
+                self._ug_revealed = update_guard_logic.reveal(self._ug_revealed, kind)
+                if kind != "second_factor_missing":
+                    self._mt_pending = request
+                self.updateSwitchesChanged.emit()
+                self.selfUpdateChanged.emit()
+                self.fleetUpdateChanged.emit()
+                self.updateBundleChanged.emit()
+                self.appUpdatesChanged.emit()
+        self.maintenanceChanged.emit()
+        if kind in ("ok", "failed", "timed_out", "network"):
+            # the tool may have changed the state even when it failed (an install that was put back): the list is read again
+            await self._refresh_maintenance()
 
     @Property(float, notify=serversChanged)
     def uiScaleFactor(self) -> float:

@@ -4977,6 +4977,7 @@ ApplicationWindow {
             property var fu: suiteBackend.fleetUpdateView
             property var ub: suiteBackend.updateBundleView
             property var au: suiteBackend.appUpdatesView
+            property var mt: suiteBackend.maintenanceView
             property var sw: suiteBackend.updateSwitchesView
             function markColour(mark) {
                 if (mark === "done") return "#4fd08a"
@@ -5257,6 +5258,142 @@ ApplicationWindow {
                         Text { visible: (updatesRoot.su.job.log || "") !== ""; text: updatesRoot.su.job.log || ""; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                     }
                 }
+
+                // -- Versions and maintenance of the installed programs (/api/admin/maintenance). The same switch as above: it only looks until it is turned on (off by default). --
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { objectName: "maintTitle"; text: updatesRoot.mt.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Button {
+                        objectName: "maintRefresh"
+                        text: updatesRoot.mt.refreshLabel || ""
+                        enabled: updatesRoot.mt.canRefresh === true
+                        onClicked: suiteBackend.refreshMaintenance()
+                    }
+                }
+                Text { text: updatesRoot.mt.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "maintFailure"; visible: (updatesRoot.mt.failure || "") !== ""; text: updatesRoot.mt.failure || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "maintEmpty"; visible: (updatesRoot.mt.empty || "") !== ""; text: updatesRoot.mt.empty || ""; color: "#7f8ea1"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Repeater {
+                    model: updatesRoot.mt.rows || []
+                    delegate: Card {
+                        required property var modelData
+                        objectName: "maintRow_" + modelData.name
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: maintRowColumn.implicitHeight + 20
+                        ColumnLayout {
+                            id: maintRowColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 10
+                            spacing: 4
+                            Text { text: modelData.name; color: window.cyan; font.bold: true; font.family: "Cascadia Mono"; font.pixelSize: window.fs(12) }
+                            Text {
+                                text: (updatesRoot.mt.columns[1] || "") + ": " + modelData.current + "    " + (updatesRoot.mt.columns[2] || "") + ": " + modelData.previous
+                                color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                            Text { text: (updatesRoot.mt.columns[3] || "") + ": " + modelData.last + (modelData.reason !== "" ? " (" + modelData.reason + ")" : ""); color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            RowLayout {
+                                spacing: 8
+                                Button { objectName: "maintRollback_" + modelData.name; text: updatesRoot.mt.rollbackLabel || ""; enabled: modelData.canGoBack === true; onClicked: suiteBackend.requestMaintenance("rollback", modelData.name) }
+                                Button { objectName: "maintPrune_" + modelData.name; text: updatesRoot.mt.pruneLabel || ""; enabled: modelData.canClean === true; onClicked: suiteBackend.requestMaintenance("prune", modelData.name) }
+                            }
+                        }
+                    }
+                }
+                Text { objectName: "maintMode"; visible: updatesRoot.mt.loaded === true; text: updatesRoot.mt.mode || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                ColumnLayout {
+                    visible: updatesRoot.mt.loaded === true
+                    Layout.fillWidth: true
+                    spacing: 6
+                    RowLayout {
+                        spacing: 8
+                        Text { text: updatesRoot.mt.keepLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            objectName: "maintKeep"
+                            text: updatesRoot.mt.keep || ""
+                            maximumLength: 3
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            Layout.preferredWidth: 70
+                            onTextEdited: suiteBackend.setMaintenanceKeep(text)
+                        }
+                        Text { text: updatesRoot.mt.keepHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    Text { text: updatesRoot.mt.installTitle || ""; color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(12) }
+                    Text { text: updatesRoot.mt.installHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    RowLayout {
+                        spacing: 8
+                        Text { text: updatesRoot.mt.packageLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            objectName: "maintPackage"
+                            text: updatesRoot.mt.package || ""
+                            placeholderText: updatesRoot.mt.packagePlaceholder || ""
+                            maximumLength: 128
+                            Layout.preferredWidth: 300
+                            onTextEdited: suiteBackend.setMaintenancePackage(text)
+                        }
+                    }
+                    CheckBox {
+                        objectName: "maintDowngrade"
+                        text: updatesRoot.mt.allowDowngradeLabel || ""
+                        palette.windowText: window.textPrimary
+                        checked: updatesRoot.mt.allowDowngrade === true
+                        onToggled: suiteBackend.setMaintenanceDowngrade(checked)
+                    }
+                    Text { objectName: "maintPackageInvalid"; visible: (updatesRoot.mt.packageInvalid || "") !== ""; text: updatesRoot.mt.packageInvalid || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Button { objectName: "maintInstall"; text: updatesRoot.mt.installLabel || ""; enabled: updatesRoot.mt.canInstall === true; onClicked: suiteBackend.requestMaintenance("install", (updatesRoot.mt.package || "")) }
+                }
+                Card {
+                    objectName: "maintConfirm"
+                    visible: (updatesRoot.mt.confirm || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: maintConfirmColumn.implicitHeight + 20
+                    border.color: window.amber
+                    ColumnLayout {
+                        id: maintConfirmColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 6
+                        Text { text: updatesRoot.mt.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
+                        Text { objectName: "maintConfirmText"; text: updatesRoot.mt.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { text: updatesRoot.mt.confirmNote || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.mt.needsPassword === true || updatesRoot.mt.needsAccountCode === true; text: updatesRoot.mt.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { visible: updatesRoot.mt.needsPassword === true; text: updatesRoot.mt.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: mtProofPassword
+                            objectName: "mtProofPassword"
+                            visible: updatesRoot.mt.needsPassword === true
+                            echoMode: pwEyeMt.revealed ? TextInput.Normal : TextInput.Password
+                            rightPadding: 44
+                            EyeButton { id: pwEyeMt }
+                            Layout.preferredWidth: 240
+                        }
+                        Text { visible: updatesRoot.mt.needsAccountCode === true; text: updatesRoot.mt.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
+                        TextField {
+                            id: mtProofCode
+                            objectName: "mtProofCode"
+                            visible: updatesRoot.mt.needsAccountCode === true
+                            maximumLength: 20
+                            Layout.preferredWidth: 200
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                objectName: "maintConfirmYes"
+                                text: updatesRoot.mt.confirmYes || ""
+                                enabled: (updatesRoot.mt.needsPassword !== true || mtProofPassword.text.length > 0) && (updatesRoot.mt.needsAccountCode !== true || mtProofCode.text.trim().length >= 6)
+                                onClicked: { suiteBackend.confirmMaintenanceWithProof(mtProofPassword.text, mtProofCode.text); mtProofPassword.clear(); mtProofCode.clear() }
+                            }
+                            Button { objectName: "maintConfirmNo"; text: updatesRoot.mt.confirmNo || ""; onClicked: { mtProofPassword.clear(); mtProofCode.clear(); suiteBackend.cancelMaintenance() } }
+                        }
+                    }
+                }
+                Text { objectName: "maintRunning"; visible: (updatesRoot.mt.running || "") !== ""; text: updatesRoot.mt.running || ""; color: "#7f8ea1"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "maintMessage"; visible: (updatesRoot.mt.message || "") !== ""; text: updatesRoot.mt.message || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { objectName: "maintDone"; visible: (updatesRoot.mt.done || "") !== ""; text: updatesRoot.mt.done || ""; color: "#4fd08a"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                 // -- Every program installed on the machine. The same switch as above: it only looks until the switch is turned on (off by default). --
                 Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; Layout.preferredHeight: 1; color: window.panelBorder }
