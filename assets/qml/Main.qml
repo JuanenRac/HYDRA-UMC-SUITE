@@ -166,7 +166,7 @@ ApplicationWindow {
                 font.pixelSize: window.fs(14)
             }
         }
-        MouseArea {
+        MouseArea { ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_NAVBTN");
             id: area
             anchors.fill: parent
             hoverEnabled: true
@@ -236,8 +236,8 @@ ApplicationWindow {
             anchors.margins: 6
             spacing: 10
             Text { objectName: "suiteUpdateNoticeText"; text: suiteNoticeBar.notice.text || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Button { objectName: "suiteUpdateNoticeOpen"; visible: (suiteNoticeBar.notice.url || "") !== ""; text: suiteBackend.uiText("UPD_NOTICE_DOWNLOAD"); onClicked: Qt.openUrlExternally(suiteNoticeBar.notice.url) }
-            Button { objectName: "suiteUpdateNoticeHide"; text: suiteBackend.uiText("UPD_NOTICE_HIDE"); onClicked: suiteBackend.extras.dismissUpdateNotice() }
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_UN_DOWNLOAD"); objectName: "suiteUpdateNoticeOpen"; visible: (suiteNoticeBar.notice.url || "") !== ""; text: suiteBackend.uiText("UPD_NOTICE_DOWNLOAD"); onClicked: Qt.openUrlExternally(suiteNoticeBar.notice.url) }
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HIDE_NOTICE"); objectName: "suiteUpdateNoticeHide"; text: suiteBackend.uiText("UPD_NOTICE_HIDE"); onClicked: suiteBackend.extras.dismissUpdateNotice() }
         }
     }
 
@@ -352,7 +352,7 @@ ApplicationWindow {
                     font.pixelSize: window.fs(11)
                 }
                 Text { text: "v" + suiteBackend.version; color: window.muted; font.family: "Bahnschrift"; font.pixelSize: window.fs(10) }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APPMENU");
                     id: appMenuButton
                     objectName: "appMenuButton"
                     text: "\u2261"
@@ -367,7 +367,7 @@ ApplicationWindow {
                             title: suiteBackend.uiText("MENU_LANGUAGE").replace("&", "")
                             Repeater {
                                 model: suiteBackend.languageOptions
-                                delegate: MenuItem {
+                                delegate: MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LANG");
                                     required property var modelData
                                     text: modelData.label
                                     checkable: true
@@ -376,13 +376,13 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        MenuItem { objectName: "menuGuidedTour"; visible: suiteBackend.toursEnabled; height: visible ? implicitHeight : 0; text: suiteBackend.welcomeTourLabel; onTriggered: suiteBackend.startTour("welcome") }
-                        MenuItem { objectName: "menuHelpScreen"; text: suiteBackend.uiText("MENU_HELP_SCREEN"); onTriggered: suiteBackend.openHelp() }
-                        MenuItem { text: suiteBackend.uiText("BTN_EXPORT_DIAGNOSTICS"); onTriggered: diagnosticsDialog.open() }
-                        MenuItem { text: suiteBackend.uiText("MENU_SHORTCUTS").replace("&", ""); onTriggered: shortcutsDialog.open() }
-                        MenuItem { text: suiteBackend.uiText("MENU_ABOUT"); onTriggered: aboutDialog.open() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HM_TOUR"); objectName: "menuGuidedTour"; visible: suiteBackend.toursEnabled; height: visible ? implicitHeight : 0; text: suiteBackend.welcomeTourLabel; onTriggered: suiteBackend.startTour("welcome") }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HELPSCREEN"); objectName: "menuHelpScreen"; text: suiteBackend.uiText("MENU_HELP_SCREEN"); onTriggered: suiteBackend.openHelp() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DIAG"); text: suiteBackend.uiText("BTN_EXPORT_DIAGNOSTICS"); onTriggered: diagnosticsDialog.open() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SHORTCUTS"); text: suiteBackend.uiText("MENU_SHORTCUTS").replace("&", ""); onTriggered: shortcutsDialog.open() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SH_ABOUT"); text: suiteBackend.uiText("MENU_ABOUT"); onTriggered: aboutDialog.open() }
                         MenuSeparator {}
-                        MenuItem { text: suiteBackend.uiText("MENU_QUIT"); onTriggered: window.close() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_QUIT"); text: suiteBackend.uiText("MENU_QUIT"); onTriggered: window.close() }
                     }
                 }
             }
@@ -405,7 +405,7 @@ ApplicationWindow {
             spacing: 10
             RowLayout {
                 Text { text: suiteBackend.uiText("LBL_USERNAME"); color: window.muted; Layout.preferredWidth: 90 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AG_USER");
                     id: credentialsUsernameField
                     Layout.fillWidth: true
                     color: window.textPrimary
@@ -414,7 +414,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Text { text: suiteBackend.uiText("COMMON_PASSWORD"); color: window.muted; Layout.preferredWidth: 90 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PASS");
                     id: credentialsPasswordField
                     Layout.fillWidth: true
                     echoMode: pwEye1.revealed ? TextInput.Normal : TextInput.Password
@@ -426,7 +426,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Text { text: suiteBackend.uiText("LBL_LOGIN_CODE"); color: window.muted; Layout.preferredWidth: 90; wrapMode: Text.WordWrap }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE_OR_REC");
                     id: credentialsCodeField
                     objectName: "credentialsCodeField"
                     Layout.fillWidth: true
@@ -434,7 +434,7 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
             }
-            CheckBox {
+            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMEMBER");
                 id: credentialsRememberBox
                 objectName: "credentialsRememberBox"
                 text: suiteBackend.uiText("LBL_REMEMBER_SERVER")
@@ -489,11 +489,11 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Button { objectName: "tourNever"; flat: true; text: suiteBackend.tourView.neverLabel || ""; onClicked: suiteBackend.tourNever() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TR_NEVER"); objectName: "tourNever"; flat: true; text: suiteBackend.tourView.neverLabel || ""; onClicked: suiteBackend.tourNever() }
                 Item { Layout.fillWidth: true }
-                Button { objectName: "tourBack"; text: suiteBackend.tourView.backLabel || ""; enabled: suiteBackend.tourView.canBack === true; onClicked: suiteBackend.tourBack() }
-                Button { objectName: "tourNext"; text: suiteBackend.tourView.nextLabel || ""; onClicked: suiteBackend.tourNext() }
-                Button { objectName: "tourClose"; text: suiteBackend.tourView.closeLabel || ""; onClicked: suiteBackend.tourClose() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TR_BACK"); objectName: "tourBack"; text: suiteBackend.tourView.backLabel || ""; enabled: suiteBackend.tourView.canBack === true; onClicked: suiteBackend.tourBack() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TR_NEXT"); objectName: "tourNext"; text: suiteBackend.tourView.nextLabel || ""; onClicked: suiteBackend.tourNext() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TR_SKIP"); objectName: "tourClose"; text: suiteBackend.tourView.closeLabel || ""; onClicked: suiteBackend.tourClose() }
             }
         }
     }
@@ -581,7 +581,7 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 14
             Text { text: window.pendingConfirmBody; color: window.textPrimary; wrapMode: Text.WordWrap; Layout.preferredWidth: 380 }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CD_OK");
                 text: window.pendingConfirmLabel !== "" ? window.pendingConfirmLabel : suiteBackend.uiText("COMMON_SAVE")
                 Layout.fillWidth: true
                 onClicked: { confirmDialog.close(); if (window.pendingConfirmAction) window.pendingConfirmAction() }
@@ -602,13 +602,13 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 12
             Text { text: suiteBackend.uiText("MSG_FRAMOP_ERASE_BODY").replace("{word}", suiteBackend.framEraseWord); color: window.textPrimary; wrapMode: Text.WordWrap; Layout.preferredWidth: 380 }
-            TextField {
+            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FR_WORD");
                 id: framEraseWordField
                 objectName: "framEraseWordField"
                 Layout.fillWidth: true
                 placeholderText: suiteBackend.uiText("LBL_FRAMOP_ERASE_PLACEHOLDER").replace("{word}", suiteBackend.framEraseWord)
             }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FR_ERASE_OK");
                 objectName: "framEraseConfirm"
                 text: suiteBackend.uiText("BTN_FRAMOP_ERASE_CONFIRM")
                 Layout.fillWidth: true
@@ -655,7 +655,7 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CLOSE_NOTICE");
                 objectName: "noticeDismiss"
                 text: "×"
                 implicitWidth: 30
@@ -847,7 +847,7 @@ ApplicationWindow {
                         }
                         Repeater {
                             model: tabGroup.modelData.tabs
-                            delegate: Button {
+                            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_NV_OPEN");
                                 required property var modelData
                                 objectName: "settingsTab_" + modelData.key
                                 text: modelData.label
@@ -922,7 +922,7 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SCAN");
                     text: suiteBackend.serverScanning ? "..." : suiteBackend.uiText("BTN_SCAN_NETWORK")
                     enabled: !suiteBackend.serverScanning
                     onClicked: suiteBackend.scanServers()
@@ -933,28 +933,28 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HOST");
                     id: hostField
                     placeholderText: suiteBackend.uiText("PLACEHOLDER_HOST")
                     color: window.textPrimary
                     Layout.fillWidth: true
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                SpinBox {
+                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_INT_PORT");
                     id: portSpin
                     from: 1; to: 65535
                     value: suiteBackend.defaultServerPort
                     editable: true
                     Layout.preferredWidth: 140
                 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AG_USER");
                     id: userField
                     placeholderText: suiteBackend.uiText("LBL_USERNAME")
                     color: window.textPrimary
                     Layout.preferredWidth: 110
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PASS");
                     id: passField
                     placeholderText: suiteBackend.uiText("COMMON_PASSWORD")
                     echoMode: pwEye2.revealed ? TextInput.Normal : TextInput.Password
@@ -964,14 +964,14 @@ ApplicationWindow {
                     Layout.preferredWidth: 110
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMEMBER");
                     id: rememberBox
                     objectName: "rememberBox"
                     checked: true
                     text: suiteBackend.uiText("LBL_REMEMBER_SERVER")
                     palette.windowText: window.textPrimary
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ADDSERVER");
                     text: suiteBackend.uiText("BTN_ADD")
                     onClicked: {
                         suiteBackend.addManualServer(hostField.text, portSpin.value, userField.text, passField.text, rememberBox.checked)
@@ -1025,16 +1025,16 @@ ApplicationWindow {
                             ToolTip.text: modelData.loginDetail
                             HoverHandler { id: statusHover }
                         }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMEMBER");
                             checked: modelData.remembered
                             text: suiteBackend.uiText("LBL_REMEMBERED")
                             palette.windowText: window.muted
                             font.pixelSize: window.fs(10)
                             onToggled: suiteBackend.setServerRemembered(modelData.connId, checked)
                         }
-                        Button { text: suiteBackend.uiText("BTN_SET_ACTIVE"); implicitHeight: 26; onClicked: suiteBackend.setActiveServer(modelData.connId) }
-                        Button { text: suiteBackend.uiText("BTN_EDIT_CREDENTIALS"); implicitHeight: 26; onClicked: window.openCredentials(modelData.connId) }
-                        Button { text: suiteBackend.uiText("BTN_REMOVE_SELECTED"); implicitHeight: 26; onClicked: suiteBackend.removeServer(modelData.connId) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETACTIVE"); text: suiteBackend.uiText("BTN_SET_ACTIVE"); implicitHeight: 26; onClicked: suiteBackend.setActiveServer(modelData.connId) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EDITCRED"); text: suiteBackend.uiText("BTN_EDIT_CREDENTIALS"); implicitHeight: 26; onClicked: window.openCredentials(modelData.connId) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMOVESERVER"); text: suiteBackend.uiText("BTN_REMOVE_SELECTED"); implicitHeight: 26; onClicked: suiteBackend.removeServer(modelData.connId) }
                     }
                 }
             }
@@ -1047,7 +1047,7 @@ ApplicationWindow {
             width: contentLoader.width
             spacing: 14
             Text { text: suiteBackend.uiText("HEADING_ROBOT_CONTROL"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
-            ComboBox {
+            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_NV_PICKROBOT");
                 id: robotCombo
                 Layout.preferredWidth: 260
                 model: suiteBackend.robotOptions
@@ -1124,21 +1124,21 @@ ApplicationWindow {
                                 font.pixelSize: window.fs(11)
                             }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RA_RESERVE");
                             objectName: "reserveButton"
                             visible: suiteBackend.selectedRobotAccess.canReserve
                             enabled: !suiteBackend.accessBusy
                             text: suiteBackend.uiText("ACCESS_RESERVE")
                             onClicked: suiteBackend.claimSelectedRobot()
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RA_RELEASE");
                             objectName: "releaseButton"
                             visible: suiteBackend.selectedRobotAccess.canRelease
                             enabled: !suiteBackend.accessBusy
                             text: suiteBackend.uiText("ACCESS_RELEASE")
                             onClicked: suiteBackend.releaseSelectedRobot()
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RA_TAKEOVER");
                             objectName: "takeOverButton"
                             visible: suiteBackend.selectedRobotAccess.canTakeOver
                             enabled: !suiteBackend.accessBusy
@@ -1198,7 +1198,7 @@ ApplicationWindow {
                                 function() { suiteBackend.enableSelectedRobot() },
                                 suiteBackend.uiText("COMMON_ENABLE"))
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RA_LIST");
                             objectName: "claimsListButton"
                             flat: true
                             text: suiteBackend.uiText("ACCESS_LIST_TOGGLE") + " (" + suiteBackend.claimsRows.length + ")"
@@ -1222,14 +1222,14 @@ ApplicationWindow {
                                 Text { text: modelData.left; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10) }
                             }
                         }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PF_LISTEN");
                             objectName: "listenOnlyCheck"
                             text: suiteBackend.uiText("ACCESS_LISTEN_ONLY")
                             checked: suiteBackend.listenOnly
                             palette.windowText: window.muted
                             onToggled: suiteBackend.setListenOnly(checked)
                         }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LISTEN_SERVER");
                             objectName: "listenOnlyServerCheck"
                             text: suiteBackend.uiText("ACCESS_LISTEN_ONLY_SERVER")
                             checked: suiteBackend.listenOnlyServer
@@ -1244,7 +1244,7 @@ ApplicationWindow {
                             font.bold: true
                             font.pixelSize: window.fs(11)
                         }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RA_SIM");
                             text: suiteBackend.uiText("ACCESS_DEFAULT_SIM")
                             checked: suiteBackend.defaultRobotModeSim
                             palette.windowText: window.muted
@@ -1285,7 +1285,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 8
                             Text { text: modelData.name.toUpperCase(); color: window.muted; font.bold: true; Layout.preferredWidth: 30 }
-                            Slider {
+                            Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOINT");
                                 Layout.fillWidth: true
                                 from: modelData.min; to: modelData.max
                                 value: modelData.value
@@ -1311,7 +1311,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Text { text: suiteBackend.uiText("GROUP_COMBINE"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                         Item { Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_COMBINE");
                             objectName: "combinedModeSwitch"
                             text: suiteBackend.uiText("COMBINE_SWITCH")
                             palette.windowText: window.textPrimary
@@ -1327,7 +1327,7 @@ ApplicationWindow {
                         spacing: 12
                         Repeater {
                             model: suiteBackend.extras.combineOptions
-                            delegate: CheckBox {
+                            delegate: CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RD_COMBINE");
                                 required property var modelData
                                 objectName: "combineOption_" + modelData.id
                                 text: modelData.name
@@ -1351,20 +1351,20 @@ ApplicationWindow {
                     Text { text: suiteBackend.uiText("GROUP_PLAYBACK"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                     RowLayout {
                         spacing: 8
-                        Button { objectName: "playButton"; text: suiteBackend.uiText("BTN_PLAYBACK_PLAY"); enabled: suiteBackend.selectedRobotTransport.canPlay; onClicked: suiteBackend.extras.requestPlay() }
-                        Button { objectName: "pauseButton"; text: suiteBackend.selectedRobotTransport.paused ? suiteBackend.uiText("BTN_PLAYBACK_CONTINUE") : suiteBackend.uiText("COMMON_PAUSE"); enabled: suiteBackend.selectedRobotTransport.canPause; onClicked: suiteBackend.pauseSelectedRobot() }
-                        Button { objectName: "stopButton"; text: suiteBackend.uiText("BTN_PLAYBACK_STOP"); enabled: suiteBackend.selectedRobotTransport.canStop; onClicked: suiteBackend.stopSelectedRobot() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PLAY"); objectName: "playButton"; text: suiteBackend.uiText("BTN_PLAYBACK_PLAY"); enabled: suiteBackend.selectedRobotTransport.canPlay; onClicked: suiteBackend.extras.requestPlay() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PAUSE"); objectName: "pauseButton"; text: suiteBackend.selectedRobotTransport.paused ? suiteBackend.uiText("BTN_PLAYBACK_CONTINUE") : suiteBackend.uiText("COMMON_PAUSE"); enabled: suiteBackend.selectedRobotTransport.canPause; onClicked: suiteBackend.pauseSelectedRobot() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_STOPPLAY"); objectName: "stopButton"; text: suiteBackend.uiText("BTN_PLAYBACK_STOP"); enabled: suiteBackend.selectedRobotTransport.canStop; onClicked: suiteBackend.stopSelectedRobot() }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: suiteBackend.uiText("COMMON_SPEED"); color: window.muted; Layout.preferredWidth: 90 }
-                        Slider { Layout.fillWidth: true; from: 10; to: 500; value: suiteBackend.selectedRobotSpeed; enabled: suiteBackend.canControlRobot; onMoved: suiteBackend.setRobotSpeed(Math.round(value)) }
+                        Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SPEED"); Layout.fillWidth: true; from: 10; to: 500; value: suiteBackend.selectedRobotSpeed; enabled: suiteBackend.canControlRobot; onMoved: suiteBackend.setRobotSpeed(Math.round(value)) }
                         Text { text: suiteBackend.selectedRobotSpeed + "%"; color: window.textPrimary; Layout.preferredWidth: 45 }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: suiteBackend.uiText("LBL_ACCELERATION"); color: window.muted; Layout.preferredWidth: 90 }
-                        Slider { Layout.fillWidth: true; from: 10; to: 500; value: suiteBackend.selectedRobotAcceleration; enabled: suiteBackend.canControlRobot; onMoved: suiteBackend.setRobotAcceleration(Math.round(value)) }
+                        Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ACCEL"); Layout.fillWidth: true; from: 10; to: 500; value: suiteBackend.selectedRobotAcceleration; enabled: suiteBackend.canControlRobot; onMoved: suiteBackend.setRobotAcceleration(Math.round(value)) }
                         Text { text: suiteBackend.selectedRobotAcceleration + "%"; color: window.textPrimary; Layout.preferredWidth: 45 }
                     }
                 }
@@ -1381,7 +1381,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 8
                         Text { text: suiteBackend.uiText("LBL_URTC_TOOL"); color: window.muted; Layout.preferredWidth: 90 }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RD_TOOL");
                             id: toolCombo
                             objectName: "toolCombo"
                             Layout.preferredWidth: 320
@@ -1411,7 +1411,7 @@ ApplicationWindow {
                         spacing: 8
                         Repeater {
                             model: 2
-                            delegate: Button {
+                            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_VALVE");
                                 required property int index
                                 text: suiteBackend.uiText(index === 0 ? "LBL_VALVE_1" : "LBL_VALVE_2")
                                 checkable: true
@@ -1422,7 +1422,7 @@ ApplicationWindow {
                         }
                         Repeater {
                             model: 2
-                            delegate: Button {
+                            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_PUMP");
                                 required property int index
                                 text: suiteBackend.uiText(index === 0 ? "LBL_PUMP_1" : "LBL_PUMP_2")
                                 checkable: true
@@ -1474,13 +1474,13 @@ ApplicationWindow {
                         Text { textFormat: Text.PlainText; text: modelData.time; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.preferredWidth: 94 }
                         Text { text: modelData.joints; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.fillWidth: true }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: trajectoryRoot.selectedRow = index }
+                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_ROW"); anchors.fill: parent; onClicked: trajectoryRoot.selectedRow = index }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RECORD");
                     text: suiteBackend.uiText("BTN_RECORD_POSE")
                     enabled: suiteBackend.canControlRobot
                     onClicked: {
@@ -1488,12 +1488,12 @@ ApplicationWindow {
                         trajectoryRoot.selectedRow = suiteBackend.trajectoryPoints.length - 1
                     }
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOGTO");
                     text: suiteBackend.uiText("BTN_JOG_TO_POINT")
                     enabled: suiteBackend.canControlRobot && trajectoryRoot.selectedRow >= 0
                     onClicked: suiteBackend.applyTrajectoryPoint(trajectoryRoot.selectedRow)
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PT_DELETE");
                     text: suiteBackend.uiText("BTN_DELETE_POINT")
                     enabled: trajectoryRoot.selectedRow >= 0
                     onClicked: {
@@ -1505,13 +1505,13 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EXPORT_WORK");
                     objectName: "exportWorkButton"
                     text: suiteBackend.uiText("BTN_EXPORT_WORK")
                     enabled: suiteBackend.trajectoryPoints.length > 0
                     onClicked: { workNameField.text = "trajectory_1"; exportWorkDialog.open() }
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_IMPORT_WORK");
                     objectName: "importWorkButton"
                     text: suiteBackend.uiText("BTN_IMPORT_WORK")
                     enabled: suiteBackend.canControlRobot
@@ -1521,31 +1521,31 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PT_UP");
                     objectName: "pointUpButton"
                     text: suiteBackend.uiText("TRJ_UP")
                     enabled: trajectoryRoot.selectedRow > 0
                     onClicked: { suiteBackend.extras.moveTrajectoryPoint(trajectoryRoot.selectedRow, -1); trajectoryRoot.selectedRow -= 1 }
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PT_DOWN");
                     objectName: "pointDownButton"
                     text: suiteBackend.uiText("TRJ_DOWN")
                     enabled: trajectoryRoot.selectedRow >= 0 && trajectoryRoot.selectedRow < suiteBackend.trajectoryPoints.length - 1
                     onClicked: { suiteBackend.extras.moveTrajectoryPoint(trajectoryRoot.selectedRow, 1); trajectoryRoot.selectedRow += 1 }
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DUP");
                     objectName: "pointDuplicateButton"
                     text: suiteBackend.uiText("TRJ_DUPLICATE")
                     enabled: trajectoryRoot.selectedRow >= 0
                     onClicked: suiteBackend.extras.duplicateTrajectoryPoint(trajectoryRoot.selectedRow)
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SEND");
                     objectName: "sendTrajectoryButton"
                     text: suiteBackend.uiText("TRJ_SEND")
                     enabled: suiteBackend.canControlRobot && suiteBackend.trajectoryPoints.length > 0
                     onClicked: suiteBackend.extras.requestSend()
                 }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PREVIEW");
                     objectName: "previewSwitch"
                     text: suiteBackend.uiText("TRJ_PREVIEW_SWITCH")
                     palette.windowText: window.textPrimary
@@ -1569,7 +1569,7 @@ ApplicationWindow {
                 }
                 Connections { target: trajectoryRoot; function onSelectedRowChanged() { pointPositionRow.refill() } }
                 Text { text: suiteBackend.uiText("TRJ_EDIT_X"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PP_AXIS");
                     id: pointXField
                     objectName: "pointXField"
                     Layout.preferredWidth: 70
@@ -1577,7 +1577,7 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
                 Text { text: suiteBackend.uiText("TRJ_EDIT_Y"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PP_AXIS");
                     id: pointYField
                     objectName: "pointYField"
                     Layout.preferredWidth: 70
@@ -1585,14 +1585,14 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
                 Text { text: suiteBackend.uiText("TRJ_EDIT_Z"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PP_AXIS");
                     id: pointZField
                     objectName: "pointZField"
                     Layout.preferredWidth: 70
                     color: window.textPrimary
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PP_APPLY");
                     objectName: "pointMoveButton"
                     text: suiteBackend.uiText("TRJ_EDIT_APPLY")
                     onClicked: { suiteBackend.extras.setTrajectoryPointPosition(trajectoryRoot.selectedRow, pointXField.text, pointYField.text, pointZField.text); pointPositionRow.refill() }
@@ -1618,7 +1618,7 @@ ApplicationWindow {
                 contentItem: ColumnLayout {
                     spacing: 8
                     Text { text: suiteBackend.uiText("DLG_EXPORT_WORK_LABEL"); color: window.muted }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SN_NAME");
                         id: workNameField
                         objectName: "workNameField"
                         Layout.fillWidth: true
@@ -1654,7 +1654,7 @@ ApplicationWindow {
                             radius: 6
                             color: window.panelAlt
                             Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 8; text: modelData; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                            MouseArea { anchors.fill: parent; onClicked: { importWorkDialog.close(); suiteBackend.importWork(modelData) } }
+                            MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_WORKFILE"); anchors.fill: parent; onClicked: { importWorkDialog.close(); suiteBackend.importWork(modelData) } }
                         }
                     }
                 }
@@ -1671,7 +1671,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_AI_FAMILY"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH");
                     text: suiteBackend.aiFamilyRefreshing ? "..." : suiteBackend.uiText("BTN_REFRESH")
                     enabled: !suiteBackend.aiFamilyRefreshing
                     onClicked: suiteBackend.refreshAiFamily()
@@ -1919,7 +1919,7 @@ ApplicationWindow {
                     }
                     TextEdit { id: copyHelper; visible: false }
                     Timer { id: copiedTimer; interval: 1400; onTriggered: copyIconButton.copied = false }
-                    MouseArea {
+                    MouseArea { ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_COPYLOG");
                         id: copyIconMouse
                         anchors.fill: parent
                         hoverEnabled: true
@@ -1931,21 +1931,21 @@ ApplicationWindow {
                         }
                     }
                 }
-                Button { text: suiteBackend.uiText("COMMON_CLEAR"); onClicked: suiteBackend.clearAdminLogs() }
-                Button { text: suiteBackend.adminLogsLive ? suiteBackend.uiText("COMMON_PAUSE") : suiteBackend.uiText("BTN_RESUME"); onClicked: suiteBackend.toggleAdminLogsLive() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_CLEAR"); text: suiteBackend.uiText("COMMON_CLEAR"); onClicked: suiteBackend.clearAdminLogs() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_PAUSE"); text: suiteBackend.adminLogsLive ? suiteBackend.uiText("COMMON_PAUSE") : suiteBackend.uiText("BTN_RESUME"); onClicked: suiteBackend.toggleAdminLogsLive() }
             }
             Text { text: suiteBackend.adminLogsStatusText; color: window.muted; font.pixelSize: window.fs(11) }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_SEARCH");
                     placeholderText: suiteBackend.uiText("LOGS_SEARCH_PLACEHOLDER")
                     color: window.textPrimary
                     Layout.preferredWidth: 260
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                     onTextChanged: suiteBackend.setAdminLogsSearch(text)
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_ALLTAGS");
                     text: suiteBackend.uiText("LOGS_ALL_TAGS")
                     checkable: true
                     checked: suiteBackend.adminLogsTagFilter === ""
@@ -1953,7 +1953,7 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: suiteBackend.adminLogsTags
-                    delegate: Button {
+                    delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_TAG");
                         required property string modelData
                         text: modelData
                         checkable: true
@@ -2039,14 +2039,14 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: 6
                 Text { text: suiteBackend.adminServerPortLabel; color: window.muted; font.pixelSize: window.fs(11) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PORT");
                     id: portField
                     text: suiteBackend.adminServerPendingPortText
                     color: window.textPrimary
                     Layout.preferredWidth: 100
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                Button { text: suiteBackend.uiText("COMMON_SAVE"); onClicked: suiteBackend.saveAdminServerPort(portField.text) }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PORT_SAVE"); text: suiteBackend.uiText("COMMON_SAVE"); onClicked: suiteBackend.saveAdminServerPort(portField.text) }
             }
             Text {
                 text: suiteBackend.uiText("MSG_ADMIN_SERVER_PORT_NOTE")
@@ -2055,7 +2055,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 font.pixelSize: window.fs(10)
             }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RESTART");
                 id: restartButton
                 text: suiteBackend.uiText("BTN_RESTART_SERVER")
                 onClicked: window.requestConfirm(
@@ -2081,7 +2081,7 @@ ApplicationWindow {
                     Text { visible: suiteBackend.securityError !== ""; text: suiteBackend.securityError; color: "#ee6b80"; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10); font.bold: true }
                     Text { visible: suiteBackend.securityMessage !== ""; text: suiteBackend.securityMessage; color: window.green; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10); font.bold: true }
                     Text { text: suiteBackend.uiText("LBL_SECURITY_AI"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_AI_ACCESS");
                         objectName: "securityAiCombo"
                         Layout.fillWidth: true
                         model: suiteBackend.securityAiOptions
@@ -2092,7 +2092,7 @@ ApplicationWindow {
                         onActivated: suiteBackend.setAiAccess(currentValue)
                     }
                     Text { text: suiteBackend.securityView.aiSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_INFO_AUTH");
                         objectName: "securityInfoBox"
                         text: suiteBackend.uiText("LBL_SECURITY_INFO")
                         palette.windowText: window.textPrimary
@@ -2108,7 +2108,7 @@ ApplicationWindow {
                         }
                     }
                     Text { text: suiteBackend.securityView.infoSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TLS_ENABLED");
                         id: tlsBox
                         objectName: "securityTlsBox"
                         text: suiteBackend.uiText("LBL_SECURITY_TLS")
@@ -2116,7 +2116,7 @@ ApplicationWindow {
                         enabled: !suiteBackend.securityView.tlsLocked
                         checked: suiteBackend.securityView.tlsEnabled === true
                     }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TLS_CERT");
                         id: tlsCertField
                         objectName: "securityTlsCert"
                         Layout.fillWidth: true
@@ -2126,7 +2126,7 @@ ApplicationWindow {
                         color: window.textPrimary
                         background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                     }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TLS_KEY");
                         id: tlsKeyField
                         objectName: "securityTlsKey"
                         Layout.fillWidth: true
@@ -2138,7 +2138,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         spacing: 8
-                        Button { objectName: "securityTlsSave"; text: suiteBackend.uiText("COMMON_SAVE"); enabled: !suiteBackend.securityView.tlsLocked; onClicked: {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TLS_SAVE"); objectName: "securityTlsSave"; text: suiteBackend.uiText("COMMON_SAVE"); enabled: !suiteBackend.securityView.tlsLocked; onClicked: {
                             var wantedTls = tlsBox.checked
                             if (suiteBackend.tlsNeedsConfirmation(wantedTls))
                                 window.requestConfirm(suiteBackend.uiText("TITLE_SECURITY_TLS_OFF"), suiteBackend.uiText("MSG_SECURITY_TLS_OFF_CONFIRM"), function() { suiteBackend.saveTlsOptions(wantedTls, tlsCertField.text, tlsKeyField.text) })
@@ -2154,7 +2154,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_BLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_BLE_MODE");
                             id: bleModeCombo
                             objectName: "securityBleCombo"
                             Layout.fillWidth: true
@@ -2174,7 +2174,7 @@ ApplicationWindow {
                             }
                         }
                         Text { text: suiteBackend.securityView.bleModeSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_BLE_ENCRYPT");
                             objectName: "securityBleEncryptionBox"
                             text: suiteBackend.uiText("LBL_SECURITY_BLE_ENCRYPTION")
                             palette.windowText: window.textPrimary
@@ -2198,7 +2198,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_MQTT"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_MODE");
                             id: mqttModeCombo
                             objectName: "securityMqttCombo"
                             Layout.fillWidth: true
@@ -2209,7 +2209,7 @@ ApplicationWindow {
                             currentIndex: Math.max(0, indexOfValue(suiteBackend.securityView.mqttMode))
                         }
                         Text { text: suiteBackend.securityView.mqttModeSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_URL");
                             id: mqttUrlField
                             objectName: "securityMqttUrl"
                             Layout.fillWidth: true
@@ -2218,7 +2218,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_PREFIX");
                             id: mqttPrefixField
                             objectName: "securityMqttPrefix"
                             Layout.fillWidth: true
@@ -2227,7 +2227,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_USER");
                             id: mqttUserField
                             objectName: "securityMqttUser"
                             Layout.fillWidth: true
@@ -2236,7 +2236,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_CMDUSER");
                             id: mqttCommandUserField
                             objectName: "securityMqttCommandUser"
                             Layout.fillWidth: true
@@ -2246,7 +2246,7 @@ ApplicationWindow {
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_MQTT_PASSWORDS"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MQTT_SAVE");
                             objectName: "securityMqttSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             onClicked: {
@@ -2265,7 +2265,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_VOICE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_VOICE_HEARD");
                             id: voiceHeardBox
                             objectName: "securityVoiceHeardBox"
                             text: suiteBackend.uiText("LBL_SECURITY_VOICE_HEARD")
@@ -2275,7 +2275,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.voiceHeardSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_VOICE_CONFIDENCE"); color: window.textPrimary; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_VOICE_CONF");
                             id: voiceConfidenceField
                             objectName: "securityVoiceConfidence"
                             Layout.fillWidth: true
@@ -2286,7 +2286,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.voiceConfidenceSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_VOICE_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_VOICE_SAVE");
                             objectName: "securityVoiceSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !(suiteBackend.securityView.voiceHeardLocked && suiteBackend.securityView.voiceConfidenceLocked)
@@ -2304,7 +2304,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_ROBOTS"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ROBOTS_ENABLE");
                             id: robotsAllowEnableBox
                             objectName: "securityRobotsAllowEnableBox"
                             text: suiteBackend.uiText("LBL_SECURITY_ROBOTS_ENABLE")
@@ -2314,7 +2314,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.robotsAllowEnableSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_ROBOTS_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ROBOTS_SAVE");
                             objectName: "securityRobotsSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.robotsAllowEnableLocked
@@ -2332,7 +2332,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_AUTH"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_AUTH_ALG");
                             id: authAlgorithmCombo
                             objectName: "securityAuthAlgorithmCombo"
                             Layout.fillWidth: true
@@ -2346,7 +2346,7 @@ ApplicationWindow {
                             currentIndex: Math.max(0, indexOfValue(suiteBackend.securityView.authAlgorithm))
                         }
                         Text { text: suiteBackend.securityView.authAlgorithmSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_AUTH_HS256");
                             id: authAcceptBox
                             objectName: "securityAuthAcceptBox"
                             text: suiteBackend.uiText("LBL_SECURITY_AUTH_ACCEPT_HS256")
@@ -2358,7 +2358,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LBL_SECURITY_AUTH_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         RowLayout {
                             spacing: 6
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_AUTH_SAVE");
                                 objectName: "securityAuthSave"
                                 text: suiteBackend.uiText("COMMON_SAVE")
                                 enabled: !(suiteBackend.securityView.authAlgorithmLocked && suiteBackend.securityView.authAcceptHs256Locked)
@@ -2371,7 +2371,7 @@ ApplicationWindow {
                                         suiteBackend.saveAuthOptions(algorithm, accept)
                                 }
                             }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_AUTH_ROTATE");
                                 objectName: "securityAuthRotate"
                                 visible: suiteBackend.securityView.authAlgorithm === "EdDSA"
                                 text: suiteBackend.uiText("BTN_SECURITY_AUTH_ROTATE")
@@ -2384,7 +2384,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_HEALTH"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_HEALTH_OPEN");
                             id: healthOpenBox
                             objectName: "securityHealthOpenBox"
                             text: suiteBackend.uiText("LBL_SECURITY_HEALTH_OPEN")
@@ -2394,7 +2394,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.healthOpenSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_HEALTH_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_HEALTH_SAVE");
                             objectName: "securityHealthSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.healthOpenLocked
@@ -2412,7 +2412,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_STOP"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOP_PUBLISH");
                             id: safetyPublishBox
                             objectName: "securitySafetyPublishBox"
                             text: suiteBackend.uiText("LBL_SECURITY_STOP_PUBLISH")
@@ -2422,7 +2422,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.safetyPublishStopSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_STOP_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOP_LATCH");
                             id: safetyLatchBox
                             objectName: "securitySafetyLatchBox"
                             visible: suiteBackend.securityView.safetyLatchAvailable === true
@@ -2433,7 +2433,7 @@ ApplicationWindow {
                         }
                         Text { visible: suiteBackend.securityView.safetyLatchAvailable === true; text: suiteBackend.securityView.safetyLatchStopSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { visible: suiteBackend.securityView.safetyLatchAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_LATCH_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_FRAM");
                             id: safetyFramBox
                             objectName: "securitySafetyFramBox"
                             visible: suiteBackend.securityView.safetyFramAvailable === true
@@ -2448,7 +2448,7 @@ ApplicationWindow {
                             visible: suiteBackend.securityView.safetyEstopWatchAvailable === true
                             spacing: 8
                             Text { text: suiteBackend.uiText("LBL_SECURITY_ESTOP_WATCH"); color: window.textPrimary; font.pixelSize: window.fs(10) }
-                            TextField {
+                            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ESTOP_WATCH");
                                 id: safetyEstopWatchField
                                 objectName: "securitySafetyEstopWatchField"
                                 Layout.preferredWidth: 90
@@ -2465,7 +2465,7 @@ ApplicationWindow {
                             visible: suiteBackend.securityView.safetyEstopWatchAvailable === true && !suiteBackend.estopWatchTextValid(safetyEstopWatchField.text)
                             text: suiteBackend.uiText("LBL_SECURITY_ESTOP_WATCH_INVALID"); color: window.amber; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOPOPT_SAVE");
                             objectName: "securitySafetySave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: (!suiteBackend.securityView.safetyPublishStopLocked || suiteBackend.securityView.safetyLatchAvailable === true || suiteBackend.securityView.safetyFramAvailable === true || suiteBackend.securityView.safetyEstopWatchAvailable === true) && suiteBackend.estopWatchTextValid(safetyEstopWatchField.text)
@@ -2485,7 +2485,7 @@ ApplicationWindow {
                             visible: suiteBackend.securityView.safetySignAvailable === true
                             Layout.fillWidth: true
                             spacing: 6
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOPSIGN");
                                 id: stopSignBox
                                 objectName: "securityStopSignBox"
                                 text: suiteBackend.uiText("LBL_SECURITY_STOPSIGN")
@@ -2501,7 +2501,7 @@ ApplicationWindow {
                                 visible: suiteBackend.securityView.safetySignExternal !== true
                                 spacing: 8
                                 Text { text: suiteBackend.uiText("LBL_SECURITY_STOPSIGN_KEY"); color: window.textPrimary; font.pixelSize: window.fs(10) }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_STOPKEY");
                                     id: stopKeyField
                                     objectName: "securityStopKeyField"
                                     Layout.preferredWidth: 260
@@ -2517,7 +2517,7 @@ ApplicationWindow {
                             RowLayout {
                                 visible: suiteBackend.securityView.safetySignExternal !== true
                                 spacing: 8
-                                Button {
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOPSIGN_SAVE");
                                     objectName: "securityStopSignSave"
                                     text: suiteBackend.uiText("BTN_SECURITY_STOPSIGN_SAVE")
                                     // securityView is named so that the state of the button follows each answer of the server
@@ -2528,7 +2528,7 @@ ApplicationWindow {
                                         suiteBackend.saveStopSigning(stopSignBox.checked, key)
                                     }
                                 }
-                                Button {
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_STOPSIGN_REMOVE");
                                     objectName: "securityStopKeyRemove"
                                     visible: suiteBackend.securityView.safetySignKeyStored === true
                                     text: suiteBackend.uiText("BTN_SECURITY_STOPSIGN_REMOVE")
@@ -2545,7 +2545,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("TITLE_SECURITY_JD"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_RELAY");
                             id: jdRelayBox
                             objectName: "securityJdRelayBox"
                             text: suiteBackend.uiText("LBL_SECURITY_JD_RELAY")
@@ -2556,7 +2556,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.securityView.jdRelaySource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_JD_RELAY_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_JD_MAP"); color: window.textPrimary; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextArea {
+                        TextArea { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_MAP");
                             id: jdMapField
                             objectName: "securityJdMapField"
                             Layout.fillWidth: true
@@ -2567,7 +2567,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_JD_MAP_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.securityView.jdSilentAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_JD_SILENT"); color: window.textPrimary; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_SILENT");
                             id: jdSilentCombo
                             objectName: "securityJdSilentCombo"
                             visible: suiteBackend.securityView.jdSilentAvailable === true
@@ -2581,7 +2581,7 @@ ApplicationWindow {
                         Text { visible: suiteBackend.securityView.jdSilentAvailable === true; text: suiteBackend.securityView.jdSilentSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { visible: suiteBackend.securityView.jdSilentAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_JD_SILENT_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.securityView.jdExecAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_JD_EXEC_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_EXEC");
                             id: jdExecEnabledBox
                             objectName: "securityJdExecEnabledBox"
                             visible: suiteBackend.securityView.jdExecAvailable === true
@@ -2592,7 +2592,7 @@ ApplicationWindow {
                         }
                         Text { visible: suiteBackend.securityView.jdExecAvailable === true; text: suiteBackend.securityView.jdExecEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { visible: suiteBackend.securityView.jdExecAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_JD_EXEC_ENABLED_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_LIVE");
                             id: jdExecLiveBox
                             objectName: "securityJdExecLiveBox"
                             visible: suiteBackend.securityView.jdExecAvailable === true
@@ -2604,7 +2604,7 @@ ApplicationWindow {
                         Text { visible: suiteBackend.securityView.jdExecAvailable === true; text: suiteBackend.securityView.jdExecLiveSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { visible: suiteBackend.securityView.jdExecAvailable === true; text: suiteBackend.uiText("LBL_SECURITY_JD_EXEC_LIVE_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_JD_REPLAN"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_ALLOW");
                             id: jdAllowBox
                             objectName: "securityJdAllowBox"
                             text: suiteBackend.uiText("LBL_SECURITY_JD_ALLOW")
@@ -2613,7 +2613,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.jdAllow === true
                         }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_JD_TIMEOUT"); color: window.textPrimary; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_TIMEOUT");
                             id: jdTimeoutField
                             objectName: "securityJdTimeoutField"
                             Layout.preferredWidth: 120
@@ -2629,7 +2629,7 @@ ApplicationWindow {
                             font.pixelSize: window.fs(10)
                             color: suiteBackend.securityView.jdReloadState === "applied" ? "#34d399" : (suiteBackend.securityView.jdReloadState === "failed" ? "#f87171" : (suiteBackend.securityView.jdReloadState === "pending" ? "#fbbf24" : "#94a3b8"))
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_JD_SAVE");
                             objectName: "securityJdSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             onClicked: {
@@ -2647,7 +2647,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_RL"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RL_ENABLED");
                             id: rlEnabledBox
                             objectName: "securityRlEnabledBox"
                             text: suiteBackend.uiText("LBL_SECURITY_RL_ENABLED")
@@ -2666,7 +2666,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Text { text: modelData.label; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RL_VALUE");
                                     id: rlField
                                     objectName: "securityRlField_" + modelData.key
                                     text: modelData.value
@@ -2678,7 +2678,7 @@ ApplicationWindow {
                             }
                         }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_RL_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RL_SAVE");
                             objectName: "securityRlSave"
                             text: suiteBackend.uiText("BTN_SECURITY_RL_SAVE")
                             onClicked: {
@@ -2714,7 +2714,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Text { text: modelData.bridge; color: "#556070"; font.pixelSize: window.fs(9); font.bold: true }
-                                CheckBox {
+                                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_BRIDGE_CHECK");
                                     id: bridgeSwitch
                                     objectName: "securityBridgeSwitch_" + modelData.id
                                     visible: !modelData.isChoice
@@ -2726,7 +2726,7 @@ ApplicationWindow {
                                     visible: modelData.isChoice
                                     spacing: 8
                                     Text { text: modelData.label; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                                    ComboBox {
+                                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_BRIDGE_SELECT");
                                         id: bridgeChoice
                                         objectName: "securityBridgeChoice_" + modelData.id
                                         model: modelData.choices
@@ -2738,7 +2738,7 @@ ApplicationWindow {
                                 Text { text: modelData.note; color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_BRIDGES_SAVE");
                             objectName: "securityBridgesSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             onClicked: {
@@ -2760,7 +2760,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_TRUSTED"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TRUSTED");
                             id: trustedNetworksBox
                             objectName: "securityTrustedNetworksBox"
                             text: suiteBackend.uiText("LBL_SECURITY_TRUSTED_ENABLED")
@@ -2770,7 +2770,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.trustedNetworksEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_TRUSTED_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TRUSTED_SAVE");
                             objectName: "securityTrustedNetworksSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.trustedNetworksEnabledLocked
@@ -2791,7 +2791,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("HUBGATE_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("HUBGATE_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.hubGateView.error !== ""; text: suiteBackend.hubGateView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CHG_SWITCH");
                             id: hubGateBox
                             objectName: "hubGateBox"
                             visible: suiteBackend.hubGateView.available === true
@@ -2807,7 +2807,7 @@ ApplicationWindow {
                             color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Text { visible: suiteBackend.hubGateView.message !== ""; text: suiteBackend.hubGateView.message; color: "#4cc38a"; font.pixelSize: window.fs(10) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "hubGateSave"
                             visible: suiteBackend.hubGateView.available === true
                             text: suiteBackend.uiText("COMMON_SAVE")
@@ -2829,7 +2829,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("PLANNERID_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("PLANNERID_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.plannerIdentityView.error !== ""; text: suiteBackend.plannerIdentityView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PLI_SWITCH");
                             id: plannerIdentityBox
                             objectName: "plannerIdentityBox"
                             visible: suiteBackend.plannerIdentityView.available === true
@@ -2845,7 +2845,7 @@ ApplicationWindow {
                             color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Text { visible: suiteBackend.plannerIdentityView.message !== ""; text: suiteBackend.plannerIdentityView.message; color: "#4cc38a"; font.pixelSize: window.fs(10) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "plannerIdentitySave"
                             visible: suiteBackend.plannerIdentityView.available === true
                             text: suiteBackend.uiText("COMMON_SAVE")
@@ -2876,7 +2876,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("SERVICEID_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("SERVICEID_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.serviceIdentityView.error !== ""; text: suiteBackend.serviceIdentityView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SID_SWITCH");
                             id: serviceIdentityBox
                             objectName: "serviceIdentityBox"
                             visible: suiteBackend.serviceIdentityView.available === true
@@ -2889,7 +2889,7 @@ ApplicationWindow {
                         Text { visible: suiteBackend.serviceIdentityView.available === true && suiteBackend.serviceIdentityView.locked === true; text: suiteBackend.serviceIdentityView.lockedText; color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.serviceIdentityView.available === true && !serviceIdentityBox.checked && suiteBackend.serviceIdentityView.enabled === true; text: suiteBackend.serviceIdentityView.offWarning; color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.serviceIdentityView.message !== ""; text: suiteBackend.serviceIdentityView.message; color: "#4cc38a"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "serviceIdentitySave"
                             visible: suiteBackend.serviceIdentityView.available === true
                             text: suiteBackend.uiText("COMMON_SAVE")
@@ -2919,7 +2919,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("DETHEF_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("DETHEF_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.detectionHefView.error !== ""; text: suiteBackend.detectionHefView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HEF_SWITCH");
                             id: detectionHefBox
                             objectName: "detectionHefBox"
                             enabled: suiteBackend.detectionHefView.locked !== true
@@ -2930,7 +2930,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("DETHEF_HINT"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.detectionHefView.locked === true; text: suiteBackend.detectionHefView.lockedText; color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.detectionHefView.message !== ""; text: suiteBackend.detectionHefView.message; color: "#4cc38a"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "detectionHefSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: detectionHefBox.checked !== (suiteBackend.detectionHefView.enabled === true) && suiteBackend.detectionHefView.locked !== true
@@ -2952,7 +2952,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LIVEACT_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("LIVEACT_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.liveActivityView.error !== ""; text: suiteBackend.liveActivityView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LA_ON");
                             id: liveActivityBox
                             objectName: "liveActivityBox"
                             enabled: suiteBackend.liveActivityView.locked !== true
@@ -2964,7 +2964,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LIVEACT_LEVEL_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(10) }
                         Repeater {
                             model: suiteBackend.liveActivityView.levels
-                            delegate: RadioButton {
+                            delegate: RadioButton { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LA_LEVEL");
                                 required property var modelData
                                 objectName: "liveActivityLevel_" + modelData.id
                                 enabled: suiteBackend.liveActivityView.locked !== true
@@ -2977,7 +2977,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LIVEACT_LOCK_SCREEN_NOTE"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.liveActivityView.locked === true; text: suiteBackend.liveActivityView.lockedText; color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.liveActivityView.message !== ""; text: suiteBackend.liveActivityView.message; color: "#4cc38a"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "liveActivitySave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: suiteBackend.liveActivityView.locked !== true && (liveActivityBox.checked !== (suiteBackend.liveActivityView.enabled === true) || parent.wantedLevel !== suiteBackend.liveActivityView.level)
@@ -2997,7 +2997,7 @@ ApplicationWindow {
                         spacing: 4
                         Text { text: suiteBackend.uiText("TWINLIVE_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("TWINLIVE_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TW_WATCH");
                             objectName: "twinFeedBox"
                             text: suiteBackend.uiText("TWINLIVE_LABEL")
                             palette.windowText: window.textPrimary
@@ -3016,7 +3016,7 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("TOOLARMS_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                            Button { objectName: "toolArmsRefresh"; text: suiteBackend.uiText("TOOLARMS_REFRESH"); onClicked: suiteBackend.refreshToolArms() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "toolArmsRefresh"; text: suiteBackend.uiText("TOOLARMS_REFRESH"); onClicked: suiteBackend.refreshToolArms() }
                         }
                         Text { text: suiteBackend.uiText("TOOLARMS_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.toolArmsView.error !== ""; objectName: "toolArmsProblem"; text: suiteBackend.toolArmsView.error; color: "#e0a030"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -3044,7 +3044,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("HILBRIDGE_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("HILBRIDGE_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.hilBridgeView.error !== ""; text: suiteBackend.hilBridgeView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HIL_SWITCH");
                             id: hilBridgeBox
                             objectName: "hilBridgeBox"
                             visible: suiteBackend.hilBridgeView.available === true
@@ -3063,7 +3063,7 @@ ApplicationWindow {
                             color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Text { visible: suiteBackend.hilBridgeView.message !== ""; text: suiteBackend.hilBridgeView.message; color: "#4cc38a"; font.pixelSize: window.fs(10) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "hilBridgeSave"
                             visible: suiteBackend.hilBridgeView.available === true
                             text: suiteBackend.uiText("COMMON_SAVE")
@@ -3085,7 +3085,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("DROIDESTOP_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("DROIDESTOP_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.droidEstopView.error !== ""; text: suiteBackend.droidEstopView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DR_SWITCH");
                             id: droidEstopBox
                             objectName: "droidEstopBox"
                             visible: suiteBackend.droidEstopView.available === true
@@ -3096,7 +3096,7 @@ ApplicationWindow {
                         Text { visible: suiteBackend.droidEstopView.available === true; objectName: "droidEstopState"; text: suiteBackend.droidEstopView.state; color: suiteBackend.droidEstopView.enabled === true ? "#4cc38a" : "#8a96a8"; font.pixelSize: window.fs(10); font.bold: true; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.droidEstopView.link !== ""; text: suiteBackend.droidEstopView.link; color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.droidEstopView.message !== ""; text: suiteBackend.droidEstopView.message; color: "#4cc38a"; font.pixelSize: window.fs(10) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "droidEstopSave"
                             visible: suiteBackend.droidEstopView.available === true
                             text: suiteBackend.uiText("BTN_SAVE")
@@ -3120,7 +3120,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("ROS2SEC_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: parent.live.problem !== ""; objectName: "ros2SecurityProblem"; text: parent.live.problem; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: parent.live.live !== true; objectName: "ros2SecurityNotReported"; text: parent.sros2.notReported; color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ROS_REQUIRE");
                             id: ros2SecurityBox
                             objectName: "ros2SecurityBox"
                             text: suiteBackend.uiText(parent.live.live === true ? "ROS2SEC_LABEL_LIVE" : "ROS2SEC_LABEL")
@@ -3145,7 +3145,7 @@ ApplicationWindow {
                             color: "#e0a030"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Text { visible: parent.live.message !== ""; objectName: "ros2SecuritySaved"; text: parent.live.message; color: "#4cc38a"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "ros2SecuritySave"
                             visible: parent.live.live === true
                             text: suiteBackend.uiText("COMMON_SAVE")
@@ -3167,7 +3167,7 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("OPSPROP_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                            Button { objectName: "opsProposalsRefresh"; text: suiteBackend.uiText("OPSPROP_REFRESH"); onClicked: suiteBackend.refreshOpsProposals() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "opsProposalsRefresh"; text: suiteBackend.uiText("OPSPROP_REFRESH"); onClicked: suiteBackend.refreshOpsProposals() }
                         }
                         Text { text: suiteBackend.uiText("OPSPROP_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.opsProposalsView.error !== ""; text: suiteBackend.opsProposalsView.error; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -3184,7 +3184,7 @@ ApplicationWindow {
                                 Text { text: modelData.meta; color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 RowLayout {
                                     spacing: 8
-                                    Button {
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OPS_YES");
                                         objectName: "opsProposalApprove"
                                         text: suiteBackend.uiText("COMMON_APPROVE")
                                         onClicked: {
@@ -3192,7 +3192,7 @@ ApplicationWindow {
                                             window.requestConfirm(suiteBackend.uiText("OPSPROP_CONFIRM_TITLE"), suiteBackend.opsProposalConfirmMessage(id), function() { suiteBackend.decideOpsProposal(id, "approved") })
                                         }
                                     }
-                                    Button { objectName: "opsProposalReject"; text: suiteBackend.uiText("OPSPROP_REJECT"); onClicked: suiteBackend.decideOpsProposal(incidentId, "rejected") }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OPS_NO"); objectName: "opsProposalReject"; text: suiteBackend.uiText("OPSPROP_REJECT"); onClicked: suiteBackend.decideOpsProposal(incidentId, "rejected") }
                                 }
                             }
                         }
@@ -3206,7 +3206,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_NODEHEALTH"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_NODEHEALTH");
                             id: nodeHealthBox
                             objectName: "securityNodeHealthBox"
                             text: suiteBackend.uiText("LBL_SECURITY_NODEHEALTH_ENABLED")
@@ -3216,7 +3216,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.nodeHealthEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_NODEHEALTH_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_NODEHEALTH_SAVE");
                             objectName: "securityNodeHealthSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.nodeHealthEnabledLocked
@@ -3228,7 +3228,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_ECOHEALTH"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ECOHEALTH");
                             id: ecosystemHealthBox
                             objectName: "securityEcosystemHealthBox"
                             text: suiteBackend.uiText("LBL_SECURITY_ECOHEALTH_ENABLED")
@@ -3238,7 +3238,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.ecosystemHealthEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_ECOHEALTH_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ECOHEALTH_SAVE");
                             objectName: "securityEcosystemHealthSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.ecosystemHealthEnabledLocked
@@ -3250,7 +3250,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_TWINRELAY"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TWIN");
                             id: twinRelayBox
                             objectName: "securityTwinRelayBox"
                             text: suiteBackend.uiText("LBL_SECURITY_TWINRELAY_ENABLED")
@@ -3260,7 +3260,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.twinRelayEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_TWINRELAY_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_TWIN_SAVE");
                             objectName: "securityTwinRelaySave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.twinRelayEnabledLocked
@@ -3272,7 +3272,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_ORCH"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ORC_RETRY");
                             id: orchBox
                             objectName: "securityOrchBox"
                             text: suiteBackend.uiText("LBL_SECURITY_ORCH_RETRY")
@@ -3281,7 +3281,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.orchRetry === true
                         }
                         Text { text: suiteBackend.securityView.orchNote; color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "securityOrchSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: suiteBackend.securityView.orchEditable === true
@@ -3299,7 +3299,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_RUL"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RUL");
                             id: rulBox
                             objectName: "securityRulBox"
                             text: suiteBackend.uiText("LBL_SECURITY_RUL_ENABLED")
@@ -3309,7 +3309,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.rulEnabledSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_RUL_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_RUL_SAVE");
                             objectName: "securityRulSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.rulEnabledLocked
@@ -3321,7 +3321,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_PRODUCTION"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PROD_RDP");
                             id: productionRdpBox
                             objectName: "securityProductionRdpBox"
                             text: suiteBackend.uiText("LBL_SECURITY_PRODUCTION_RDP")
@@ -3331,7 +3331,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.productionRdpSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_PRODUCTION_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PROD_SAVE");
                             objectName: "securityProductionSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.productionRdpLocked
@@ -3347,7 +3347,7 @@ ApplicationWindow {
                             visible: suiteBackend.securityView.productionAsymAvailable === true
                             Layout.fillWidth: true
                             spacing: 6
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ASYM_REQUIRED");
                                 id: productionAsymBox
                                 objectName: "securityProductionAsymBox"
                                 text: suiteBackend.uiText("LBL_SECURITY_ASYMMETRIC")
@@ -3357,7 +3357,7 @@ ApplicationWindow {
                             }
                             Text { text: suiteBackend.securityView.productionAsymSource; color: "#556070"; font.pixelSize: window.fs(9) }
                             Text { text: suiteBackend.uiText("LBL_SECURITY_ASYMMETRIC_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_ASYM_SAVE");
                                 objectName: "securityProductionAsymSave"
                                 text: suiteBackend.uiText("COMMON_SAVE")
                                 enabled: !suiteBackend.securityView.productionAsymLocked
@@ -3379,7 +3379,7 @@ ApplicationWindow {
                             delegate: ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-                                CheckBox {
+                                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ING_SWITCH");
                                     objectName: "securityIngest_" + modelData.key
                                     text: modelData.label
                                     palette.windowText: window.textPrimary
@@ -3396,7 +3396,7 @@ ApplicationWindow {
                             }
                         }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_INGEST_KEYS"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(10) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ING_KEYS");
                             id: ingestKeysField
                             objectName: "securityIngestKeysFile"
                             Layout.fillWidth: true
@@ -3409,7 +3409,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LBL_SECURITY_INGEST_KEYS_HINT"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: !suiteBackend.ingestKeysFileAcceptable(ingestSection.ingestWanted, ingestKeysField.text); objectName: "securityIngestKeysInvalid"; text: suiteBackend.uiText("LBL_SECURITY_INGEST_KEYS_INVALID"); color: "#ee6b80"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: suiteBackend.securityView.ingestRestart !== ""; text: suiteBackend.securityView.ingestRestart; color: window.amber; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "securityIngestSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: suiteBackend.ingestKeysFileAcceptable(ingestSection.ingestWanted, ingestKeysField.text)
@@ -3446,8 +3446,8 @@ ApplicationWindow {
                         Text { visible: suiteBackend.developerNodesView.chain !== ""; objectName: "developerNodeChain"; text: suiteBackend.developerNodesView.chain; color: suiteBackend.developerNodesView.chainOk === true ? window.green : "#ee6b80"; font.pixelSize: window.fs(10); font.bold: true; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         RowLayout {
                             spacing: 8
-                            Button { objectName: "developerNodeRefresh"; text: suiteBackend.uiText("DEVNODE_REFRESH"); onClicked: suiteBackend.refreshDeveloperNodes(false) }
-                            Button { objectName: "developerNodeVerify"; text: suiteBackend.uiText("DEVNODE_VERIFY"); onClicked: suiteBackend.refreshDeveloperNodes(true) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "developerNodeRefresh"; text: suiteBackend.uiText("DEVNODE_REFRESH"); onClicked: suiteBackend.refreshDeveloperNodes(false) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DN_VERIFY"); objectName: "developerNodeVerify"; text: suiteBackend.uiText("DEVNODE_VERIFY"); onClicked: suiteBackend.refreshDeveloperNodes(true) }
                         }
                     }
                     ColumnLayout {
@@ -3455,7 +3455,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_CONNECTIONS"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_CONN_RECORD");
                             id: connectionsRecordBox
                             objectName: "securityConnectionsRecordBox"
                             text: suiteBackend.uiText("LBL_SECURITY_CONNECTIONS_RECORD")
@@ -3465,7 +3465,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.connectionsRecordSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_CONNECTIONS_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_CONN_SAVE");
                             objectName: "securityConnectionsSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !suiteBackend.securityView.connectionsRecordLocked
@@ -3483,7 +3483,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_EXP_CAMERA");
                             id: exposureCameraBox
                             objectName: "securityExposureCameraBox"
                             text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE_CAMERA")
@@ -3492,7 +3492,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.exposureCameraOpen === true
                         }
                         Text { text: suiteBackend.securityView.exposureCameraOpenSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_EXP_WSTOKEN");
                             id: exposureWsBox
                             objectName: "securityExposureWsBox"
                             text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE_WS")
@@ -3501,7 +3501,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.exposureWsQueryToken === true
                         }
                         Text { text: suiteBackend.securityView.exposureWsQueryTokenSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_EXP_REDACT");
                             id: exposureLogBox
                             objectName: "securityExposureLogBox"
                             text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE_LOG")
@@ -3510,7 +3510,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.exposureLogRedaction === true
                         }
                         Text { text: suiteBackend.securityView.exposureLogRedactionSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_EXP_VOICESIG");
                             id: exposureVoiceBox
                             objectName: "securityExposureVoiceBox"
                             text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE_VOICE")
@@ -3520,7 +3520,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.exposureVoiceSignatureSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_EXPOSURE_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_EXPOSURE_SAVE");
                             objectName: "securityExposureSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !(suiteBackend.securityView.exposureCameraOpenLocked && suiteBackend.securityView.exposureWsQueryTokenLocked && suiteBackend.securityView.exposureLogRedactionLocked && suiteBackend.securityView.exposureVoiceSignatureLocked)
@@ -3538,7 +3538,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_INSTALL"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_INST_CAMENV");
                             id: installCameraBox
                             objectName: "securityInstallCameraBox"
                             text: suiteBackend.uiText("LBL_SECURITY_INSTALL_CAMERA")
@@ -3547,7 +3547,7 @@ ApplicationWindow {
                             checked: suiteBackend.securityView.installCameraCredentialsViaEnv === true
                         }
                         Text { text: suiteBackend.securityView.installCameraCredentialsViaEnvSource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_INST_TLS");
                             id: installTlsBox
                             objectName: "securityInstallTlsBox"
                             text: suiteBackend.uiText("LBL_SECURITY_INSTALL_TLS")
@@ -3557,7 +3557,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.installNewInstallTlsSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_INSTALL_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_INSTALL_SAVE");
                             objectName: "securityInstallSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !(suiteBackend.securityView.installCameraCredentialsViaEnvLocked && suiteBackend.securityView.installNewInstallTlsLocked)
@@ -3576,7 +3576,7 @@ ApplicationWindow {
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_SECURITY_MAVLINK"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_MAVLINK_KEY"); color: window.textPrimary; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MAVLINK_KEY");
                             id: mavlinkKeyField
                             objectName: "securityMavlinkKey"
                             Layout.fillWidth: true
@@ -3587,7 +3587,7 @@ ApplicationWindow {
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
                         Text { text: suiteBackend.securityView.mavlinkKeySource; color: "#556070"; font.pixelSize: window.fs(9) }
-                        CheckBox {
+                        CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MAVLINK_UNSIGNED");
                             id: mavlinkUnsignedBox
                             objectName: "securityMavlinkUnsignedBox"
                             text: suiteBackend.uiText("LBL_SECURITY_MAVLINK_UNSIGNED")
@@ -3597,7 +3597,7 @@ ApplicationWindow {
                         }
                         Text { text: suiteBackend.securityView.mavlinkUnsignedSource; color: "#556070"; font.pixelSize: window.fs(9) }
                         Text { text: suiteBackend.uiText("LBL_SECURITY_MAVLINK_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_MAVLINK_SAVE");
                             objectName: "securityMavlinkSave"
                             text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: !(suiteBackend.securityView.mavlinkKeyLocked && suiteBackend.securityView.mavlinkUnsignedLocked)
@@ -3626,7 +3626,7 @@ ApplicationWindow {
                     spacing: 8
                     Text { text: suiteBackend.uiText("HEADING_FW_SIG"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                     Text { objectName: "firmwareSigningWarning"; visible: suiteBackend.firmwareSigningView.warning !== ""; text: suiteBackend.firmwareSigningView.warning; color: "#ee6b80"; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10); font.bold: true }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FWSIG");
                         objectName: "firmwareSigningVerifyBox"
                         text: suiteBackend.uiText("LBL_FW_SIG_VERIFY")
                         palette.windowText: window.textPrimary
@@ -3644,7 +3644,7 @@ ApplicationWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FWKEY");
                             id: firmwareKeyFileField
                             objectName: "firmwareSigningKeyFile"
                             Layout.fillWidth: true
@@ -3653,7 +3653,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        Button { objectName: "firmwareSigningKeyFileSave"; text: suiteBackend.uiText("COMMON_SAVE"); onClicked: suiteBackend.setFirmwareSigningKeyFile(firmwareKeyFileField.text) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FWKEY_SAVE"); objectName: "firmwareSigningKeyFileSave"; text: suiteBackend.uiText("COMMON_SAVE"); onClicked: suiteBackend.setFirmwareSigningKeyFile(firmwareKeyFileField.text) }
                     }
                     Text { objectName: "firmwareSigningKeyStatus"; text: suiteBackend.firmwareSigningView.keyStatus; color: suiteBackend.firmwareSigningView.keyOk === true ? window.green : window.amber; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10); font.bold: true }
                     Text { visible: suiteBackend.firmwareSigningView.fingerprint !== ""; text: suiteBackend.uiText("LBL_FW_SIG_FINGERPRINT"); color: window.textPrimary; font.pixelSize: window.fs(10) }
@@ -3674,7 +3674,7 @@ ApplicationWindow {
                     anchors.margins: 12
                     spacing: 8
                     Text { text: suiteBackend.uiText("HEADING_TLS_PIN"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TLSPIN");
                         objectName: "tlsPinningEnabledBox"
                         text: suiteBackend.uiText("LBL_TLS_PIN_ENABLE")
                         palette.windowText: window.textPrimary
@@ -3691,12 +3691,12 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 6
                             Text { text: modelData.address + "  " + modelData.fingerprint; color: window.textPrimary; font.family: "monospace"; font.pixelSize: window.fs(10); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-                            Button { text: suiteBackend.uiText("BTN_TLS_UNPIN"); onClicked: suiteBackend.unpinServer(modelData.address) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_UNPIN"); text: suiteBackend.uiText("BTN_TLS_UNPIN"); onClicked: suiteBackend.unpinServer(modelData.address) }
                         }
                     }
                     Text { visible: (suiteBackend.tlsPinningView.servers || []).length === 0; text: suiteBackend.uiText("TLS_PIN_NONE"); color: window.muted; font.pixelSize: window.fs(10) }
                     Text { text: suiteBackend.uiText("LBL_TLS_PIN_ADDRESS"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PINADDR");
                         id: tlsPinAddressField
                         objectName: "tlsPinningAddress"
                         Layout.fillWidth: true
@@ -3708,14 +3708,14 @@ ApplicationWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PINFP");
                             id: tlsPinFingerprintField
                             objectName: "tlsPinningFingerprint"
                             Layout.fillWidth: true
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        Button { objectName: "tlsPinningPin"; text: suiteBackend.uiText("BTN_TLS_PIN"); onClicked: suiteBackend.pinServerCertificate(tlsPinAddressField.text, tlsPinFingerprintField.text) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PIN"); objectName: "tlsPinningPin"; text: suiteBackend.uiText("BTN_TLS_PIN"); onClicked: suiteBackend.pinServerCertificate(tlsPinAddressField.text, tlsPinFingerprintField.text) }
                     }
                     Text { text: suiteBackend.tlsPinningView.configFile; color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                     Text { text: suiteBackend.uiText("LBL_TLS_PIN_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -3747,7 +3747,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Text { text: suiteBackend.uiText("TOTP_PASSWORD"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS");
                             id: totpPasswordField
                             objectName: "totpPasswordField"
                             Layout.fillWidth: true
@@ -3757,7 +3757,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_START");
                             objectName: "totpStartButton"
                             visible: suiteBackend.totpStep === "off"
                             text: suiteBackend.uiText("TOTP_START")
@@ -3765,7 +3765,7 @@ ApplicationWindow {
                             onClicked: { suiteBackend.startTotp(totpPasswordField.text); totpPasswordField.text = "" }
                         }
                         Text { visible: suiteBackend.totpStep === "on"; text: suiteBackend.uiText("TOTP_TURN_OFF_CODE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE_OR_REC");
                             id: totpOffCodeField
                             objectName: "totpOffCodeField"
                             visible: suiteBackend.totpStep === "on"
@@ -3773,7 +3773,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_OFF");
                             objectName: "totpDisableButton"
                             visible: suiteBackend.totpStep === "on"
                             text: suiteBackend.uiText("TOTP_TURN_OFF")
@@ -3781,7 +3781,7 @@ ApplicationWindow {
                             onClicked: { suiteBackend.disableTotp(totpPasswordField.text, totpOffCodeField.text); totpPasswordField.text = ""; totpOffCodeField.text = "" }
                         }
                         Text { visible: suiteBackend.totpStep === "on"; text: suiteBackend.uiText("TOTP_REGENERATE_HELP"); color: window.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_REGEN");
                             objectName: "totpRegenerateButton"
                             visible: suiteBackend.totpStep === "on"
                             text: suiteBackend.uiText("TOTP_REGENERATE")
@@ -3821,9 +3821,9 @@ ApplicationWindow {
                         Text { visible: suiteBackend.totpQr.tooLong === true; text: suiteBackend.uiText("TOTP_QR_TOO_LONG"); color: window.amber; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: window.fs(10) }
                         Text { text: suiteBackend.uiText("COMMON_KEY"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { objectName: "totpKeyText"; text: suiteBackend.totpKey; color: window.cyan; font.family: "Cascadia Mono"; font.pixelSize: window.fs(13); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button { text: suiteBackend.uiText("TOTP_COPY"); onClicked: suiteBackend.copyTotpKey() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_COPY"); text: suiteBackend.uiText("TOTP_COPY"); onClicked: suiteBackend.copyTotpKey() }
                         Text { text: suiteBackend.uiText("TOTP_CODE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: totpCodeField
                             objectName: "totpCodeField"
                             Layout.fillWidth: true
@@ -3833,13 +3833,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CONFIRM");
                                 objectName: "totpConfirmButton"
                                 text: suiteBackend.uiText("TOTP_CONFIRM")
                                 enabled: !suiteBackend.totpBusy && totpCodeField.text !== ""
                                 onClicked: { suiteBackend.confirmTotp(totpCodeField.text); totpCodeField.text = "" }
                             }
-                            Button { text: suiteBackend.uiText("COMMON_CANCEL"); onClicked: suiteBackend.cancelTotp() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CANCEL"); text: suiteBackend.uiText("COMMON_CANCEL"); onClicked: suiteBackend.cancelTotp() }
                         }
                     }
 
@@ -3853,7 +3853,7 @@ ApplicationWindow {
                             model: suiteBackend.totpRecovery
                             delegate: Text { required property var modelData; text: modelData; color: window.cyan; font.family: "Cascadia Mono"; font.pixelSize: window.fs(13) }
                         }
-                        Button { objectName: "totpRecoverySavedButton"; text: suiteBackend.uiText("TOTP_RECOVERY_SAVED"); onClicked: suiteBackend.finishTotp() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_SAVED"); objectName: "totpRecoverySavedButton"; text: suiteBackend.uiText("TOTP_RECOVERY_SAVED"); onClicked: suiteBackend.finishTotp() }
                     }
                 }
             }            Item { Layout.fillHeight: true }
@@ -3885,7 +3885,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_ECOSYSTEM_SERVICES"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH");
                     text: suiteBackend.esRefreshing ? "..." : suiteBackend.uiText("BTN_REFRESH")
                     enabled: !suiteBackend.esRefreshing
                     onClicked: suiteBackend.refreshEcosystemServices()
@@ -3906,14 +3906,14 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ES_SEARCH");
                     placeholderText: suiteBackend.uiText("SERVICES_SEARCH_PLACEHOLDER")
                     color: window.textPrimary
                     Layout.preferredWidth: 220
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                     onTextChanged: suiteBackend.setEsSearch(text)
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ES_ALLFAM");
                     text: suiteBackend.uiText("SERVICES_ALL_FAMILIES")
                     checkable: true
                     checked: suiteBackend.esFamilyFilter === ""
@@ -3921,7 +3921,7 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: suiteBackend.esFamilies
-                    delegate: Button {
+                    delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ES_FAM");
                         required property string modelData
                         text: modelData
                         checkable: true
@@ -4016,14 +4016,14 @@ ApplicationWindow {
                                                     font.pixelSize: window.fs(8)
                                                     font.bold: true
                                                 }
-                                                Button {
+                                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SVCSTART");
                                                     visible: !serviceCard.modelData.actioning
                                                     text: suiteBackend.uiText("BTN_SERVICES_START")
                                                     implicitHeight: 22
                                                     contentItem: Text { text: suiteBackend.uiText("BTN_SERVICES_START"); color: "#4caf50"; font.pixelSize: window.fs(9) }
                                                     onClicked: suiteBackend.runEsServiceAction(serviceCard.modelData.unit, "start")
                                                 }
-                                                Button {
+                                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SVCSTOP");
                                                     visible: !serviceCard.modelData.actioning
                                                     implicitHeight: 22
                                                     contentItem: Text { text: suiteBackend.uiText("BTN_SERVICES_STOP"); color: "#e05050"; font.pixelSize: window.fs(9) }
@@ -4032,7 +4032,7 @@ ApplicationWindow {
                                                         suiteBackend.uiText("MSG_SERVICES_CONFIRM_STOP").replace("{name}", serviceCard.modelData.name),
                                                         function() { suiteBackend.runEsServiceAction(serviceCard.modelData.unit, "stop") })
                                                 }
-                                                Button {
+                                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SVCRESTART");
                                                     visible: !serviceCard.modelData.actioning
                                                     implicitHeight: 22
                                                     contentItem: Text { text: suiteBackend.uiText("BTN_SERVICES_RESTART"); color: "#4fc3f7"; font.pixelSize: window.fs(9) }
@@ -4095,21 +4095,21 @@ ApplicationWindow {
                 columnSpacing: 8
                 rowSpacing: 6
                 Text { text: suiteBackend.uiText("LBL_TELEMETRY_MODE"); color: window.muted; font.pixelSize: window.fs(10) }
-                ComboBox {
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_MODE_AGG");
                     id: modeCombo
                     Layout.preferredWidth: 200
                     model: [suiteBackend.uiText("TELEMETRY_MODE_QUERY"), suiteBackend.uiText("TELEMETRY_MODE_AGGREGATE")]
                 }
                 Text { text: suiteBackend.uiText("LBL_TELEMETRY_SOURCE_ID"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField { id: sourceIdField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_SOURCE"); id: sourceIdField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
                 Text { text: suiteBackend.uiText("LBL_TELEMETRY_KIND"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField { id: kindField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_KIND"); id: kindField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
                 Text { text: suiteBackend.uiText("LBL_TELEMETRY_FIELD"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField { id: fieldField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_FIELD"); id: fieldField; color: window.textPrimary; Layout.preferredWidth: 220; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
                 Text { visible: telemetryRoot.isAggregate; text: suiteBackend.uiText("LBL_TELEMETRY_BUCKET_MS"); color: window.muted; font.pixelSize: window.fs(10) }
-                TextField { id: bucketField; visible: telemetryRoot.isAggregate; text: "60000"; color: window.textPrimary; Layout.preferredWidth: 120; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_BUCKET"); id: bucketField; visible: telemetryRoot.isAggregate; text: "60000"; color: window.textPrimary; Layout.preferredWidth: 120; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
                 Text { visible: telemetryRoot.isAggregate; text: suiteBackend.uiText("LBL_TELEMETRY_AGG"); color: window.muted; font.pixelSize: window.fs(10) }
-                ComboBox { id: aggCombo; visible: telemetryRoot.isAggregate; model: suiteBackend.telemetryAggregates; Layout.preferredWidth: 120 }
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_AGG"); id: aggCombo; visible: telemetryRoot.isAggregate; model: suiteBackend.telemetryAggregates; Layout.preferredWidth: 120 }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -4117,7 +4117,7 @@ ApplicationWindow {
                 Text { text: suiteBackend.uiText("LBL_TELEMETRY_RANGE"); color: window.muted; font.pixelSize: window.fs(10) }
                 Repeater {
                     model: suiteBackend.telemetryRangePresets
-                    delegate: Button {
+                    delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_PRESET");
                         required property var modelData
                         text: modelData.label
                         implicitWidth: 48
@@ -4128,11 +4128,11 @@ ApplicationWindow {
                         }
                     }
                 }
-                TextField { id: startField; placeholderText: suiteBackend.uiText("LBL_TELEMETRY_START"); color: window.textPrimary; Layout.preferredWidth: 140; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
-                TextField { id: endField; placeholderText: suiteBackend.uiText("LBL_TELEMETRY_END"); color: window.textPrimary; Layout.preferredWidth: 140; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_START"); id: startField; placeholderText: suiteBackend.uiText("LBL_TELEMETRY_START"); color: window.textPrimary; Layout.preferredWidth: 140; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_END"); id: endField; placeholderText: suiteBackend.uiText("LBL_TELEMETRY_END"); color: window.textPrimary; Layout.preferredWidth: 140; background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder } }
             }
             RowLayout {
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_RUN");
                     text: suiteBackend.telemetryRunning ? "..." : suiteBackend.uiText("BTN_RUN_QUERY")
                     enabled: !suiteBackend.telemetryRunning
                     onClicked: telemetryRoot.runQuery()
@@ -4220,7 +4220,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 10
                         Text { text: suiteBackend.planModeText; color: suiteBackend.planAllowDelete && suiteBackend.planModeText === suiteBackend.uiText("PLAN_MODE_DELETE") ? "#f87171" : window.muted; font.bold: true; font.pixelSize: window.fs(11) }
-                        Button { text: suiteBackend.uiText("PLAN_RELOAD"); enabled: !suiteBackend.planBusy; onClicked: suiteBackend.loadDownsamplePlan() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_RELOAD"); text: suiteBackend.uiText("PLAN_RELOAD"); enabled: !suiteBackend.planBusy; onClicked: suiteBackend.loadDownsamplePlan() }
                     }
                     Text { text: suiteBackend.uiText("PLAN_STRICT_NOTE"); color: window.muted; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
@@ -4239,7 +4239,7 @@ ApplicationWindow {
                             spacing: 6
                             Repeater {
                                 model: planRoot.cells
-                                delegate: TextField {
+                                delegate: TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_CELL");
                                     property string cellKey: modelData
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 90
@@ -4258,7 +4258,7 @@ ApplicationWindow {
                             Button { text: "x"; Layout.preferredWidth: 32; ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("PLAN_REMOVE_TIER"); onClicked: suiteBackend.removePlanTier(planRow.rowIndex) }
                         }
                     }
-                    Button { text: suiteBackend.uiText("PLAN_ADD_TIER"); onClicked: suiteBackend.addPlanTier() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_ADD"); text: suiteBackend.uiText("PLAN_ADD_TIER"); onClicked: suiteBackend.addPlanTier() }
                     Text { text: suiteBackend.uiText("PLAN_DURATION_HINT"); color: window.muted; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Text { visible: suiteBackend.planKnownKindsText !== ""; text: suiteBackend.planKnownKindsText; color: window.muted; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
@@ -4272,7 +4272,7 @@ ApplicationWindow {
                         Text { text: "- " + modelData; color: "#fda4af"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
 
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_DELETE");
                         text: suiteBackend.uiText("PLAN_DELETE_LABEL")
                         enabled: suiteBackend.planAllowDelete
                         checked: suiteBackend.planDeleteOn
@@ -4285,8 +4285,8 @@ ApplicationWindow {
 
                     RowLayout {
                         spacing: 8
-                        Button { text: suiteBackend.uiText("PLAN_PREVIEW"); enabled: suiteBackend.planValid && !suiteBackend.planBusy; onClicked: suiteBackend.previewDownsamplePlan() }
-                        Button { text: suiteBackend.uiText("PLAN_SAVE"); enabled: suiteBackend.planCanSave; onClicked: suiteBackend.requestSaveDownsamplePlan() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_PREVIEW"); text: suiteBackend.uiText("PLAN_PREVIEW"); enabled: suiteBackend.planValid && !suiteBackend.planBusy; onClicked: suiteBackend.previewDownsamplePlan() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DP_SAVE"); text: suiteBackend.uiText("PLAN_SAVE"); enabled: suiteBackend.planCanSave; onClicked: suiteBackend.requestSaveDownsamplePlan() }
                     }
                     Card {
                         visible: suiteBackend.planConfirming
@@ -4301,8 +4301,8 @@ ApplicationWindow {
                             Text { text: suiteBackend.planConfirmText; color: window.muted; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             RowLayout {
                                 spacing: 8
-                                Button { text: suiteBackend.uiText("PLAN_CONFIRM_CANCEL"); onClicked: suiteBackend.cancelSaveDownsamplePlan() }
-                                Button { text: suiteBackend.uiText("PLAN_CONFIRM_SAVE"); onClicked: suiteBackend.confirmSaveDownsamplePlan() }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); text: suiteBackend.uiText("PLAN_CONFIRM_CANCEL"); onClicked: suiteBackend.cancelSaveDownsamplePlan() }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CD_OK"); text: suiteBackend.uiText("PLAN_CONFIRM_SAVE"); onClicked: suiteBackend.confirmSaveDownsamplePlan() }
                             }
                         }
                     }
@@ -4474,11 +4474,11 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: rackCard.modelData.title; color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
-                    Button { text: suiteBackend.uiText("BTN_RESET_MODULE"); implicitHeight: 26; onClicked: suiteBackend.resetRackSystem() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); implicitHeight: 26; onClicked: suiteBackend.resetRackSystem() }
                 }
                 RowLayout {
                     Text { text: suiteBackend.uiText("LBL_RACK_TYPE"); color: window.muted; font.pixelSize: window.fs(10) }
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_TYPE");
                         Layout.preferredWidth: 150
                         model: suiteBackend.rackTypeLabels
                         currentIndex: suiteBackend.rackTypeOptions.indexOf(rackCard.modelData.type)
@@ -4494,7 +4494,7 @@ ApplicationWindow {
                         RowLayout {
                             required property string modelData
                             Text { text: suiteBackend.uiText("LBL_RACK_" + modelData.toUpperCase()); color: window.muted }
-                            SpinBox {
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_DIM");
                                 from: 40; to: 1000; stepSize: 1; editable: true
                                 value: rackCard.modelData[parent.modelData]
                                 onValueModified: suiteBackend.setRackDimension(rackCard.modelData.rackId, parent.modelData, value)
@@ -4504,18 +4504,18 @@ ApplicationWindow {
                     RowLayout {
                         Text { text: suiteBackend.uiText("LBL_RACK_COLOR"); color: window.muted }
                         Rectangle { width: 24; height: 24; color: rackCard.modelData.color }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_COLOR");
                             text: rackCard.modelData.color
                             maximumLength: 7
                             validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
                             onEditingFinished: if (acceptableInput) suiteBackend.setRackColor(rackCard.modelData.rackId, text)
                         }
                     }
-                    Button { text: suiteBackend.uiText("LBL_RACK_PREVIEW"); onClicked: suiteBackend.previewRack(rackCard.modelData.rackId) }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RKPREV"); text: suiteBackend.uiText("LBL_RACK_PREVIEW"); onClicked: suiteBackend.previewRack(rackCard.modelData.rackId) }
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: suiteBackend.uiText("LBL_CAPACITY"); color: window.muted; font.pixelSize: window.fs(10) }
-                        Slider {
+                        Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_CAPACITY");
                             Layout.fillWidth: true
                             from: 1; to: rackCard.modelData.maxCapacity
                             value: rackCard.modelData.capacity
@@ -4530,7 +4530,7 @@ ApplicationWindow {
                         rowSpacing: 3
                         Repeater {
                             model: rackCard.modelData.slots
-                            delegate: Button {
+                            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_SLOT");
                                 required property bool modelData
                                 required property int index
                                 implicitWidth: 34
@@ -4554,7 +4554,7 @@ ApplicationWindow {
                                 required property string modelData
                                 spacing: 1
                                 Text { text: modelData.toUpperCase() + " (°)"; color: window.muted; font.pixelSize: window.fs(8) }
-                                DecimalSpinBox {
+                                DecimalSpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_PICKPOS");
                                     realFrom: -360; realTo: 360
                                     realValue: rackCard.modelData.pos[modelData]
                                     Layout.preferredWidth: 100
@@ -4572,7 +4572,7 @@ ApplicationWindow {
                                 required property string modelData
                                 spacing: 1
                                 Text { text: suiteBackend.uiText("QT_XY_TABLE_LABEL") + " " + modelData.substring(1).toUpperCase() + " (mm)"; color: "#d97706"; font.pixelSize: window.fs(8) }
-                                DecimalSpinBox {
+                                DecimalSpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_PICKPOS");
                                     realFrom: -5000; realTo: 5000
                                     realValue: rackCard.modelData.pos[modelData]
                                     Layout.preferredWidth: 100
@@ -4595,7 +4595,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_RACK_MANAGER"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                ComboBox {
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_ROBOT");
                     id: rackRobotCombo
                     Layout.preferredWidth: 200
                     model: suiteBackend.rackRobotOptions
@@ -4619,11 +4619,11 @@ ApplicationWindow {
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_ASSIGNED").replace("{machine}", "Rack"); color: window.textPrimary; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_DESC"); color: window.muted; wrapMode: Text.WordWrap; Layout.preferredWidth: 320; horizontalAlignment: Text.AlignHCenter }
-                Button { text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "Rack"); enabled: suiteBackend.rackHasRobot; onClicked: suiteBackend.enableRackSystem(); Layout.alignment: Qt.AlignHCenter }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_ENABLE"); text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "Rack"); enabled: suiteBackend.rackHasRobot; onClicked: suiteBackend.enableRackSystem(); Layout.alignment: Qt.AlignHCenter }
             }
             RowLayout {
                 visible: suiteBackend.rackEnabled
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_REMOVE");
                     id: rackRemoveButton
                     text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                     contentItem: Text { text: rackRemoveButton.text; color: "#f43f5e" }
@@ -4662,7 +4662,7 @@ ApplicationWindow {
                     fillMode: Image.PreserveAspectFit
                     cache: false
                     source: suiteBackend.vacuumPreviewVersion > 0 && suiteBackend.vacuumPreviewError === "" ? "image://vacuumFrame/" + suiteBackend.vacuumPreviewVersion : ""
-                    MouseArea {
+                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_3DVIEW");
                         anchors.fill: parent
                         property real lastX: 0
                         property real lastY: 0
@@ -4853,12 +4853,12 @@ ApplicationWindow {
         }
         footer: DialogButtonBox {
             background: Rectangle { color: "transparent" }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CD_OK");
                 objectName: "previewConfirm"
                 text: suiteBackend.extras.pendingKind === "send" ? suiteBackend.uiText("TRJ_SEND") : (suiteBackend.extras.pendingPreview.clean === true ? suiteBackend.uiText("TRJ_PLAY") : suiteBackend.uiText("TRJ_PLAY_ANYWAY"))
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
-            Button {
+            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO");
                 objectName: "previewCancel"
                 text: suiteBackend.uiText("COMMON_CANCEL")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
@@ -4882,7 +4882,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_SWARM"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SWARM");
                     objectName: "swarmSwitch"
                     text: suiteBackend.uiText("SWARM_SWITCH")
                     palette.windowText: window.textPrimary
@@ -4900,7 +4900,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SWFILTER");
                         id: swarmFilterCombo
                         objectName: "swarmFilter"
                         Layout.preferredWidth: 200
@@ -4910,7 +4910,7 @@ ApplicationWindow {
                         currentIndex: Math.max(0, indexOfValue(suiteBackend.extras.swarmFilter))
                         onActivated: suiteBackend.extras.setSwarmFilter(currentValue)
                     }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SWSEARCH");
                         objectName: "swarmSearch"
                         Layout.preferredWidth: 220
                         placeholderText: suiteBackend.uiText("SWARM_SEARCH")
@@ -4920,7 +4920,7 @@ ApplicationWindow {
                         background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                     }
                     Item { Layout.fillWidth: true }
-                    Button { objectName: "swarmStopAll"; text: suiteBackend.uiText("SWARM_STOP_ALL"); onClicked: suiteBackend.extras.swarmStopAll() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SWSTOPALL"); objectName: "swarmStopAll"; text: suiteBackend.uiText("SWARM_STOP_ALL"); onClicked: suiteBackend.extras.swarmStopAll() }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -4959,8 +4959,8 @@ ApplicationWindow {
                             Text { text: modelData.playbackText; color: window.textPrimary; font.pixelSize: window.fs(10); Layout.preferredWidth: 90 }
                             Text { text: modelData.holder; color: window.amber; font.pixelSize: window.fs(10); Layout.preferredWidth: 110; elide: Text.ElideRight }
                             Text { text: modelData.combinedText; color: window.muted; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
-                            Button { visible: !modelData.down; text: suiteBackend.uiText("SWARM_OPEN"); onClicked: suiteBackend.extras.swarmOpen(modelData.connId, modelData.robotId) }
-                            Button { text: suiteBackend.uiText("SWARM_STOP_SERVER"); onClicked: suiteBackend.extras.swarmStopServer(modelData.connId) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_NV_ROBOT"); visible: !modelData.down; text: suiteBackend.uiText("SWARM_OPEN"); onClicked: suiteBackend.extras.swarmOpen(modelData.connId, modelData.robotId) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SWSTOPSRV"); text: suiteBackend.uiText("SWARM_STOP_SERVER"); onClicked: suiteBackend.extras.swarmStopServer(modelData.connId) }
                         }
                     }
                 }
@@ -5001,7 +5001,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Text { text: suiteBackend.uiText("HEADING_UPDATES"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                     Item { Layout.fillWidth: true }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_UPDATES");
                         objectName: "updatesSwitch"
                         text: suiteBackend.uiText("UPD_SWITCH")
                         palette.windowText: window.textPrimary
@@ -5010,7 +5010,7 @@ ApplicationWindow {
                     }
                 }
                 Text { text: suiteBackend.extras.updatesEnabled ? suiteBackend.uiText("UPD_DISCLAIMER") : suiteBackend.uiText("UPD_SWITCH_HINT"); color: window.muted; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_NOTICE_PREF");
                     objectName: "updateNoticeSwitch"
                     text: suiteBackend.uiText("UPD_NOTICE_SWITCH")
                     palette.windowText: window.textPrimary
@@ -5018,7 +5018,7 @@ ApplicationWindow {
                     onToggled: suiteBackend.extras.setUpdateNoticeEnabled(checked)
                 }
                 Text { text: suiteBackend.uiText("UPD_NOTICE_HINT"); color: window.muted; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_CHECK");
                     objectName: "updatesCheck"
                     visible: suiteBackend.extras.updatesEnabled
                     enabled: !suiteBackend.extras.updateBusy
@@ -5061,7 +5061,7 @@ ApplicationWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: 2
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_USW_SWITCH");
                                 objectName: "updateSwitch_" + modelData.key
                                 text: modelData.title
                                 palette.windowText: window.textPrimary
@@ -5074,7 +5074,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 8
                         Text { text: updatesRoot.sw.secondsLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_SECS");
                             objectName: "updateSwitchSeconds"
                             text: updatesRoot.sw.seconds || ""
                             maximumLength: 4
@@ -5082,7 +5082,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 90
                             onTextEdited: suiteBackend.setUpdateSwitchSeconds(text)
                         }
-                        Button { objectName: "updateSwitchSecondsSave"; text: updatesRoot.sw.saveLabel || ""; enabled: updatesRoot.sw.canSaveSeconds === true; onClicked: suiteBackend.saveUpdateSwitchSeconds() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_SECS_APPLY"); objectName: "updateSwitchSecondsSave"; text: updatesRoot.sw.saveLabel || ""; enabled: updatesRoot.sw.canSaveSeconds === true; onClicked: suiteBackend.saveUpdateSwitchSeconds() }
                         Text { text: updatesRoot.sw.secondsRange || ""; color: "#556070"; font.pixelSize: window.fs(10) }
                     }
                     Rectangle {
@@ -5104,8 +5104,8 @@ ApplicationWindow {
                             Text { objectName: "updateSwitchConfirmText"; text: updatesRoot.sw.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             RowLayout {
                                 spacing: 8
-                                Button { objectName: "updateSwitchConfirmYes"; text: updatesRoot.sw.confirmYes || ""; onClicked: suiteBackend.confirmUpdateSwitch() }
-                                Button { objectName: "updateSwitchConfirmNo"; text: updatesRoot.sw.confirmNo || ""; onClicked: suiteBackend.cancelUpdateSwitch() }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_YES"); objectName: "updateSwitchConfirmYes"; text: updatesRoot.sw.confirmYes || ""; onClicked: suiteBackend.confirmUpdateSwitch() }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "updateSwitchConfirmNo"; text: updatesRoot.sw.confirmNo || ""; onClicked: suiteBackend.cancelUpdateSwitch() }
                             }
                         }
                     }
@@ -5117,7 +5117,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { objectName: "selfUpdateTitle"; text: updatesRoot.su.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_CHECK");
                         objectName: "selfUpdateCheck"
                         text: updatesRoot.su.checkLabel || ""
                         enabled: updatesRoot.su.canCheck === true
@@ -5125,7 +5125,7 @@ ApplicationWindow {
                     }
                 }
                 Text { text: updatesRoot.su.intro || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_APPLY_PREF");
                     objectName: "selfUpdateSwitch"
                     text: updatesRoot.su.switchText || ""
                     palette.windowText: window.textPrimary
@@ -5161,8 +5161,8 @@ ApplicationWindow {
                             Text { visible: modelData.note !== ""; text: modelData.note; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             RowLayout {
                                 spacing: 8
-                                Button { objectName: "selfUpdateApply_" + modelData.id; text: updatesRoot.su.updateLabel || ""; enabled: modelData.canUpdate === true; onClicked: suiteBackend.requestSelfUpdate("apply", modelData.id) }
-                                Button { objectName: "selfUpdateRollback_" + modelData.id; text: updatesRoot.su.goBackLabel || ""; enabled: modelData.canGoBack === true; onClicked: suiteBackend.requestSelfUpdate("rollback", modelData.id) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_UPDATE"); objectName: "selfUpdateApply_" + modelData.id; text: updatesRoot.su.updateLabel || ""; enabled: modelData.canUpdate === true; onClicked: suiteBackend.requestSelfUpdate("apply", modelData.id) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_ROLLBACK"); objectName: "selfUpdateRollback_" + modelData.id; text: updatesRoot.su.goBackLabel || ""; enabled: modelData.canGoBack === true; onClicked: suiteBackend.requestSelfUpdate("rollback", modelData.id) }
                             }
                         }
                     }
@@ -5186,7 +5186,7 @@ ApplicationWindow {
                         Text { text: updatesRoot.su.confirmNote || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.su.needsPassword === true || updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.su.needsPassword === true; text: updatesRoot.su.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: suProofPassword
                             objectName: "suProofPassword"
                             visible: updatesRoot.su.needsPassword === true
@@ -5196,7 +5196,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.su.needsAccountCode === true; text: updatesRoot.su.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: suProofCode
                             objectName: "suProofCode"
                             visible: updatesRoot.su.needsAccountCode === true
@@ -5205,13 +5205,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_YES");
                                 objectName: "selfUpdateConfirmYes"
                                 text: updatesRoot.su.confirmYes || ""
                                 enabled: (updatesRoot.su.needsPassword !== true || suProofPassword.text.length > 0) && (updatesRoot.su.needsAccountCode !== true || suProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmSelfUpdateWithProof(suProofPassword.text, suProofCode.text); suProofPassword.clear(); suProofCode.clear() }
                             }
-                            Button { objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: { suProofPassword.clear(); suProofCode.clear(); suiteBackend.cancelSelfUpdate() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "selfUpdateConfirmNo"; text: updatesRoot.su.confirmNo || ""; onClicked: { suProofPassword.clear(); suProofCode.clear(); suiteBackend.cancelSelfUpdate() } }
                         }
                     }
                 }
@@ -5261,7 +5261,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 8
                             Text { objectName: "selfUpdateGaveUp"; text: updatesRoot.su.job.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                            Button { objectName: "selfUpdateLookAgain"; text: updatesRoot.su.job.lookAgain || ""; onClicked: suiteBackend.lookAgainSelfUpdate() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_LOOK"); objectName: "selfUpdateLookAgain"; text: updatesRoot.su.job.lookAgain || ""; onClicked: suiteBackend.lookAgainSelfUpdate() }
                         }
                         Text { visible: (updatesRoot.su.job.log || "") !== ""; text: updatesRoot.su.job.log || ""; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                     }
@@ -5272,7 +5272,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { objectName: "maintTitle"; text: updatesRoot.mt.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_REFRESH");
                         objectName: "maintRefresh"
                         text: updatesRoot.mt.refreshLabel || ""
                         enabled: updatesRoot.mt.canRefresh === true
@@ -5304,8 +5304,8 @@ ApplicationWindow {
                             Text { text: (updatesRoot.mt.columns[3] || "") + ": " + modelData.last + (modelData.reason !== "" ? " (" + modelData.reason + ")" : ""); color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             RowLayout {
                                 spacing: 8
-                                Button { objectName: "maintRollback_" + modelData.name; text: updatesRoot.mt.rollbackLabel || ""; enabled: modelData.canGoBack === true; onClicked: suiteBackend.requestMaintenance("rollback", modelData.name) }
-                                Button { objectName: "maintPrune_" + modelData.name; text: updatesRoot.mt.pruneLabel || ""; enabled: modelData.canClean === true; onClicked: suiteBackend.requestMaintenance("prune", modelData.name) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_ROLLBACK"); objectName: "maintRollback_" + modelData.name; text: updatesRoot.mt.rollbackLabel || ""; enabled: modelData.canGoBack === true; onClicked: suiteBackend.requestMaintenance("rollback", modelData.name) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_PRUNE"); objectName: "maintPrune_" + modelData.name; text: updatesRoot.mt.pruneLabel || ""; enabled: modelData.canClean === true; onClicked: suiteBackend.requestMaintenance("prune", modelData.name) }
                             }
                         }
                     }
@@ -5318,7 +5318,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 8
                         Text { text: updatesRoot.mt.keepLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_KEEP");
                             objectName: "maintKeep"
                             text: updatesRoot.mt.keep || ""
                             maximumLength: 3
@@ -5333,7 +5333,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 8
                         Text { text: updatesRoot.mt.packageLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_PACKAGE");
                             objectName: "maintPackage"
                             text: updatesRoot.mt.package || ""
                             placeholderText: updatesRoot.mt.packagePlaceholder || ""
@@ -5342,7 +5342,7 @@ ApplicationWindow {
                             onTextEdited: suiteBackend.setMaintenancePackage(text)
                         }
                     }
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_DOWNGRADE");
                         objectName: "maintDowngrade"
                         text: updatesRoot.mt.allowDowngradeLabel || ""
                         palette.windowText: window.textPrimary
@@ -5350,7 +5350,7 @@ ApplicationWindow {
                         onToggled: suiteBackend.setMaintenanceDowngrade(checked)
                     }
                     Text { objectName: "maintPackageInvalid"; visible: (updatesRoot.mt.packageInvalid || "") !== ""; text: updatesRoot.mt.packageInvalid || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Button { objectName: "maintInstall"; text: updatesRoot.mt.installLabel || ""; enabled: updatesRoot.mt.canInstall === true; onClicked: suiteBackend.requestMaintenance("install", (updatesRoot.mt.package || "")) }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_INSTALL"); objectName: "maintInstall"; text: updatesRoot.mt.installLabel || ""; enabled: updatesRoot.mt.canInstall === true; onClicked: suiteBackend.requestMaintenance("install", (updatesRoot.mt.package || "")) }
                 }
                 Card {
                     objectName: "maintConfirm"
@@ -5370,7 +5370,7 @@ ApplicationWindow {
                         Text { text: updatesRoot.mt.confirmNote || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.mt.needsPassword === true || updatesRoot.mt.needsAccountCode === true; text: updatesRoot.mt.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.mt.needsPassword === true; text: updatesRoot.mt.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: mtProofPassword
                             objectName: "mtProofPassword"
                             visible: updatesRoot.mt.needsPassword === true
@@ -5380,7 +5380,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.mt.needsAccountCode === true; text: updatesRoot.mt.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: mtProofCode
                             objectName: "mtProofCode"
                             visible: updatesRoot.mt.needsAccountCode === true
@@ -5389,13 +5389,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_YES");
                                 objectName: "maintConfirmYes"
                                 text: updatesRoot.mt.confirmYes || ""
                                 enabled: (updatesRoot.mt.needsPassword !== true || mtProofPassword.text.length > 0) && (updatesRoot.mt.needsAccountCode !== true || mtProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmMaintenanceWithProof(mtProofPassword.text, mtProofCode.text); mtProofPassword.clear(); mtProofCode.clear() }
                             }
-                            Button { objectName: "maintConfirmNo"; text: updatesRoot.mt.confirmNo || ""; onClicked: { mtProofPassword.clear(); mtProofCode.clear(); suiteBackend.cancelMaintenance() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "maintConfirmNo"; text: updatesRoot.mt.confirmNo || ""; onClicked: { mtProofPassword.clear(); mtProofCode.clear(); suiteBackend.cancelMaintenance() } }
                         }
                     }
                 }
@@ -5411,7 +5411,7 @@ ApplicationWindow {
                     visible: updatesRoot.mf.loaded === true
                     Layout.fillWidth: true
                     spacing: 2
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MF_SWITCH");
                         objectName: "mflashToggle"
                         text: updatesRoot.mf.toggleTitle || ""
                         palette.windowText: window.textPrimary
@@ -5441,7 +5441,7 @@ ApplicationWindow {
                         Text { objectName: "mflashConfirmText"; text: updatesRoot.mf.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.mf.needsPassword === true || updatesRoot.mf.needsAccountCode === true; text: updatesRoot.mf.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.mf.needsPassword === true; text: updatesRoot.mf.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: mfProofPassword
                             objectName: "mfProofPassword"
                             visible: updatesRoot.mf.needsPassword === true
@@ -5451,7 +5451,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.mf.needsAccountCode === true; text: updatesRoot.mf.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: mfProofCode
                             objectName: "mfProofCode"
                             visible: updatesRoot.mf.needsAccountCode === true
@@ -5460,13 +5460,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_YES");
                                 objectName: "mflashConfirmYes"
                                 text: updatesRoot.mf.confirmYes || ""
                                 enabled: (updatesRoot.mf.needsPassword !== true || mfProofPassword.text.length > 0) && (updatesRoot.mf.needsAccountCode !== true || mfProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmManifestFlashWithProof(mfProofPassword.text, mfProofCode.text); mfProofPassword.clear(); mfProofCode.clear() }
                             }
-                            Button { objectName: "mflashConfirmNo"; text: updatesRoot.mf.confirmNo || ""; onClicked: { mfProofPassword.clear(); mfProofCode.clear(); suiteBackend.cancelManifestFlash() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "mflashConfirmNo"; text: updatesRoot.mf.confirmNo || ""; onClicked: { mfProofPassword.clear(); mfProofCode.clear(); suiteBackend.cancelManifestFlash() } }
                         }
                     }
                 }
@@ -5481,7 +5481,7 @@ ApplicationWindow {
                     visible: updatesRoot.op.loaded === true
                     Layout.fillWidth: true
                     spacing: 2
-                    CheckBox {
+                    CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_SWITCH");
                         objectName: "opinToggle"
                         text: updatesRoot.op.toggleTitle || ""
                         palette.windowText: window.textPrimary
@@ -5511,7 +5511,7 @@ ApplicationWindow {
                         Text { objectName: "opinConfirmText"; text: updatesRoot.op.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.op.needsPassword === true || updatesRoot.op.needsAccountCode === true; text: updatesRoot.op.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.op.needsPassword === true; text: updatesRoot.op.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: opProofPassword
                             objectName: "opProofPassword"
                             visible: updatesRoot.op.needsPassword === true
@@ -5521,7 +5521,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.op.needsAccountCode === true; text: updatesRoot.op.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: opProofCode
                             objectName: "opProofCode"
                             visible: updatesRoot.op.needsAccountCode === true
@@ -5530,13 +5530,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_YES");
                                 objectName: "opinConfirmYes"
                                 text: updatesRoot.op.confirmYes || ""
                                 enabled: (updatesRoot.op.needsPassword !== true || opProofPassword.text.length > 0) && (updatesRoot.op.needsAccountCode !== true || opProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmOperatorPinWithProof(opProofPassword.text, opProofCode.text); opProofPassword.clear(); opProofCode.clear() }
                             }
-                            Button { objectName: "opinConfirmNo"; text: updatesRoot.op.confirmNo || ""; onClicked: { opProofPassword.clear(); opProofCode.clear(); suiteBackend.cancelOperatorPin() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "opinConfirmNo"; text: updatesRoot.op.confirmNo || ""; onClicked: { opProofPassword.clear(); opProofCode.clear(); suiteBackend.cancelOperatorPin() } }
                         }
                     }
                 }
@@ -5546,7 +5546,7 @@ ApplicationWindow {
                     spacing: 4
                     Text { text: updatesRoot.op.resetHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Text { objectName: "opinOrderText"; visible: (updatesRoot.op.orderText || "") !== ""; text: updatesRoot.op.orderText || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Button { objectName: "opinReset"; text: updatesRoot.op.resetButton || ""; enabled: updatesRoot.op.canOrder === true; onClicked: suiteBackend.askOperatorPinReset() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_RESET"); objectName: "opinReset"; text: updatesRoot.op.resetButton || ""; enabled: updatesRoot.op.canOrder === true; onClicked: suiteBackend.askOperatorPinReset() }
                 }
                 Card {
                     objectName: "opinResetConfirm"
@@ -5565,7 +5565,7 @@ ApplicationWindow {
                         Text { objectName: "opinResetConfirmText"; text: updatesRoot.op.resetConfirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: updatesRoot.op.resetProofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { text: updatesRoot.op.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: opResetPassword
                             objectName: "opResetPassword"
                             echoMode: pwEyeOpReset.revealed ? TextInput.Normal : TextInput.Password
@@ -5574,7 +5574,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { text: updatesRoot.op.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: opResetCode
                             objectName: "opResetCode"
                             inputMethodHints: Qt.ImhDigitsOnly
@@ -5583,13 +5583,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_OP_RESET_YES");
                                 objectName: "opinResetYes"
                                 text: updatesRoot.op.resetYes || ""
                                 enabled: opResetPassword.text.length > 0 && opResetCode.text.trim().length === 6
                                 onClicked: { suiteBackend.confirmOperatorPinReset(opResetPassword.text, opResetCode.text); opResetPassword.clear(); opResetCode.clear() }
                             }
-                            Button { objectName: "opinResetNo"; text: updatesRoot.op.resetNo || ""; onClicked: { opResetPassword.clear(); opResetCode.clear(); suiteBackend.cancelOperatorPinReset() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "opinResetNo"; text: updatesRoot.op.resetNo || ""; onClicked: { opResetPassword.clear(); opResetCode.clear(); suiteBackend.cancelOperatorPinReset() } }
                         }
                     }
                 }
@@ -5601,13 +5601,13 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { objectName: "fleetUpdateTitle"; text: updatesRoot.fu.title || ""; color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(14); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FL_LOOK");
                         objectName: "fleetUpdateLook"
                         text: updatesRoot.fu.lookLabel || ""
                         enabled: updatesRoot.fu.canLook === true
                         onClicked: suiteBackend.lookFleetUpdate()
                     }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FL_ALL");
                         objectName: "fleetUpdateAll"
                         text: updatesRoot.fu.updateAllLabel || ""
                         enabled: updatesRoot.fu.canUpdateAll === true
@@ -5652,8 +5652,8 @@ ApplicationWindow {
                             }
                             Text { visible: modelData.detail !== ""; text: modelData.detail; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                             Text { objectName: "fleetUpdateUnit_" + modelData.name; visible: modelData.unitWarning !== ""; text: modelData.unitWarning; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                            Button { objectName: "fleetUpdateTakeUp_" + modelData.name; visible: modelData.canTakeUp === true; text: updatesRoot.fu.takeUpLabel || ""; onClicked: suiteBackend.requestFleetTakeUp(modelData.name) }
-                            Button { objectName: "fleetUpdateGoBack_" + modelData.name; visible: modelData.canGoBack === true; text: updatesRoot.fu.goBackLabel || ""; onClicked: suiteBackend.requestFleetGoBack(modelData.name) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FL_RESUME"); objectName: "fleetUpdateTakeUp_" + modelData.name; visible: modelData.canTakeUp === true; text: updatesRoot.fu.takeUpLabel || ""; onClicked: suiteBackend.requestFleetTakeUp(modelData.name) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FL_BACK"); objectName: "fleetUpdateGoBack_" + modelData.name; visible: modelData.canGoBack === true; text: updatesRoot.fu.goBackLabel || ""; onClicked: suiteBackend.requestFleetGoBack(modelData.name) }
                         }
                     }
                 }
@@ -5677,7 +5677,7 @@ ApplicationWindow {
                         Text { text: updatesRoot.fu.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
                         Text { objectName: "fleetUpdateConfirmText"; text: updatesRoot.fu.confirm || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.fu.needsCode === true; text: updatesRoot.fu.codeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: fleetUpdateCode
                             objectName: "fleetUpdateCode"
                             visible: updatesRoot.fu.needsCode === true
@@ -5688,7 +5688,7 @@ ApplicationWindow {
                         }
                         Text { visible: updatesRoot.fu.needsPassword === true || updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.fu.needsPassword === true; text: updatesRoot.fu.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: fuProofPassword
                             objectName: "fuProofPassword"
                             visible: updatesRoot.fu.needsPassword === true
@@ -5698,7 +5698,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.fu.needsAccountCode === true; text: updatesRoot.fu.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: fuProofCode
                             objectName: "fuProofCode"
                             visible: updatesRoot.fu.needsAccountCode === true
@@ -5707,13 +5707,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FL_CONFIRM");
                                 objectName: "fleetUpdateConfirmYes"
                                 text: updatesRoot.fu.confirmYes || ""
                                 enabled: (updatesRoot.fu.needsCode !== true || fleetUpdateCode.text.length === 6) && (updatesRoot.fu.needsPassword !== true || fuProofPassword.text.length > 0) && (updatesRoot.fu.needsAccountCode !== true || fuProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmFleetUpdateWithProof(fleetUpdateCode.text, fuProofPassword.text, fuProofCode.text); fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear() }
                             }
-                            Button { objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear(); suiteBackend.cancelFleetUpdate() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "fleetUpdateConfirmNo"; text: updatesRoot.fu.confirmNo || ""; onClicked: { fleetUpdateCode.clear(); fuProofPassword.clear(); fuProofCode.clear(); suiteBackend.cancelFleetUpdate() } }
                         }
                     }
                 }
@@ -5725,7 +5725,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 8
                     Text { objectName: "fleetUpdateGaveUp"; text: updatesRoot.fu.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Button { objectName: "fleetUpdateLookAgain"; text: updatesRoot.fu.lookAgain || ""; onClicked: suiteBackend.lookAgainFleetUpdate() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_LOOK"); objectName: "fleetUpdateLookAgain"; text: updatesRoot.fu.lookAgain || ""; onClicked: suiteBackend.lookAgainFleetUpdate() }
                 }
 
                 // -- Update from a signed file chosen on this computer, with no GitHub. Installing uses the same switch (off by default). --
@@ -5747,9 +5747,9 @@ ApplicationWindow {
                     visible: updatesRoot.ub.loaded === true
                     Layout.fillWidth: true
                     spacing: 8
-                    Button { objectName: "bundleBrowse"; text: updatesRoot.ub.browseLabel || ""; enabled: updatesRoot.ub.canChoose === true; onClicked: bundleFileDialog.open() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BU_FILE"); objectName: "bundleBrowse"; text: updatesRoot.ub.browseLabel || ""; enabled: updatesRoot.ub.canChoose === true; onClicked: bundleFileDialog.open() }
                     Text { objectName: "bundleFileName"; text: updatesRoot.ub.fileName || ""; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); elide: Text.ElideMiddle; Layout.fillWidth: true }
-                    Button { objectName: "bundleUpload"; text: updatesRoot.ub.uploadLabel || ""; enabled: updatesRoot.ub.canUpload === true; onClicked: suiteBackend.uploadUpdateBundle() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BU_UPLOAD"); objectName: "bundleUpload"; text: updatesRoot.ub.uploadLabel || ""; enabled: updatesRoot.ub.canUpload === true; onClicked: suiteBackend.uploadUpdateBundle() }
                 }
                 Text { objectName: "bundleTooLarge"; visible: (updatesRoot.ub.tooLarge || "") !== ""; text: updatesRoot.ub.tooLarge || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "bundleName"; visible: (updatesRoot.ub.name || "") !== ""; text: updatesRoot.ub.name || ""; color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -5779,13 +5779,13 @@ ApplicationWindow {
                             Text { visible: modelData.reason !== ""; text: modelData.reason; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             Text { objectName: "bundleProgress_" + modelData.name; text: modelData.progressText; color: modelData.tone === "bad" ? "#ee6b80" : modelData.tone === "good" ? "#4fd08a" : modelData.tone === "unknown" ? window.amber : window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             Text { visible: modelData.detail !== ""; text: modelData.detail; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-                            Button { objectName: "bundleChangesButton_" + modelData.name; text: modelData.changesLabel; flat: true; enabled: modelData.changes !== ""; onClicked: bundleRowColumn.open = !bundleRowColumn.open }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BU_CHANGES"); objectName: "bundleChangesButton_" + modelData.name; text: modelData.changesLabel; flat: true; enabled: modelData.changes !== ""; onClicked: bundleRowColumn.open = !bundleRowColumn.open }
                             Text { objectName: "bundleChanges_" + modelData.name; visible: bundleRowColumn.open && modelData.changes !== ""; text: modelData.changes; textFormat: Text.PlainText; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
                     }
                 }
                 Text { objectName: "bundleNothing"; visible: (updatesRoot.ub.nothing || "") !== ""; text: updatesRoot.ub.nothing || ""; color: "#7f8ea1"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Button { objectName: "bundleInstall"; visible: updatesRoot.ub.showInstall === true; text: updatesRoot.ub.installLabel || ""; enabled: updatesRoot.ub.canInstall === true; onClicked: suiteBackend.requestBundleInstall() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BU_INSTALL"); objectName: "bundleInstall"; visible: updatesRoot.ub.showInstall === true; text: updatesRoot.ub.installLabel || ""; enabled: updatesRoot.ub.canInstall === true; onClicked: suiteBackend.requestBundleInstall() }
                 Text { objectName: "bundleCheckOnly"; visible: (updatesRoot.ub.checkOnly || "") !== ""; text: updatesRoot.ub.checkOnly || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Card {
                     objectName: "bundleConfirm"
@@ -5803,7 +5803,7 @@ ApplicationWindow {
                         Text { text: updatesRoot.ub.confirmTitle || ""; color: window.amber; font.bold: true; font.pixelSize: window.fs(12) }
                         Text { objectName: "bundleConfirmText"; text: updatesRoot.ub.confirm || ""; textFormat: Text.PlainText; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.ub.needsBundlePassword === true; text: updatesRoot.ub.bundlePasswordLabel || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BUNDLEPASS");
                             id: bundlePassword
                             objectName: "bundlePassword"
                             visible: updatesRoot.ub.needsBundlePassword === true
@@ -5813,7 +5813,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.ub.needsCode === true; text: updatesRoot.ub.codeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: bundleCode
                             objectName: "bundleCode"
                             visible: updatesRoot.ub.needsCode === true
@@ -5824,7 +5824,7 @@ ApplicationWindow {
                         }
                         Text { visible: updatesRoot.ub.needsPassword === true || updatesRoot.ub.needsAccountCode === true; text: updatesRoot.ub.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text { visible: updatesRoot.ub.needsPassword === true; text: updatesRoot.ub.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                             id: ubProofPassword
                             objectName: "ubProofPassword"
                             visible: updatesRoot.ub.needsPassword === true
@@ -5834,7 +5834,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 240
                         }
                         Text { visible: updatesRoot.ub.needsAccountCode === true; text: updatesRoot.ub.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                             id: ubProofCode
                             objectName: "ubProofCode"
                             visible: updatesRoot.ub.needsAccountCode === true
@@ -5843,13 +5843,13 @@ ApplicationWindow {
                         }
                         RowLayout {
                             spacing: 8
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BU_CONFIRM");
                                 objectName: "bundleConfirmYes"
                                 text: updatesRoot.ub.installLabel || ""
                                 enabled: (updatesRoot.ub.needsCode !== true || bundleCode.text.length === 6) && (updatesRoot.ub.needsBundlePassword !== true || bundlePassword.text.length > 0) && (updatesRoot.ub.needsPassword !== true || ubProofPassword.text.length > 0) && (updatesRoot.ub.needsAccountCode !== true || ubProofCode.text.trim().length >= 6)
                                 onClicked: { suiteBackend.confirmBundleInstall(bundleCode.text, bundlePassword.text, ubProofPassword.text, ubProofCode.text); bundleCode.clear(); bundlePassword.clear(); ubProofPassword.clear(); ubProofCode.clear() }
                             }
-                            Button { objectName: "bundleConfirmNo"; text: updatesRoot.ub.confirmNo || ""; onClicked: { bundleCode.clear(); bundlePassword.clear(); ubProofPassword.clear(); ubProofCode.clear(); suiteBackend.cancelBundleInstall() } }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MT_NO"); objectName: "bundleConfirmNo"; text: updatesRoot.ub.confirmNo || ""; onClicked: { bundleCode.clear(); bundlePassword.clear(); ubProofPassword.clear(); ubProofCode.clear(); suiteBackend.cancelBundleInstall() } }
                         }
                     }
                 }
@@ -5865,7 +5865,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 8
                     Text { objectName: "bundleGaveUp"; text: updatesRoot.ub.gaveUp || ""; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Button { objectName: "bundleLookAgain"; text: updatesRoot.ub.lookAgain || ""; onClicked: suiteBackend.lookAgainUpdateBundle() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SU_LOOK"); objectName: "bundleLookAgain"; text: updatesRoot.ub.lookAgain || ""; onClicked: suiteBackend.lookAgainUpdateBundle() }
                 }
 
                 // -- The Android apps of the phone and of the watch the server hands out, with no GitHub. --
@@ -5883,7 +5883,7 @@ ApplicationWindow {
                         Text { objectName: "appsVersion_" + modelData.app; text: modelData.version; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(11) }
                         Text { text: modelData.sha256; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9) }
                         Text { text: modelData.source; color: "#7f8ea1"; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
-                        Button { objectName: "appsRemove_" + modelData.app; visible: modelData.canRemove; text: updatesRoot.au.removeLabel || ""; flat: true; onClicked: suiteBackend.removeAppUpdate(modelData.app, auProofPassword.text, auProofCode.text) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APP_REMOVE"); objectName: "appsRemove_" + modelData.app; visible: modelData.canRemove; text: updatesRoot.au.removeLabel || ""; flat: true; onClicked: suiteBackend.removeAppUpdate(modelData.app, auProofPassword.text, auProofCode.text) }
                     }
                 }
                 FileDialog {
@@ -5898,7 +5898,7 @@ ApplicationWindow {
                 Text { visible: updatesRoot.au.loaded === true; text: updatesRoot.au.chooseLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { visible: updatesRoot.au.loaded === true && (updatesRoot.au.needsPassword === true || updatesRoot.au.needsAccountCode === true); text: updatesRoot.au.proofHint || ""; color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { visible: updatesRoot.au.loaded === true && updatesRoot.au.needsPassword === true; text: updatesRoot.au.passwordLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MYPASS2");
                     id: auProofPassword
                     objectName: "auProofPassword"
                     visible: updatesRoot.au.loaded === true && updatesRoot.au.needsPassword === true
@@ -5908,7 +5908,7 @@ ApplicationWindow {
                     Layout.preferredWidth: 240
                 }
                 Text { visible: updatesRoot.au.loaded === true && updatesRoot.au.needsAccountCode === true; text: updatesRoot.au.accountCodeLabel || ""; color: window.textPrimary; font.pixelSize: window.fs(11) }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TP_CODE");
                     id: auProofCode
                     objectName: "auProofCode"
                     visible: updatesRoot.au.loaded === true && updatesRoot.au.needsAccountCode === true
@@ -5919,9 +5919,9 @@ ApplicationWindow {
                     visible: updatesRoot.au.loaded === true
                     Layout.fillWidth: true
                     spacing: 8
-                    Button { objectName: "appsBrowse"; text: updatesRoot.au.browseLabel || ""; enabled: updatesRoot.au.canChoose === true; onClicked: appFileDialog.open() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APP_FILE"); objectName: "appsBrowse"; text: updatesRoot.au.browseLabel || ""; enabled: updatesRoot.au.canChoose === true; onClicked: appFileDialog.open() }
                     Text { objectName: "appsFileName"; text: updatesRoot.au.fileName || ""; color: "#7f8ea1"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); elide: Text.ElideMiddle; Layout.fillWidth: true }
-                    Button { objectName: "appsUpload"; text: updatesRoot.au.uploadLabel || ""; enabled: updatesRoot.au.canUpload === true; onClicked: suiteBackend.uploadAppUpdate(auProofPassword.text, auProofCode.text) }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APP_UPLOAD"); objectName: "appsUpload"; text: updatesRoot.au.uploadLabel || ""; enabled: updatesRoot.au.canUpload === true; onClicked: suiteBackend.uploadAppUpdate(auProofPassword.text, auProofCode.text) }
                 }
                 Text { objectName: "appsTooLarge"; visible: (updatesRoot.au.tooLarge || "") !== ""; text: updatesRoot.au.tooLarge || ""; color: window.amber; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "appsMessage"; visible: (updatesRoot.au.message || "") !== ""; text: updatesRoot.au.message || ""; textFormat: Text.PlainText; color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -5940,13 +5940,13 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_LOG_LEVEL"); color: window.muted; font.pixelSize: window.fs(10) }
-                ComboBox {
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LOGLEVEL");
                     id: levelCombo
                     model: suiteBackend.logLevels
                     Layout.preferredWidth: 130
                     onActivated: suiteBackend.setLogLevelFilter(currentText)
                 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_SEARCH");
                     id: searchField
                     placeholderText: suiteBackend.uiText("LOG_SEARCH_PLACEHOLDER")
                     color: window.textPrimary
@@ -5954,7 +5954,7 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                     onTextChanged: suiteBackend.setLogSearchFilter(text)
                 }
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_CLEAR");
                     text: suiteBackend.uiText("COMMON_CLEAR")
                     onClicked: suiteBackend.clearLogs()
                 }
@@ -5990,7 +5990,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_PICK_AND_PLACE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                ComboBox {
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_TYPE");
                     id: pnpMachineCombo
                     Layout.preferredWidth: 190
                     model: suiteBackend.pnpMachineOptions
@@ -5999,8 +5999,8 @@ ApplicationWindow {
                     Component.onCompleted: currentIndex = indexOfValue(suiteBackend.pnpMachineType)
                     onActivated: suiteBackend.selectPnpMachine(currentValue)
                 }
-                Button { text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.pnpCanReset; onClicked: suiteBackend.resetPnp() }
-                ComboBox {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.pnpCanReset; onClicked: suiteBackend.resetPnp() }
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOD_ROBOT");
                     id: pnpRobotCombo
                     Layout.preferredWidth: 200
                     model: suiteBackend.pnpRobotOptions
@@ -6025,7 +6025,7 @@ ApplicationWindow {
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_ASSIGNED").replace("{machine}", suiteBackend.pnpMachineLabel); color: window.textPrimary; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_DESC"); color: window.muted; wrapMode: Text.WordWrap; Layout.preferredWidth: 320; horizontalAlignment: Text.AlignHCenter }
-                Button { text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", suiteBackend.pnpMachineLabel); enabled: suiteBackend.pnpHasRobot; onClicked: suiteBackend.enablePnp(); Layout.alignment: Qt.AlignHCenter }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_ENABLE"); text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", suiteBackend.pnpMachineLabel); enabled: suiteBackend.pnpHasRobot; onClicked: suiteBackend.enablePnp(); Layout.alignment: Qt.AlignHCenter }
             }
 
             ColumnLayout {
@@ -6034,7 +6034,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: suiteBackend.uiText("GROUP_MODULE_SETTINGS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOD_REMOVE");
                         id: pnpRemoveButton
                         text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                         contentItem: Text { text: pnpRemoveButton.text; color: "#f43f5e" }
@@ -6057,7 +6057,7 @@ ApplicationWindow {
                         fillMode: Image.PreserveAspectFit
                         cache: false
                         source: suiteBackend.vacuumPreviewError === "" && suiteBackend.vacuumPreviewVersion > 0 ? "image://vacuumFrame/" + suiteBackend.vacuumPreviewVersion : ""
-                        MouseArea {
+                        MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_3DVIEW");
                             anchors.fill: parent
                             property real lastX: 0
                             property real lastY: 0
@@ -6086,13 +6086,13 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 spacing: 8
                                 Text { text: modelData.label; color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 120 }
-                                Slider {
+                                Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_AXIS");
                                     Layout.fillWidth: true
                                     from: modelData.min; to: modelData.max
                                     value: modelData.value
                                     onMoved: suiteBackend.setPnpAxis(modelData.field, Math.round(value))
                                 }
-                                SpinBox {
+                                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_AXIS");
                                     from: modelData.min; to: modelData.max
                                     value: modelData.value
                                     editable: true
@@ -6120,7 +6120,7 @@ ApplicationWindow {
         rowSpacing: 4
         Repeater {
             model: values
-            delegate: Button {
+            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_SLOT");
                 required property bool modelData
                 required property int index
                 checkable: true
@@ -6160,7 +6160,7 @@ ApplicationWindow {
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_GANTRY"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
                             Text { text: suiteBackend.uiText("LBL_STEP"); color: window.muted; font.pixelSize: window.fs(10) }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_JOG_STEP");
                                 id: kbsStepCombo
                                 Layout.preferredWidth: 100
                                 model: suiteBackend.kbsJogSteps.map(function(s) { return s + " mm" })
@@ -6179,8 +6179,8 @@ ApplicationWindow {
                                     Text { text: modelData.value; color: "#f59e0b"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(16); Layout.alignment: Qt.AlignHCenter }
                                     RowLayout {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Button { text: "−"; implicitWidth: 30; onClicked: suiteBackend.jogKbsAxis(modelData.axis, -1) }
-                                        Button { text: "+"; implicitWidth: 30; onClicked: suiteBackend.jogKbsAxis(modelData.axis, 1) }
+                                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_JOG_NEG"); text: "−"; implicitWidth: 30; onClicked: suiteBackend.jogKbsAxis(modelData.axis, -1) }
+                                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_JOG_POS"); text: "+"; implicitWidth: 30; onClicked: suiteBackend.jogKbsAxis(modelData.axis, 1) }
                                     }
                                 }
                             }
@@ -6189,11 +6189,11 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 8
                             Text { text: suiteBackend.uiText("LBL_WIDTH_X"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: 100; to: 5000; value: suiteBackend.kbsTableWidth; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("width", value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_TAB_WIDTH"); from: 100; to: 5000; value: suiteBackend.kbsTableWidth; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("width", value) }
                             Text { text: suiteBackend.uiText("LBL_LENGTH_Y"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: 100; to: 5000; value: suiteBackend.kbsTableLength; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("length", value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_TAB_LENGTH"); from: 100; to: 5000; value: suiteBackend.kbsTableLength; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("length", value) }
                             Text { text: suiteBackend.uiText("LBL_HEIGHT_Z"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: 10; to: 1000; value: suiteBackend.kbsTableHeight; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("height", value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_TAB_HEIGHT"); from: 10; to: 1000; value: suiteBackend.kbsTableHeight; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setKbsTableSize("height", value) }
                         }
                     }
                 }
@@ -6214,8 +6214,8 @@ ApplicationWindow {
                             RowLayout { Text { text: suiteBackend.uiText("LBL_THERMISTOR_2"); color: window.muted; font.pixelSize: window.fs(10); Layout.fillWidth: true } Text { text: suiteBackend.kbsTherm2; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(12) } }
                             RowLayout {
                                 Text { text: suiteBackend.uiText("LBL_TARGET_TEMP"); color: window.muted; font.pixelSize: window.fs(10) }
-                                SpinBox { from: 0; to: suiteBackend.kbsBedCeiling; value: suiteBackend.kbsTargetTemp; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setKbsTargetTemp(value) }
-                                Button {
+                                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_BED_TARGET"); from: 0; to: suiteBackend.kbsBedCeiling; value: suiteBackend.kbsTargetTemp; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setKbsTargetTemp(value) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_BED_SSR");
                                     objectName: "kbsSsrButton"
                                     text: suiteBackend.kbsSsrOn ? suiteBackend.uiText("BTN_SSR_ON") : suiteBackend.uiText("BTN_SSR_OFF")
                                     // Switching the heater on switches 230 V mains: it asks first. Off never asks.
@@ -6236,13 +6236,13 @@ ApplicationWindow {
                             spacing: 6
                             Text { text: suiteBackend.uiText("LBL_ATC_REVOLVER_E0"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                             RowLayout {
-                                Button { text: "◀"; implicitWidth: 32; onClicked: suiteBackend.stepKbsAtc(-1) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_ATC_PREV"); text: "◀"; implicitWidth: 32; onClicked: suiteBackend.stepKbsAtc(-1) }
                                 Text { text: suiteBackend.kbsAtcIndex; color: "#a78bfa"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(18); Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
-                                Button { text: "▶"; implicitWidth: 32; onClicked: suiteBackend.stepKbsAtc(1) }
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_ATC_NEXT"); text: "▶"; implicitWidth: 32; onClicked: suiteBackend.stepKbsAtc(1) }
                             }
                             RowLayout {
                                 Text { text: suiteBackend.uiText("LBL_TOOL_COUNT"); color: window.muted; font.pixelSize: window.fs(10) }
-                                SpinBox { from: 2; to: 16; value: suiteBackend.kbsToolCount; editable: true; Layout.preferredWidth: 100; onValueModified: suiteBackend.setKbsToolCount(value) }
+                                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_TOOL_COUNT"); from: 2; to: 16; value: suiteBackend.kbsToolCount; editable: true; Layout.preferredWidth: 100; onValueModified: suiteBackend.setKbsToolCount(value) }
                             }
                             Text { text: suiteBackend.kbsHomed ? suiteBackend.uiText("LBL_HOMED") : suiteBackend.uiText("LBL_NOT_HOMED"); color: suiteBackend.kbsHomed ? window.green : window.amber; font.pixelSize: window.fs(10) }
                         }
@@ -6259,13 +6259,13 @@ ApplicationWindow {
                         spacing: 10
                         Text { text: suiteBackend.uiText("LBL_CONVEYOR"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                         Text { text: suiteBackend.uiText("LBL_CONVEYOR_NOT_INSTALLED"); color: window.muted; visible: !suiteBackend.kbsConveyorInstalled; Layout.fillWidth: true }
-                        Button { text: suiteBackend.uiText("BTN_MARK_INSTALLED"); visible: !suiteBackend.kbsConveyorInstalled; onClicked: suiteBackend.installKbsConveyor() }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_CONV_INSTALL"); text: suiteBackend.uiText("BTN_MARK_INSTALLED"); visible: !suiteBackend.kbsConveyorInstalled; onClicked: suiteBackend.installKbsConveyor() }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_CONV_RUN");
                             visible: suiteBackend.kbsConveyorInstalled
                             text: suiteBackend.kbsConveyorRunning ? suiteBackend.uiText("LBL_RUNNING") : suiteBackend.uiText("LBL_STOPPED")
                             onClicked: suiteBackend.toggleKbsConveyorRun()
                         }
-                        Slider {
+                        Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_CONV_SPEED");
                             visible: suiteBackend.kbsConveyorInstalled
                             Layout.fillWidth: true
                             from: 0; to: 100
@@ -6378,8 +6378,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText(suiteBackend.moduleHeadingKey); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.moduleEnabled; onClicked: suiteBackend.resetModuleConfig() }
-                ComboBox {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODRESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.moduleEnabled; onClicked: suiteBackend.resetModuleConfig() }
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOD_ROBOT");
                     id: moduleRobotCombo
                     Layout.preferredWidth: 200
                     model: suiteBackend.moduleRobotOptions
@@ -6404,7 +6404,7 @@ ApplicationWindow {
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_ASSIGNED").replace("{machine}", suiteBackend.moduleMachineName); color: window.textPrimary; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_DESC"); color: window.muted; wrapMode: Text.WordWrap; Layout.preferredWidth: 320; horizontalAlignment: Text.AlignHCenter }
-                Button { text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", suiteBackend.moduleMachineName); enabled: suiteBackend.moduleHasRobot; onClicked: suiteBackend.enableModuleConfig(); Layout.alignment: Qt.AlignHCenter }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODADD"); text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", suiteBackend.moduleMachineName); enabled: suiteBackend.moduleHasRobot; onClicked: suiteBackend.enableModuleConfig(); Layout.alignment: Qt.AlignHCenter }
             }
 
             ColumnLayout {
@@ -6420,7 +6420,7 @@ ApplicationWindow {
                         spacing: 8
                         RowLayout {
                             Text { text: suiteBackend.uiText("GROUP_MODULE_SETTINGS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOD_REMOVE");
                                 id: moduleRemoveButton
                                 text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                                 contentItem: Text { text: moduleRemoveButton.text; color: "#f43f5e" }
@@ -6431,7 +6431,7 @@ ApplicationWindow {
                             visible: suiteBackend.moduleExtraKind === "vacuum_table"
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("LBL_VACUUM_MODEL"); color: window.textPrimary }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_VT_MODEL");
                                 id: vacuumModelCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.vacuumModelOptions
@@ -6450,7 +6450,7 @@ ApplicationWindow {
                             visible: suiteBackend.moduleExtraKind === "heated_bed"
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("LBL_HEATED_MODEL"); color: window.textPrimary }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HB_MODEL");
                                 id: heatedModelCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.heatedModelOptions
@@ -6468,9 +6468,9 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 8
                             Text { text: suiteBackend.uiText("LBL_WIDTH_X"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: suiteBackend.moduleExtraKind === "heated_bed" ? 25 : 10; to: 5000; stepSize: ["vacuum_table", "heated_bed"].indexOf(suiteBackend.moduleExtraKind) >= 0 ? 5 : 10; value: suiteBackend.moduleWidth; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setModuleWidth(value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODWIDTH"); from: suiteBackend.moduleExtraKind === "heated_bed" ? 25 : 10; to: 5000; stepSize: ["vacuum_table", "heated_bed"].indexOf(suiteBackend.moduleExtraKind) >= 0 ? 5 : 10; value: suiteBackend.moduleWidth; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setModuleWidth(value) }
                             Text { text: suiteBackend.uiText("LBL_LENGTH_Y"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: suiteBackend.moduleExtraKind === "heated_bed" ? 25 : 10; to: 5000; stepSize: ["vacuum_table", "heated_bed"].indexOf(suiteBackend.moduleExtraKind) >= 0 ? 5 : 10; value: suiteBackend.moduleLength; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setModuleLength(value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODLENGTH"); from: suiteBackend.moduleExtraKind === "heated_bed" ? 25 : 10; to: 5000; stepSize: ["vacuum_table", "heated_bed"].indexOf(suiteBackend.moduleExtraKind) >= 0 ? 5 : 10; value: suiteBackend.moduleLength; editable: true; Layout.preferredWidth: 130; onValueModified: suiteBackend.setModuleLength(value) }
                         }
                     }
                 }
@@ -6487,8 +6487,8 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("GROUP_HEATING_CONTROLS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_TARGET_TEMP"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { from: 0; to: suiteBackend.moduleBedCeiling; value: suiteBackend.moduleTargetTemp; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setModuleTargetTemp(value) }
-                            Button {
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_BED_TARGET"); from: 0; to: suiteBackend.moduleBedCeiling; value: suiteBackend.moduleTargetTemp; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setModuleTargetTemp(value) }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_KB_BED_SSR");
                                 objectName: "moduleSsrButton"
                                 text: suiteBackend.moduleSsrOn ? suiteBackend.uiText("BTN_SSR_ON") : suiteBackend.uiText("BTN_SSR_OFF")
                                 onClicked: suiteBackend.moduleSsrOn
@@ -6522,13 +6522,13 @@ ApplicationWindow {
                         anchors.margins: 12
                         spacing: 10
                         Text { text: suiteBackend.uiText("GROUP_VACUUM_CONTROLS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_VT_PUMP");
                             text: suiteBackend.modulePumpOn ? suiteBackend.uiText("BTN_PUMP_ON") : suiteBackend.uiText("BTN_PUMP_OFF")
                             checkable: true
                             checked: suiteBackend.modulePumpOn
                             onClicked: suiteBackend.toggleModulePump()
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_VT_VALVE");
                             text: suiteBackend.moduleValveOn ? suiteBackend.uiText("BTN_VALVE_OPEN") : suiteBackend.uiText("BTN_VALVE_CLOSED")
                             checkable: true
                             checked: suiteBackend.moduleValveOn
@@ -6561,7 +6561,7 @@ ApplicationWindow {
                         fillMode: Image.PreserveAspectFit
                         cache: false
                         source: vacuumPreview.visible && suiteBackend.vacuumPreviewVersion > 0 && suiteBackend.vacuumPreviewError === "" ? "image://vacuumFrame/" + suiteBackend.vacuumPreviewVersion : ""
-                        MouseArea {
+                        MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_3DVIEW");
                             anchors.fill: parent
                             property real lastX: 0
                             property real lastY: 0
@@ -6597,7 +6597,7 @@ ApplicationWindow {
                 required property var modelData
                 spacing: 1
                 Text { text: modelData.label; color: window.muted; font.pixelSize: window.fs(8) }
-                SpinBox {
+                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ATCPOS");
                     from: modelData.min; to: modelData.max
                     value: Math.round(modelData.value)
                     editable: true
@@ -6964,7 +6964,7 @@ ApplicationWindow {
                     }
                 }
 
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PTZ");
                     id: ptzToggleBtn
                     visible: camCard.modelData.isIp
                     text: suiteBackend.uiText("BTN_PTZ_TOGGLE")
@@ -6983,7 +6983,7 @@ ApplicationWindow {
                             {label: "+", pan: 0, tilt: 0, zoom: 60},
                             {label: "−", pan: 0, tilt: 0, zoom: -60}
                         ]
-                        delegate: Button {
+                        delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PTZMOVE");
                             required property var modelData
                             text: modelData.label
                             Layout.fillWidth: true
@@ -7001,7 +7001,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
 
-                ComboBox {
+                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CV_TYPE");
                     Layout.fillWidth: true
                     model: camCard.modelData.typeOptions
                     currentIndex: camCard.modelData.typeIndex
@@ -7010,7 +7010,7 @@ ApplicationWindow {
 
                 RowLayout {
                     Text { text: suiteBackend.uiText("LBL_ASSIGNED_ROBOT"); color: window.muted; font.pixelSize: window.fs(9) }
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_ROBOT");
                         Layout.fillWidth: true
                         model: suiteBackend.cameraRobotOptions
                         textRole: "label"
@@ -7022,8 +7022,8 @@ ApplicationWindow {
 
                 RowLayout {
                     spacing: 4
-                    Button { text: suiteBackend.uiText("BTN_SOURCE_USB"); checkable: true; checked: !camCard.modelData.isIp; Layout.fillWidth: true; onClicked: suiteBackend.setCameraSourceType(camCard.modelData.id, "usb") }
-                    Button { text: suiteBackend.uiText("BTN_SOURCE_IP"); checkable: true; checked: camCard.modelData.isIp; Layout.fillWidth: true; onClicked: suiteBackend.setCameraSourceType(camCard.modelData.id, "ip") }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_USB"); text: suiteBackend.uiText("BTN_SOURCE_USB"); checkable: true; checked: !camCard.modelData.isIp; Layout.fillWidth: true; onClicked: suiteBackend.setCameraSourceType(camCard.modelData.id, "usb") }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_IP"); text: suiteBackend.uiText("BTN_SOURCE_IP"); checkable: true; checked: camCard.modelData.isIp; Layout.fillWidth: true; onClicked: suiteBackend.setCameraSourceType(camCard.modelData.id, "ip") }
                 }
 
                 ColumnLayout {
@@ -7031,18 +7031,18 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 3
                     Text { text: suiteBackend.uiText("LBL_HARDWARE_SOURCE"); color: window.muted; font.pixelSize: window.fs(9) }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_DEVICE");
                         Layout.fillWidth: true
                         text: camCard.modelData.hardwareSource
                         placeholderText: "/dev/video0"
                         onEditingFinished: suiteBackend.setCameraField(camCard.modelData.id, "hardware_source", text)
                     }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_DISCOVER");
                         text: suiteBackend.uiText("BTN_DISCOVER_USB")
                         Layout.fillWidth: true
                         onClicked: suiteBackend.discoverUsbDevices(camCard.modelData.id)
                     }
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_PICK");
                         Layout.fillWidth: true
                         visible: camCard.modelData.usbDevices.length > 0
                         model: camCard.modelData.usbDevices
@@ -7057,7 +7057,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 3
                     Text { text: suiteBackend.uiText("LBL_IP_HOST"); color: window.muted; font.pixelSize: window.fs(9) }
-                    TextField {
+                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_HOST");
                         id: ipHostField
                         Layout.fillWidth: true
                         text: camCard.modelData.ipHost
@@ -7067,7 +7067,7 @@ ApplicationWindow {
                     RowLayout {
                         ColumnLayout {
                             Text { text: suiteBackend.uiText("LBL_RTSP_PORT"); color: window.muted; font.pixelSize: window.fs(9) }
-                            SpinBox {
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_RTSP");
                                 id: rtspPortSpin
                                 from: 1; to: 65535
                                 value: camCard.modelData.rtspPort
@@ -7079,7 +7079,7 @@ ApplicationWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("LBL_RTSP_PATH"); color: window.muted; font.pixelSize: window.fs(9) }
-                            TextField {
+                            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_PATH");
                                 Layout.fillWidth: true
                                 text: camCard.modelData.rtspPath
                                 placeholderText: "/11"
@@ -7087,7 +7087,7 @@ ApplicationWindow {
                             }
                         }
                     }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_FINDPATH");
                         text: suiteBackend.uiText("BTN_DISCOVER_RTSP")
                         Layout.fillWidth: true
                         onClicked: suiteBackend.discoverRtspPath(camCard.modelData.id, ipHostField.text, rtspPortSpin.value, ipUserField.text, ipPassField.text)
@@ -7098,7 +7098,7 @@ ApplicationWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             Text { text: modelData.label; color: window.muted; font.pixelSize: window.fs(9) }
-                            TextField {
+                            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_PATH");
                                 Layout.fillWidth: true
                                 text: modelData.value
                                 onEditingFinished: suiteBackend.setCameraExtraPath(camCard.modelData.id, modelData.index, text)
@@ -7109,7 +7109,7 @@ ApplicationWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("LBL_IP_USERNAME"); color: window.muted; font.pixelSize: window.fs(9) }
-                            TextField {
+                            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CM_USER");
                                 id: ipUserField
                                 Layout.fillWidth: true
                                 text: camCard.modelData.ipUsername
@@ -7120,7 +7120,7 @@ ApplicationWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             Text { text: suiteBackend.uiText("COMMON_PASSWORD"); color: window.muted; font.pixelSize: window.fs(9) }
-                            TextField {
+                            TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CAMPASS");
                                 id: ipPassField
                                 Layout.fillWidth: true
                                 echoMode: pwEye5.revealed ? TextInput.Normal : TextInput.Password
@@ -7142,7 +7142,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
 
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CV_CONNECT");
                     Layout.fillWidth: true
                     text: suiteBackend.uiText("BTN_TOGGLE_CONNECTION") + " (" + (camCard.modelData.connected ? suiteBackend.uiText("STATUS_CONNECTED") : suiteBackend.uiText("STATUS_DISCONNECTED")) + ")"
                     onClicked: suiteBackend.toggleCameraConnection(camCard.modelData.id)
@@ -7151,12 +7151,12 @@ ApplicationWindow {
                 RowLayout {
                     visible: camCard.modelData.connected
                     spacing: 4
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CV_PHOTO");
                         text: suiteBackend.uiText("BTN_CAMERA_SNAPSHOT")
                         Layout.fillWidth: true
                         onClicked: suiteBackend.takeCameraSnapshot(camCard.modelData.id)
                     }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CV_RECORD");
                         property bool recording: suiteBackend.cameraRecordingIds.indexOf(camCard.modelData.id) !== -1
                         text: recording ? suiteBackend.uiText("BTN_CAMERA_RECORD_STOP") : suiteBackend.uiText("BTN_CAMERA_RECORD_START")
                         Layout.fillWidth: true
@@ -7217,13 +7217,13 @@ ApplicationWindow {
 
             RowLayout {
                 Text { text: suiteBackend.uiText("CAMERA_MEDIA_TITLE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16); Layout.fillWidth: true }
-                Button { text: suiteBackend.uiText("CAMERA_MEDIA_REFRESH"); onClicked: suiteBackend.loadCameraMedia() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); text: suiteBackend.uiText("CAMERA_MEDIA_REFRESH"); onClicked: suiteBackend.loadCameraMedia() }
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Button {
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CMV_ALL");
                     text: suiteBackend.uiText("CAMERA_MEDIA_ALL")
                     checkable: true
                     checked: suiteBackend.cameraMediaFilter === "all"
@@ -7231,7 +7231,7 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: suiteBackend.cameraMediaCameraIds
-                    delegate: Button {
+                    delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CMV_ONE");
                         required property var modelData
                         text: suiteBackend.uiText("LBL_CAM") + " " + modelData
                         checkable: true
@@ -7276,7 +7276,7 @@ ApplicationWindow {
                                         font.pixelSize: window.fs(10)
                                         wrapMode: Text.WrapAnywhere
                                     }
-                                    MouseArea {
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_CMV_ITEM");
                                         anchors.fill: parent
                                         onClicked: suiteBackend.selectCameraMediaItem(modelData.cameraId, modelData.kind, modelData.filename)
                                     }
@@ -7324,15 +7324,15 @@ ApplicationWindow {
                         RowLayout {
                             visible: suiteBackend.cameraMediaHasSelection && suiteBackend.cameraMediaIsRecording
                             spacing: 6
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MEDIAPLAY");
                                 text: suiteBackend.cameraMediaPlaying ? suiteBackend.uiText("COMMON_PAUSE") : suiteBackend.uiText("CAMERA_MEDIA_PLAY")
                                 onClicked: suiteBackend.toggleCameraMediaPlay()
                             }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MEDIASTOP");
                                 text: suiteBackend.uiText("CAMERA_MEDIA_STOP")
                                 onClicked: suiteBackend.stopCameraMediaPlay()
                             }
-                            Slider {
+                            Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MJ_SEEK");
                                 Layout.fillWidth: true
                                 from: 0
                                 to: Math.max(0, suiteBackend.cameraMediaFrameCount - 1)
@@ -7349,12 +7349,12 @@ ApplicationWindow {
                         RowLayout {
                             visible: suiteBackend.cameraMediaHasSelection
                             Item { Layout.fillWidth: true }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CMV_DOWNLOAD");
                                 objectName: "cameraMediaSaveButton"
                                 text: suiteBackend.uiText("CAMERA_MEDIA_SAVE_AS")
                                 onClicked: cameraMediaSaveDialog.open()
                             }
-                            Button {
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_CMV_DELETE");
                                 text: suiteBackend.uiText("COMMON_DELETE")
                                 onClicked: window.requestConfirm(suiteBackend.uiText("COMMON_DELETE"), suiteBackend.uiText("CAMERA_MEDIA_DELETE_CONFIRM"), function() { suiteBackend.deleteCameraMediaSelected() }, suiteBackend.uiText("COMMON_DELETE"))
                             }
@@ -7512,7 +7512,7 @@ ApplicationWindow {
                                     text: modelData.label
                                     color: window.textPrimary
                                     font.pixelSize: window.fs(9)
-                                    MouseArea { anchors.fill: parent; onClicked: suiteBackend.useFlasherGithubAsset(modelData.index) }
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_GHASSET"); anchors.fill: parent; onClicked: suiteBackend.useFlasherGithubAsset(modelData.index) }
                                 }
                             }
                         }
@@ -7533,7 +7533,7 @@ ApplicationWindow {
                                 Text {
                                     text: suiteBackend.uiText("LBL_ALLOW_DOWNGRADE")
                                     color: window.muted
-                                    MouseArea { anchors.fill: parent; onClicked: allowDowngradeCheck.toggle() }
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_DOWNGRADE"); anchors.fill: parent; onClicked: allowDowngradeCheck.toggle() }
                                 }
                             }
                             RowLayout {
@@ -7542,7 +7542,7 @@ ApplicationWindow {
                                 Text {
                                     text: suiteBackend.uiText("LBL_ERASE_FRAM")
                                     color: window.muted
-                                    MouseArea { anchors.fill: parent; onClicked: eraseFramCheck.toggle() }
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_ERASEFRAM"); anchors.fill: parent; onClicked: eraseFramCheck.toggle() }
                                 }
                             }
                             // The F-RAM of the kinematic brain: offered only when the version query said the server and the bridge have the operations on.
@@ -7555,13 +7555,13 @@ ApplicationWindow {
                                 Text { visible: suiteBackend.flasherFramNote !== ""; text: suiteBackend.flasherFramNote; color: window.amber; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 RowLayout {
                                     spacing: 8
-                                    Button {
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FR_SELFTEST");
                                         objectName: "flasherFramSelfTest"
                                         text: suiteBackend.uiText("BTN_FRAMOP_SELFTEST")
                                         enabled: suiteBackend.flasherFramReady
                                         onClicked: suiteBackend.flasherFramSelfTest()
                                     }
-                                    Button {
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_FR_ERASE");
                                         objectName: "flasherFramErase"
                                         text: suiteBackend.uiText("BTN_FRAMOP_ERASE")
                                         enabled: suiteBackend.flasherFramReady
@@ -7662,7 +7662,7 @@ ApplicationWindow {
                         spacing: 6
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_BOARD"); color: window.muted; font.pixelSize: window.fs(10) }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_TIER");
                                 id: testerTierCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.testerTierOptions
@@ -7682,7 +7682,7 @@ ApplicationWindow {
                         RowLayout {
                             visible: suiteBackend.testerNeedsRobotSlot
                             Text { text: suiteBackend.uiText("LBL_ROBOT_SLOT"); color: window.muted; font.pixelSize: window.fs(10) }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_SLOT");
                                 id: testerRobotCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.testerRobotOptions
@@ -7702,7 +7702,7 @@ ApplicationWindow {
                         Text { text: suiteBackend.testerHopDescription; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         RowLayout {
                             Text { text: suiteBackend.testerVersionLabel; color: window.textPrimary; font.pixelSize: window.fs(10); Layout.fillWidth: true }
-                            Button { text: suiteBackend.uiText("BTN_QUERY_VERSION"); enabled: suiteBackend.testerQueryEnabled; onClicked: suiteBackend.testerQueryVersion() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_VERSION"); text: suiteBackend.uiText("BTN_QUERY_VERSION"); enabled: suiteBackend.testerQueryEnabled; onClicked: suiteBackend.testerQueryVersion() }
                         }
                     }
                 }
@@ -7723,16 +7723,16 @@ ApplicationWindow {
                                 width: 60; height: 26; radius: 4
                                 color: suiteBackend.testerStatusColor
                                 border.width: 1; border.color: window.panelBorder
-                                MouseArea { anchors.fill: parent; onClicked: { testerColorDialog.selectedColor = suiteBackend.testerStatusColor; testerColorDialog.open() } }
+                                MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_LED"); anchors.fill: parent; onClicked: { testerColorDialog.selectedColor = suiteBackend.testerStatusColor; testerColorDialog.open() } }
                             }
                         }
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_RING_LED"); color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 100 }
-                            Button { text: suiteBackend.testerRingOn ? suiteBackend.uiText("LBL_ON") : suiteBackend.uiText("LBL_OFF"); onClicked: suiteBackend.toggleTesterRing() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_RING"); text: suiteBackend.testerRingOn ? suiteBackend.uiText("LBL_ON") : suiteBackend.uiText("LBL_OFF"); onClicked: suiteBackend.toggleTesterRing() }
                         }
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_OLED_MODE"); color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 100 }
-                            ComboBox {
+                            ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_OLED");
                                 Layout.preferredWidth: 140
                                 model: [suiteBackend.uiText("LBL_OLED_STANDARD"), suiteBackend.uiText("LBL_OLED_NIGHT"), suiteBackend.uiText("LBL_OLED_OFF")]
                                 property var modes: ["standard", "night", "off"]
@@ -7756,8 +7756,8 @@ ApplicationWindow {
                         Text { text: suiteBackend.uiText("LBL_FRAM"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(11) }
                         Text { text: suiteBackend.testerFramStateLabel; color: window.textPrimary; font.pixelSize: window.fs(10) }
                         RowLayout {
-                            Button { text: suiteBackend.uiText("BTN_FRAM_QUERY"); onClicked: suiteBackend.testerFramQuery() }
-                            Button { text: suiteBackend.uiText("BTN_FRAM_ERASE"); onClicked: suiteBackend.testerFramErase() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_FRAM_QUERY"); text: suiteBackend.uiText("BTN_FRAM_QUERY"); onClicked: suiteBackend.testerFramQuery() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_FRAM_ERASE"); text: suiteBackend.uiText("BTN_FRAM_ERASE"); onClicked: suiteBackend.testerFramErase() }
                         }
                     }
                 }
@@ -7787,7 +7787,7 @@ ApplicationWindow {
                     // over the button next to it.
                     Layout.preferredHeight: Math.max(selfTestNoteText.implicitHeight, selfTestButton.implicitHeight)
                     Text { id: selfTestNoteText; text: suiteBackend.uiText("LBL_SELF_TEST_NOTE"); color: window.muted; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_SELFTEST");
                         id: selfTestButton
                         text: suiteBackend.testerTesting ? "..." : suiteBackend.uiText("BTN_RUN_SELF_TEST")
                         enabled: suiteBackend.testerQueryEnabled && !suiteBackend.testerTesting
@@ -7811,7 +7811,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: suiteBackend.uiText("LBL_BUS_MONITOR"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(11); Layout.fillWidth: true }
-                    Button {
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_MONITOR");
                         text: suiteBackend.testerMonitorRunning ? suiteBackend.uiText("BTN_MONITOR_STOP") : suiteBackend.uiText("BTN_MONITOR_START")
                         enabled: suiteBackend.testerQueryEnabled || suiteBackend.testerMonitorRunning
                         onClicked: suiteBackend.toggleTesterMonitor()
@@ -7894,7 +7894,7 @@ ApplicationWindow {
                     asynchronous: true
                     source: visible ? ("image://viewportFrame/" + suiteBackend.viewportFrameVersion) : ""
 
-                    MouseArea {
+                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_3DNAV");
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         property real lastX: 0
@@ -8051,7 +8051,7 @@ ApplicationWindow {
                         asynchronous: true
                         visible: suiteBackend.catalogPreviewError === "" && suiteBackend.catalogPreviewVersion > 0
                         source: visible ? ("image://catalogFrame/" + suiteBackend.catalogPreviewVersion) : ""
-                        MouseArea {
+                        MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_3DVIEW");
                             anchors.fill: parent
                             property real lastX: 0
                             property real lastY: 0
@@ -8083,14 +8083,14 @@ ApplicationWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RC_MAKER");
                             Layout.fillWidth: true
                             model: suiteBackend.catalogManufacturers
                             textRole: "label"
                             valueRole: "value"
                             onActivated: suiteBackend.setCatalogManufacturer(currentValue)
                         }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RC_DOF");
                             Layout.preferredWidth: 130
                             model: [suiteBackend.uiText("OPT_ALL_DOF"), "5-DOF", "6-DOF"]
                             onActivated: suiteBackend.setCatalogDof(currentIndex === 1 ? 5 : (currentIndex === 2 ? 6 : 0))
@@ -8112,14 +8112,14 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 8
-                                CheckBox {
+                                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RC_ENABLE");
                                     checked: modelData.enabled
                                     onToggled: suiteBackend.setCatalogModelEnabled(modelData.model, checked)
                                 }
                                 Text { text: modelData.model; color: window.textPrimary; font.pixelSize: window.fs(11); font.bold: modelData.selected; Layout.fillWidth: true; elide: Text.ElideRight }
                                 Text { text: modelData.manufacturer; color: window.muted; font.pixelSize: window.fs(10) }
                             }
-                            MouseArea {
+                            MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_RC_PICK");
                                 anchors.fill: parent
                                 anchors.leftMargin: 40
                                 onClicked: suiteBackend.selectCatalogModel(modelData.model)
@@ -8156,7 +8156,7 @@ ApplicationWindow {
 
                 Text { text: suiteBackend.uiText("PLANNING_SIM_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(12) }
                 Text { text: suiteBackend.uiText("PLANNING_SIM_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                TextArea {
+                TextArea { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_PLAN_TEXT");
                     id: planText
                     objectName: "planningPlanText"
                     Layout.fillWidth: true
@@ -8164,8 +8164,8 @@ ApplicationWindow {
                     font.family: "monospace"
                     text: "{\n  \"steps\": [\n    {\"id\": \"a\", \"primitive\": \"MOVE_TO\", \"robot\": \"r1\", \"params\": {\"location\": \"bin\"}},\n    {\"id\": \"b\", \"primitive\": \"GRIP\", \"robot\": \"r1\", \"params\": {\"target\": \"pcb\"}, \"duration_s\": 0.5, \"depends_on\": [\"a\"]}\n  ],\n  \"constraints\": {\"workspace\": {\"min\": [0, 0, 0], \"max\": [500, 500, 300]}, \"locations\": {\"bin\": [200, 0, 100]}, \"robots\": [\"r1\"]}\n}"
                 }
-                Button { objectName: "planningSimulate"; text: suiteBackend.uiText("PLANNING_SIM_RUN"); enabled: suiteBackend.planningView.busy !== "sim" && suiteBackend.planningView.busy !== "traj"; onClicked: suiteBackend.simulatePlan(planText.text) }
-                Button { objectName: "planningTrajectory"; text: suiteBackend.uiText("PLANNING_TRAJ_RUN"); enabled: suiteBackend.planningView.busy !== "sim" && suiteBackend.planningView.busy !== "traj"; onClicked: suiteBackend.checkPlanTrajectory(planText.text) }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_SIM"); objectName: "planningSimulate"; text: suiteBackend.uiText("PLANNING_SIM_RUN"); enabled: suiteBackend.planningView.busy !== "sim" && suiteBackend.planningView.busy !== "traj"; onClicked: suiteBackend.simulatePlan(planText.text) }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_TRAJ"); objectName: "planningTrajectory"; text: suiteBackend.uiText("PLANNING_TRAJ_RUN"); enabled: suiteBackend.planningView.busy !== "sim" && suiteBackend.planningView.busy !== "traj"; onClicked: suiteBackend.checkPlanTrajectory(planText.text) }
                 Text { text: suiteBackend.uiText("PLANNING_TRAJ_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "planningSimError"; visible: suiteBackend.planningView.simulationError !== ""; text: suiteBackend.planningView.simulationError; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 ColumnLayout {
@@ -8191,7 +8191,7 @@ ApplicationWindow {
 
                 Text { text: suiteBackend.uiText("PLANNING_ETA_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(12) }
                 Text { text: suiteBackend.uiText("PLANNING_ETA_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Button { objectName: "planningEtaLoad"; text: suiteBackend.uiText("PLANNING_ETA_LOAD"); enabled: suiteBackend.planningView.busy !== "eta"; onClicked: suiteBackend.loadPlanningEta() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_ETA"); objectName: "planningEtaLoad"; text: suiteBackend.uiText("PLANNING_ETA_LOAD"); enabled: suiteBackend.planningView.busy !== "eta"; onClicked: suiteBackend.loadPlanningEta() }
                 Text { objectName: "planningEtaError"; visible: suiteBackend.planningView.etaError !== ""; text: suiteBackend.planningView.etaError; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 ColumnLayout {
                     visible: suiteBackend.planningView.eta !== null && suiteBackend.planningView.eta !== undefined
@@ -8207,16 +8207,16 @@ ApplicationWindow {
                 Text { text: suiteBackend.uiText("PLANNING_RUL_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(12) }
                 Text { text: suiteBackend.uiText("PLANNING_RUL_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { text: suiteBackend.uiText("PLANNING_RUL_POINTS"); color: window.textPrimary; font.pixelSize: window.fs(10) }
-                TextArea { id: rulPoints; objectName: "planningRulPoints"; Layout.fillWidth: true; Layout.preferredHeight: 90; font.family: "monospace" }
+                TextArea { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_RUL_POINTS"); id: rulPoints; objectName: "planningRulPoints"; Layout.fillWidth: true; Layout.preferredHeight: 90; font.family: "monospace" }
                 Text { text: suiteBackend.uiText("PLANNING_RUL_LIMIT"); color: window.textPrimary; font.pixelSize: window.fs(10) }
-                TextField { id: rulLimit; objectName: "planningRulLimit"; Layout.preferredWidth: 120 }
-                Button { objectName: "planningRulRun"; text: suiteBackend.uiText("PLANNING_RUL_RUN"); enabled: suiteBackend.planningView.busy !== "rul"; onClicked: suiteBackend.estimateRul(rulPoints.text, rulLimit.text) }
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_RUL_LIMIT"); id: rulLimit; objectName: "planningRulLimit"; Layout.preferredWidth: 120 }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_RUL"); objectName: "planningRulRun"; text: suiteBackend.uiText("PLANNING_RUL_RUN"); enabled: suiteBackend.planningView.busy !== "rul"; onClicked: suiteBackend.estimateRul(rulPoints.text, rulLimit.text) }
                 Text { objectName: "planningRulError"; visible: suiteBackend.planningView.rulError !== ""; text: suiteBackend.planningView.rulError; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { objectName: "planningRulResult"; visible: suiteBackend.planningView.rul !== ""; text: suiteBackend.planningView.rul; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                 Text { text: suiteBackend.uiText("PLANNING_TRAIN_TITLE"); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(12) }
                 Text { text: suiteBackend.uiText("PLANNING_TRAIN_HELP"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Button { objectName: "planningTrainLoad"; text: suiteBackend.uiText("PLANNING_TRAIN_LOAD"); onClicked: trainPlanDialog.open() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PL_TRAIN_LOAD"); objectName: "planningTrainLoad"; text: suiteBackend.uiText("PLANNING_TRAIN_LOAD"); onClicked: trainPlanDialog.open() }
                 Text { objectName: "planningTrainError"; visible: suiteBackend.planningView.trainError !== ""; text: suiteBackend.planningView.trainError; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 ColumnLayout {
                     visible: suiteBackend.planningView.train !== null && suiteBackend.planningView.train !== undefined
@@ -8254,13 +8254,13 @@ ApplicationWindow {
                 spacing: 10
                 Text { text: suiteBackend.uiText("DOCK_ECOSYSTEM_MAP"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                CheckBox {
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EM_EVIDENCE");
                     objectName: "ecoMapEvidenceToggle"
                     text: suiteBackend.uiText("ECOMAP_EVIDENCE_SHOW")
                     checked: mapRoot.view.showEvidence === true
                     onToggled: suiteBackend.setMapEvidence(checked)
                 }
-                Button { objectName: "ecoMapRefresh"; text: suiteBackend.uiText("ECOMAP_REFRESH"); onClicked: suiteBackend.refreshMap() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "ecoMapRefresh"; text: suiteBackend.uiText("ECOMAP_REFRESH"); onClicked: suiteBackend.refreshMap() }
             }
             Text { text: suiteBackend.uiText("ECOMAP_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
             Text { visible: mapRoot.view.showEvidence === true; text: suiteBackend.uiText("ECOMAP_EVIDENCE_HINT"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -8272,7 +8272,7 @@ ApplicationWindow {
                     spacing: 6
                     Repeater {
                         model: mapRoot.view.filters
-                        delegate: Button {
+                        delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EM_STATE");
                             required property var modelData
                             objectName: "ecoMapFilter_" + modelData.key
                             text: modelData.label
@@ -8282,7 +8282,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EM_SEARCH");
                     objectName: "ecoMapSearch"
                     Layout.preferredWidth: 180
                     placeholderText: suiteBackend.uiText("ECOMAP_SEARCH")
@@ -8379,7 +8379,7 @@ ApplicationWindow {
                     spacing: 6
                     Repeater {
                         model: setupRoot.view.parts || []
-                        delegate: Button {
+                        delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETPART");
                             required property var modelData
                             objectName: "setupPart_" + modelData.id
                             text: modelData.label
@@ -8389,7 +8389,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                TextField {
+                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETSEARCH");
                     objectName: "setupSearch"
                     visible: setupRoot.view.search !== undefined && setupRoot.view.search !== null
                     Layout.fillWidth: true
@@ -8411,7 +8411,7 @@ ApplicationWindow {
                             spacing: 6
                             Repeater {
                                 model: modelData.parts
-                                delegate: Button {
+                                delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETPART");
                                     required property var modelData
                                     objectName: "setupChoice_" + modelData.id
                                     text: modelData.label
@@ -8521,7 +8521,7 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: setupRoot.view.toggles || []
-                    delegate: CheckBox {
+                    delegate: CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETCHECK");
                         required property var modelData
                         objectName: "setupToggle_" + modelData.id
                         text: modelData.label
@@ -8536,7 +8536,7 @@ ApplicationWindow {
                     spacing: 8
                     Repeater {
                         model: setupRoot.view.buttons || []
-                        delegate: Button {
+                        delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETACTION");
                             required property var modelData
                             objectName: "setupButton_" + modelData.id
                             text: modelData.label
@@ -8567,8 +8567,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("DOCK_ECOSYSTEM_HEALTH"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { objectName: "ecoHealthTour"; visible: suiteBackend.toursEnabled; text: suiteBackend.screenTourLabel; onClicked: suiteBackend.startTour("health") }
-                Button { objectName: "ecoHealthRefresh"; text: suiteBackend.uiText("ECOHEALTH_REFRESH"); onClicked: suiteBackend.refreshEcoHealth() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HM_TOUR_SCREEN"); objectName: "ecoHealthTour"; visible: suiteBackend.toursEnabled; text: suiteBackend.screenTourLabel; onClicked: suiteBackend.startTour("health") }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "ecoHealthRefresh"; text: suiteBackend.uiText("ECOHEALTH_REFRESH"); onClicked: suiteBackend.refreshEcoHealth() }
             }
             Text { text: suiteBackend.uiText("ECOHEALTH_DESC"); color: "#556070"; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
             Text { objectName: "ecoHealthProblem"; visible: suiteBackend.ecoHealthStatus !== ""; text: suiteBackend.ecoHealthStatus; color: "#ee6b80"; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -8591,7 +8591,7 @@ ApplicationWindow {
                 spacing: 6
                 Repeater {
                     model: suiteBackend.ecoHealthFilters
-                    delegate: Button {
+                    delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EH_FILTER");
                         required property var modelData
                         objectName: "ecoHealthFilter_" + modelData.key
                         text: modelData.label
@@ -8961,7 +8961,7 @@ ApplicationWindow {
                             anchors.margins: 14
                             spacing: 8
                             Text { text: suiteBackend.uiText("GROUP_SAFETY_ARMING"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ARMREQ");
                                 id: armRequiredBox
                                 objectName: "armRequiredBox"
                                 text: suiteBackend.uiText("LBL_SAFETY_ARM_REQUIRED")
@@ -8973,7 +8973,7 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 8
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_ARM_TTL"); color: window.muted; Layout.preferredWidth: 260 }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ARMTTL");
                                     objectName: "armTtlField"
                                     text: safetyBody.form.armTtlSeconds !== undefined ? safetyBody.form.armTtlSeconds : ""
                                     onTextEdited: safetyBody.edit({ armTtlSeconds: text })
@@ -8983,7 +8983,7 @@ ApplicationWindow {
                                 }
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_BETWEEN") + " " + safetyBody.hard.armTtlMinS + " - " + safetyBody.hard.armTtlMaxS; color: "#556070"; font.pixelSize: window.fs(10) }
                             }
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REQCTRL");
                                 id: requireControllerBox
                                 objectName: "requireControllerBox"
                                 text: suiteBackend.uiText("LBL_SAFETY_REQUIRE_CONTROLLER")
@@ -8995,7 +8995,7 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 8
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_AUDIT_MOTION"); color: window.muted; Layout.preferredWidth: 260; wrapMode: Text.WordWrap }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AUDITSEC");
                                     objectName: "auditMotionField"
                                     text: safetyBody.form.auditMotionSeconds !== undefined ? safetyBody.form.auditMotionSeconds : ""
                                     onTextEdited: safetyBody.edit({ auditMotionSeconds: text })
@@ -9033,20 +9033,20 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_DEFAULT_ROW"); color: window.textPrimary; font.bold: true; Layout.preferredWidth: 150 }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MAXSTEP");
                                     objectName: "defaultAmountField"
                                     text: safetyBody.form.defaultMaxAmount !== undefined ? safetyBody.form.defaultMaxAmount : ""
                                     onTextEdited: safetyBody.edit({ defaultMaxAmount: text })
                                     Layout.preferredWidth: 130; color: window.textPrimary
                                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                 }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MAXABS");
                                     text: safetyBody.form.defaultMaxAbsolute !== undefined ? safetyBody.form.defaultMaxAbsolute : ""
                                     onTextEdited: safetyBody.edit({ defaultMaxAbsolute: text })
                                     Layout.preferredWidth: 130; color: window.textPrimary
                                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                 }
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_BEDMAX");
                                     text: safetyBody.form.defaultBedMaxC !== undefined ? safetyBody.form.defaultBedMaxC : ""
                                     onTextEdited: safetyBody.edit({ defaultBedMaxC: text })
                                     Layout.preferredWidth: 130; color: window.textPrimary
@@ -9062,28 +9062,28 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: 6
                                     Text { text: modelRow.modelData.model; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 150; elide: Text.ElideRight }
-                                    TextField {
+                                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MSTEP");
                                         text: modelRow.modelData.maxAmount
                                         placeholderText: suiteBackend.uiText("LBL_SAFETY_INHERIT")
                                         onTextEdited: safetyBody.editRow(modelRow.index, { maxAmount: text })
                                         Layout.preferredWidth: 130; color: window.textPrimary
                                         background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                     }
-                                    TextField {
+                                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MABS");
                                         text: modelRow.modelData.maxAbsolute
                                         placeholderText: suiteBackend.uiText("LBL_SAFETY_INHERIT")
                                         onTextEdited: safetyBody.editRow(modelRow.index, { maxAbsolute: text })
                                         Layout.preferredWidth: 130; color: window.textPrimary
                                         background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                     }
-                                    TextField {
+                                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MBED");
                                         text: modelRow.modelData.bedMaxC
                                         placeholderText: suiteBackend.uiText("LBL_SAFETY_INHERIT")
                                         onTextEdited: safetyBody.editRow(modelRow.index, { bedMaxC: text })
                                         Layout.preferredWidth: 130; color: window.textPrimary
                                         background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                     }
-                                    Button {
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RMMODEL");
                                         text: "×"
                                         implicitHeight: 26
                                         Accessible.name: suiteBackend.uiText("BTN_SAFETY_REMOVE_MODEL")
@@ -9097,7 +9097,7 @@ ApplicationWindow {
                             }
                             RowLayout {
                                 spacing: 6
-                                TextField {
+                                TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SF_NEWMODEL");
                                     id: newModelField
                                     objectName: "newModelField"
                                     placeholderText: suiteBackend.uiText("PLACEHOLDER_SAFETY_MODEL")
@@ -9105,7 +9105,7 @@ ApplicationWindow {
                                     color: window.textPrimary
                                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                 }
-                                Button {
+                                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ADDMODEL");
                                     text: suiteBackend.uiText("BTN_SAFETY_ADD_MODEL")
                                     onClicked: {
                                         var name = newModelField.text.trim()
@@ -9129,7 +9129,7 @@ ApplicationWindow {
                             spacing: 8
                             Text { text: suiteBackend.uiText("GROUP_SAFETY_MOTION"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                             Text { text: suiteBackend.uiText("HINT_SAFETY_MOTION"); color: "#556070"; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                            CheckBox {
+                            CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOTION");
                                 objectName: "motionEnabledBox"
                                 text: suiteBackend.uiText("LBL_SAFETY_MOTION_ENABLED")
                                 checked: safetyBody.form.motion !== undefined && safetyBody.form.motion.enabled === true
@@ -9140,7 +9140,7 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 8
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_MAX_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
-                                ComboBox {
+                                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PRESETDEF");
                                     objectName: "motionMaxPresetBox"
                                     model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
                                     currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.maxPreset)
@@ -9151,7 +9151,7 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 8
                                 Text { text: suiteBackend.uiText("LBL_SAFETY_MOTION_DEFAULT_PRESET"); color: window.muted; Layout.preferredWidth: 260 }
-                                ComboBox {
+                                ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PRESETMAX");
                                     objectName: "motionDefaultPresetBox"
                                     model: [suiteBackend.uiText("LBL_SAFETY_PRESET_SLOW"), suiteBackend.uiText("LBL_SAFETY_PRESET_MEDIUM"), suiteBackend.uiText("LBL_SAFETY_PRESET_FAST")]
                                     currentIndex: safetyBody.form.motion === undefined ? 0 : safetyBody.presetNames.indexOf(safetyBody.form.motion.defaultPreset)
@@ -9165,7 +9165,7 @@ ApplicationWindow {
                                 spacing: 12
                                 Repeater {
                                     model: safetyBody.typeNames
-                                    delegate: CheckBox {
+                                    delegate: CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOTIONTYPE");
                                         id: typeBox
                                         required property var modelData
                                         required property int index
@@ -9187,7 +9187,7 @@ ApplicationWindow {
                                     required property int index
                                     spacing: 8
                                     Text { text: suiteBackend.uiText(safetyBody.presetKeys[tcpRow.index]); color: window.muted; Layout.preferredWidth: 120 }
-                                    TextField {
+                                    TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TCP");
                                         objectName: "motionTcp_" + tcpRow.modelData
                                         text: safetyBody.form.motion === undefined ? "" : safetyBody.form.motion.tcp[tcpRow.modelData]
                                         onTextEdited: safetyBody.editMotionTcp(tcpRow.modelData, text)
@@ -9201,7 +9201,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         spacing: 10
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SAFESAVE");
                             objectName: "safetySaveButton"
                             text: suiteBackend.uiText("BTN_SAFETY_SAVE")
                             enabled: safetyBody.dirty
@@ -9213,7 +9213,7 @@ ApplicationWindow {
                                     suiteBackend.saveSafetyLimits(wantedForm)
                             }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SAFEDEF");
                             text: suiteBackend.uiText("BTN_SAFETY_DEFAULTS")
                             onClicked: { safetyBody.form = suiteBackend.safetyDefaultsForm(); safetyBody.dirty = true }
                         }
@@ -9253,7 +9253,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AU_TYPE");
                         id: auditTypeCombo
                         objectName: "auditTypeCombo"
                         Layout.preferredWidth: 220
@@ -9263,7 +9263,7 @@ ApplicationWindow {
                         Component.onCompleted: currentIndex = indexOfValue(suiteBackend.auditType)
                         onActivated: suiteBackend.setAuditType(currentValue)
                     }
-                    ComboBox {
+                    ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AU_ROBOT");
                         id: auditRobotCombo
                         objectName: "auditRobotCombo"
                         Layout.preferredWidth: 220
@@ -9282,9 +9282,9 @@ ApplicationWindow {
                         ToolTip.visible: hovered
                         ToolTip.text: suiteBackend.uiText("AUDIT_FILTER_LIMIT")
                     }
-                    Button { objectName: "auditRefreshButton"; text: suiteBackend.uiText("AUDIT_REFRESH"); enabled: !suiteBackend.auditBusy; onClicked: suiteBackend.refreshAudit() }
-                    Button { objectName: "auditVerifyButton"; text: suiteBackend.uiText("AUDIT_VERIFY"); enabled: !suiteBackend.auditBusy; onClicked: suiteBackend.verifyAudit() }
-                    Button { objectName: "auditExportButton"; text: suiteBackend.uiText("AUDIT_EXPORT"); enabled: !suiteBackend.auditBusy; onClicked: auditExportDialog.open() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AU_REFRESH"); objectName: "auditRefreshButton"; text: suiteBackend.uiText("AUDIT_REFRESH"); enabled: !suiteBackend.auditBusy; onClicked: suiteBackend.refreshAudit() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AU_VERIFY"); objectName: "auditVerifyButton"; text: suiteBackend.uiText("AUDIT_VERIFY"); enabled: !suiteBackend.auditBusy; onClicked: suiteBackend.verifyAudit() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_AU_EXPORT"); objectName: "auditExportButton"; text: suiteBackend.uiText("AUDIT_EXPORT"); enabled: !suiteBackend.auditBusy; onClicked: auditExportDialog.open() }
                 }
                 Text { visible: suiteBackend.auditMessage !== ""; text: suiteBackend.auditMessage; color: window.green; font.bold: true; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Text { visible: suiteBackend.auditError !== ""; text: suiteBackend.auditError; color: "#ee6b80"; font.bold: true; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -9395,7 +9395,7 @@ ApplicationWindow {
                     Text { text: suiteBackend.uiText("USERS_COL_USERNAME"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.preferredWidth: 180 }
                     Text { text: suiteBackend.uiText("USERS_COL_ROLE"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.preferredWidth: 110 }
                     Text { text: suiteBackend.uiText("USERS_COL_CREATED"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.fillWidth: true }
-                    Button { objectName: "usersRefreshButton"; text: suiteBackend.uiText("USERS_REFRESH"); enabled: !suiteBackend.usersBusy; onClicked: suiteBackend.refreshUsers() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "usersRefreshButton"; text: suiteBackend.uiText("USERS_REFRESH"); enabled: !suiteBackend.usersBusy; onClicked: suiteBackend.refreshUsers() }
                 }
                 ListView {
                     objectName: "usersList"
@@ -9410,13 +9410,13 @@ ApplicationWindow {
                         Text { textFormat: Text.PlainText; text: modelData.username + (modelData.own ? " (" + suiteBackend.uiText("USERS_YOU") + ")" : ""); color: window.textPrimary; font.bold: true; font.pixelSize: window.fs(11); Layout.preferredWidth: 180; elide: Text.ElideRight }
                         Text { text: modelData.roleLabel; color: modelData.role === "admin" ? window.green : window.cyan; font.bold: true; font.pixelSize: window.fs(10); Layout.preferredWidth: 110 }
                         Text { text: modelData.created; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TOTPRESET");
                             objectName: "usersTotpResetButton"
                             text: suiteBackend.uiText("TOTP_RESET_BUTTON")
                             enabled: !suiteBackend.usersBusy
                             onClicked: { totpResetDialog.target = modelData.username; totpResetDialog.open() }
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_DELETE");
                             objectName: "usersDeleteButton"
                             text: suiteBackend.uiText("COMMON_DELETE")
                             enabled: !suiteBackend.usersBusy
@@ -9432,7 +9432,7 @@ ApplicationWindow {
                         Layout.alignment: Qt.AlignTop
                         spacing: 6
                         Text { text: suiteBackend.uiText("USERS_CHANGE_TITLE"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_RENAME_PICK");
                             id: usersChangeAccount
                             objectName: "usersChangeAccount"
                             Layout.fillWidth: true
@@ -9441,7 +9441,7 @@ ApplicationWindow {
                             displayText: currentIndex < 0 ? suiteBackend.uiText("USERS_SELECT_ACCOUNT") : currentText
                             currentIndex: -1
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_NEWNAME");
                             id: usersChangeName
                             objectName: "usersChangeName"
                             Layout.fillWidth: true
@@ -9449,7 +9449,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_NEWPASS");
                             id: usersChangePassword
                             objectName: "usersChangePassword"
                             Layout.fillWidth: true
@@ -9460,7 +9460,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_ROLE");
                             id: usersChangeRole
                             objectName: "usersChangeRole"
                             Layout.fillWidth: true
@@ -9468,7 +9468,7 @@ ApplicationWindow {
                             textRole: "label"
                             valueRole: "value"
                         }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_RENAME");
                             objectName: "usersChangeButton"
                             text: suiteBackend.uiText("USERS_APPLY")
                             enabled: !suiteBackend.usersBusy
@@ -9483,7 +9483,7 @@ ApplicationWindow {
                         Layout.alignment: Qt.AlignTop
                         spacing: 6
                         Text { text: suiteBackend.uiText("USERS_CREATE_TITLE"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_NAME");
                             id: usersNewName
                             objectName: "usersNewName"
                             Layout.fillWidth: true
@@ -9491,7 +9491,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        TextField {
+                        TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ACCPASS");
                             id: usersNewPassword
                             objectName: "usersNewPassword"
                             Layout.fillWidth: true
@@ -9502,7 +9502,7 @@ ApplicationWindow {
                             color: window.textPrimary
                             background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                         }
-                        ComboBox {
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_ROLE");
                             id: usersNewRole
                             objectName: "usersNewRole"
                             Layout.fillWidth: true
@@ -9511,7 +9511,7 @@ ApplicationWindow {
                             valueRole: "value"
                         }
                         Text { text: suiteBackend.uiText("USERS_ROLE_HINT"); color: window.muted; font.pixelSize: window.fs(10); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_CREATE");
                             objectName: "usersCreateButton"
                             text: suiteBackend.uiText("USERS_CREATE_BUTTON")
                             enabled: !suiteBackend.usersBusy
@@ -9566,7 +9566,7 @@ ApplicationWindow {
                     Text { text: suiteBackend.uiText("MODELS_COL_CATEGORY"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.preferredWidth: 140 }
                     Text { text: suiteBackend.uiText("MODELS_COL_DATE"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.preferredWidth: 150 }
                     Text { text: suiteBackend.uiText("MODELS_COL_ATTRIBUTION"); color: "#556070"; font.bold: true; font.pixelSize: window.fs(10); Layout.fillWidth: true }
-                    Button { objectName: "modelsRefreshButton"; text: suiteBackend.uiText("MODELS_REFRESH"); enabled: !suiteBackend.modelsBusy; onClicked: suiteBackend.refreshModels() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_GEN_REFRESH"); objectName: "modelsRefreshButton"; text: suiteBackend.uiText("MODELS_REFRESH"); enabled: !suiteBackend.modelsBusy; onClicked: suiteBackend.refreshModels() }
                 }
                 ListView {
                     objectName: "modelsList"
@@ -9582,7 +9582,7 @@ ApplicationWindow {
                         Text { text: modelData.category; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.preferredWidth: 140; elide: Text.ElideRight }
                         Text { text: modelData.submitted; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.preferredWidth: 150; elide: Text.ElideRight }
                         Text { objectName: "modelsAttribution"; text: modelData.attribution; color: window.muted; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
-                        Button {
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_URDFSAVE");
                             objectName: "modelsSaveButton"
                             text: suiteBackend.uiText("MODELS_SAVE")
                             onClicked: { modelUrdfSaveDialog.category = modelData.category; modelUrdfSaveDialog.slug = modelData.slug; modelUrdfSaveDialog.open() }

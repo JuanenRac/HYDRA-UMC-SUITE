@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The controls of the window explain themselves:** the buttons, fields, boxes, lists, sliders and clickable surfaces of the window that had no help show a tooltip that says what each one does, in the eight languages. `tests/control_tips_checks.py` (run by `tests/verify_client_messages_translated.py`) fails when a control has no tooltip or a language is missing a text.
+
 ## [0.8.1.4] - Flash and operator PIN switches, versions and maintenance in Updates, and tooltips in Connected apps
 
 - **The flash switch always asks for the password and a one-time code:** turning on the flash with a signed update manifest now asks for both every time, whatever the update switches of the server say, because the server refuses the change without them.
