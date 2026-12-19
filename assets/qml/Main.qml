@@ -4328,8 +4328,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_XY_TABLE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.xyCanReset; onClicked: suiteBackend.resetXyTable() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.xyCanReset; onClicked: suiteBackend.resetXyTable() }
                 ComboBox {
+                    ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ROBOT")
                     id: xyRobotCombo
                     Layout.preferredWidth: 200
                     model: suiteBackend.xyRobotOptions
@@ -4354,7 +4355,7 @@ ApplicationWindow {
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_ASSIGNED").replace("{machine}", "XY Table"); color: window.textPrimary; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_DESC"); color: window.muted; wrapMode: Text.WordWrap; Layout.preferredWidth: 320; horizontalAlignment: Text.AlignHCenter }
-                Button { text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "XY Table"); enabled: suiteBackend.xyHasRobot; onClicked: suiteBackend.enableXyTable(); Layout.alignment: Qt.AlignHCenter }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_ADD"); text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "XY Table"); enabled: suiteBackend.xyHasRobot; onClicked: suiteBackend.enableXyTable(); Layout.alignment: Qt.AlignHCenter }
             }
 
             ColumnLayout {
@@ -4371,6 +4372,7 @@ ApplicationWindow {
                         RowLayout {
                             Text { text: suiteBackend.uiText("GROUP_MODULE_SETTINGS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
                             Button {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_REMOVE")
                                 id: xyRemoveButton
                                 text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                                 contentItem: Text { text: xyRemoveButton.text; color: "#f43f5e" }
@@ -4380,9 +4382,9 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 8
                             Text { text: suiteBackend.uiText("LBL_WIDTH_X"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { id: widthSpin; from: 100; to: 5000; stepSize: 10; value: suiteBackend.xyWidth; editable: true; onValueModified: suiteBackend.setXyWidth(value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_WIDTH"); id: widthSpin; from: 100; to: 5000; stepSize: 10; value: suiteBackend.xyWidth; editable: true; onValueModified: suiteBackend.setXyWidth(value) }
                             Text { text: suiteBackend.uiText("LBL_LENGTH_Y"); color: window.muted; font.pixelSize: window.fs(10) }
-                            SpinBox { id: lengthSpin; from: 100; to: 5000; stepSize: 10; value: suiteBackend.xyLength; editable: true; onValueModified: suiteBackend.setXyLength(value) }
+                            SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_LENGTH"); id: lengthSpin; from: 100; to: 5000; stepSize: 10; value: suiteBackend.xyLength; editable: true; onValueModified: suiteBackend.setXyLength(value) }
                         }
                     }
                 }
@@ -4398,6 +4400,7 @@ ApplicationWindow {
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_STEP"); color: window.muted; font.pixelSize: window.fs(10) }
                             ComboBox {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_STEP")
                                 id: stepCombo
                                 Layout.preferredWidth: 100
                                 model: suiteBackend.xyJogSteps.map(function(s) { return s + " mm" })
@@ -4411,20 +4414,20 @@ ApplicationWindow {
                                 Text { text: suiteBackend.uiText("QT_XY_TABLE_X_AXIS"); color: window.muted; font.pixelSize: window.fs(10) }
                                 Text { text: suiteBackend.xyPosX; color: "#f59e0b"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(16) }
                                 RowLayout {
-                                    Button { text: "◀"; onClicked: suiteBackend.jogXyTable("x", -1) }
-                                    Button { text: "▶"; onClicked: suiteBackend.jogXyTable("x", 1) }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_X_MINUS"); text: "◀"; onClicked: suiteBackend.jogXyTable("x", -1) }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_X_PLUS"); text: "▶"; onClicked: suiteBackend.jogXyTable("x", 1) }
                                 }
                             }
                             ColumnLayout {
                                 Text { text: suiteBackend.uiText("QT_XY_TABLE_Y_AXIS"); color: window.muted; font.pixelSize: window.fs(10) }
                                 Text { text: suiteBackend.xyPosY; color: "#f59e0b"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(16) }
                                 RowLayout {
-                                    Button { text: "▼"; onClicked: suiteBackend.jogXyTable("y", -1) }
-                                    Button { text: "▲"; onClicked: suiteBackend.jogXyTable("y", 1) }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_Y_MINUS"); text: "▼"; onClicked: suiteBackend.jogXyTable("y", -1) }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_Y_PLUS"); text: "▲"; onClicked: suiteBackend.jogXyTable("y", 1) }
                                 }
                             }
                             Item { Layout.fillWidth: true }
-                            Button { text: suiteBackend.uiText("BTN_SAVE_CONFIG"); Layout.alignment: Qt.AlignBottom; onClicked: xyTableSaveDialog.open() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_SAVE"); text: suiteBackend.uiText("BTN_SAVE_CONFIG"); Layout.alignment: Qt.AlignBottom; onClicked: xyTableSaveDialog.open() }
                         }
                     }
                 }
@@ -6742,10 +6745,11 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_ATC"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.atcConfigured; onClicked: suiteBackend.resetAtc() }
-                Button { text: suiteBackend.uiText("BTN_LOAD_CONFIG"); enabled: suiteBackend.atcHasRobot; onClicked: atcLoadDialog.open() }
-                Button { text: suiteBackend.uiText("BTN_SAVE_CONFIG"); enabled: suiteBackend.atcHasRobot && suiteBackend.atcConfigured; onClicked: atcSaveDialog.open() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.atcConfigured; onClicked: suiteBackend.resetAtc() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_LOAD"); text: suiteBackend.uiText("BTN_LOAD_CONFIG"); enabled: suiteBackend.atcHasRobot; onClicked: atcLoadDialog.open() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_SAVE"); text: suiteBackend.uiText("BTN_SAVE_CONFIG"); enabled: suiteBackend.atcHasRobot && suiteBackend.atcConfigured; onClicked: atcSaveDialog.open() }
                 ComboBox {
+                    ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ROBOT")
                     id: atcRobotCombo
                     Layout.preferredWidth: 190
                     model: suiteBackend.atcRobotOptions
@@ -6772,7 +6776,7 @@ ApplicationWindow {
                 spacing: 8
                 Text { text: suiteBackend.uiText("LBL_NO_MODULE_ASSIGNED").replace("{machine}", "ATC"); color: window.textPrimary; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                 Text { text: suiteBackend.uiText("LBL_ATC_EMPTY_DESC"); color: window.muted; wrapMode: Text.WordWrap; Layout.preferredWidth: 320; horizontalAlignment: Text.AlignHCenter }
-                Button { text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "ATC"); enabled: suiteBackend.atcHasRobot; onClicked: suiteBackend.enableAtc(); Layout.alignment: Qt.AlignHCenter }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_ENABLE"); text: suiteBackend.uiText("BTN_ENABLE_MODULE").replace("{machine}", "ATC"); enabled: suiteBackend.atcHasRobot; onClicked: suiteBackend.enableAtc(); Layout.alignment: Qt.AlignHCenter }
             }
 
             RowLayout {
@@ -6796,6 +6800,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Item { Layout.fillWidth: true }
                             Button {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_REMOVE")
                                 id: atcRemoveButton
                                 text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                                 contentItem: Text { text: atcRemoveButton.text; color: "#f43f5e" }
@@ -6813,6 +6818,8 @@ ApplicationWindow {
                                     checkable: true
                                     checked: suiteBackend.atcType === modelData.key
                                     onClicked: suiteBackend.setAtcType(modelData.key)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: suiteBackend.uiText(modelData.key === "revolver" ? "TIP_MOD_ATC_REVOLVER" : modelData.key === "horizontal_panel" ? "TIP_MOD_ATC_HORIZONTAL" : "TIP_MOD_ATC_VERTICAL")
                                 }
                             }
                         }
@@ -6827,6 +6834,7 @@ ApplicationWindow {
                                 spacing: 4
                                 Text { text: suiteBackend.uiText("LBL_PANEL_GRID_LAYOUT"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(11) }
                                 ComboBox {
+                                    ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_GRID")
                                     Layout.preferredWidth: 120
                                     model: suiteBackend.atcPanelGridOptions
                                     currentIndex: suiteBackend.atcPanelGridOptions.indexOf(suiteBackend.atcPanelGrid)
@@ -6845,10 +6853,10 @@ ApplicationWindow {
                                 anchors.margins: 10
                                 spacing: 6
                                 Text { text: suiteBackend.uiText("LBL_REVOLVER_CAPACITY"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(11) }
-                                SpinBox { from: 1; to: 16; value: suiteBackend.atcRevolverSlots; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setAtcRevolverSlots(value) }
+                                SpinBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_CAPACITY"); from: 1; to: 16; value: suiteBackend.atcRevolverSlots; editable: true; Layout.preferredWidth: 110; onValueModified: suiteBackend.setAtcRevolverSlots(value) }
                                 RowLayout {
                                     Text { text: suiteBackend.uiText("LBL_BASE_PICKUP_POS"); color: window.muted; font.pixelSize: window.fs(10); Layout.fillWidth: true }
-                                    Button { text: suiteBackend.uiText("BTN_EDIT_POS"); checkable: true; checked: suiteBackend.atcBaseEditing; onClicked: suiteBackend.toggleAtcBasePos() }
+                                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_POSE"); text: suiteBackend.uiText("BTN_EDIT_POS"); checkable: true; checked: suiteBackend.atcBaseEditing; onClicked: suiteBackend.toggleAtcBasePos() }
                                 }
                                 AtcPosFields { visible: suiteBackend.atcBaseEditing; fields: suiteBackend.atcBasePos; slotKey: "revolver" }
                             }
@@ -6869,12 +6877,14 @@ ApplicationWindow {
                                     RowLayout {
                                         Text { text: modelData.slot + 1; color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 20 }
                                         ComboBox {
+                                            ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_TOOL")
                                             Layout.fillWidth: true
                                             model: suiteBackend.atcToolOptions
                                             currentIndex: modelData.toolIndex
                                             onActivated: suiteBackend.setAtcTool(modelData.slot, currentText)
                                         }
                                         Button {
+                                            ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_SLOT_POSE")
                                             visible: modelData.showPosButton
                                             text: suiteBackend.uiText("BTN_EDIT_POS")
                                             checkable: true
@@ -7431,6 +7441,7 @@ ApplicationWindow {
                         RowLayout {
                             Text { text: suiteBackend.uiText("LBL_BOARD"); color: window.muted; font.pixelSize: window.fs(10) }
                             ComboBox {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_BOARD")
                                 id: flasherTierCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.flasherTierOptions
@@ -7451,6 +7462,7 @@ ApplicationWindow {
                             visible: suiteBackend.flasherNeedsRobotSlot
                             Text { text: suiteBackend.uiText("LBL_ROBOT_SLOT"); color: window.muted; font.pixelSize: window.fs(10) }
                             ComboBox {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_SLOT")
                                 id: flasherRobotCombo
                                 Layout.fillWidth: true
                                 model: suiteBackend.flasherRobotOptions
@@ -7471,6 +7483,7 @@ ApplicationWindow {
                         RowLayout {
                             Text { text: suiteBackend.flasherVersionLabel; color: window.textPrimary; font.pixelSize: window.fs(10); Layout.fillWidth: true }
                             Button {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_QUERY")
                                 text: suiteBackend.flasherQueryBusy ? "..." : suiteBackend.uiText("BTN_QUERY_VERSION")
                                 enabled: !suiteBackend.flasherQueryBusy
                                 onClicked: suiteBackend.flasherQueryVersion()
@@ -7489,8 +7502,9 @@ ApplicationWindow {
                         spacing: 6
                         Text { text: suiteBackend.uiText("LBL_FIRMWARE_FILE"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(11) }
                         RowLayout {
-                            Button { text: suiteBackend.uiText("BTN_BROWSE_BIN"); Layout.fillWidth: true; onClicked: flasherBrowseDialog.open() }
+                            Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_BROWSE"); text: suiteBackend.uiText("BTN_BROWSE_BIN"); Layout.fillWidth: true; onClicked: flasherBrowseDialog.open() }
                             Button {
+                                ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_GITHUB")
                                 visible: suiteBackend.flasherGithubAvailable
                                 text: suiteBackend.flasherGithubBusy ? "..." : suiteBackend.flasherGithubButtonLabel
                                 enabled: !suiteBackend.flasherGithubBusy
@@ -7529,7 +7543,7 @@ ApplicationWindow {
                             // indicator/contentItem layout interaction instead).
                             RowLayout {
                                 spacing: 6
-                                CheckBox { id: allowDowngradeCheck; checked: suiteBackend.flasherAllowDowngrade; onToggled: suiteBackend.setFlasherAllowDowngrade(checked) }
+                                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_DOWNGRADE"); id: allowDowngradeCheck; checked: suiteBackend.flasherAllowDowngrade; onToggled: suiteBackend.setFlasherAllowDowngrade(checked) }
                                 Text {
                                     text: suiteBackend.uiText("LBL_ALLOW_DOWNGRADE")
                                     color: window.muted
@@ -7538,7 +7552,7 @@ ApplicationWindow {
                             }
                             RowLayout {
                                 spacing: 6
-                                CheckBox { id: eraseFramCheck; enabled: suiteBackend.flasherEraseFramEnabled; checked: suiteBackend.flasherEraseFram; onToggled: suiteBackend.setFlasherEraseFram(checked) }
+                                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_ERASE"); id: eraseFramCheck; enabled: suiteBackend.flasherEraseFramEnabled; checked: suiteBackend.flasherEraseFram; onToggled: suiteBackend.setFlasherEraseFram(checked) }
                                 Text {
                                     text: suiteBackend.uiText("LBL_ERASE_FRAM")
                                     color: window.muted
@@ -7575,6 +7589,7 @@ ApplicationWindow {
                 }
 
                 Button {
+                    ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_FLASH_FLASH")
                     Layout.fillWidth: true
                     text: suiteBackend.uiText("BTN_FLASH_NOW")
                     enabled: suiteBackend.flasherCanFlash

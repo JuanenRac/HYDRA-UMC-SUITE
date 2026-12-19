@@ -18,8 +18,6 @@ CONTROL_TYPES = {
     "Slider", "RangeSlider", "Dial", "TextField", "TextArea", "TextInput", "TextEdit", "TabButton", "MenuItem", "MouseArea", "TapHandler",
     "ItemDelegate", "CheckDelegate", "SwitchDelegate",
 }
-# Screens whose tooltips are written apart (tool changer, XY table and firmware): their controls are not asked for one here.
-EXPLAINED_APART = re.compile(r"\b(?:xy|atc|flasher)\w*Dialog\b|suiteBackend\.\w*(?:Xy|Atc|Flasher|xy[A-Z]|atc[A-Z]|flasher[A-Z])")
 
 
 def mask(source):
@@ -87,7 +85,7 @@ def _definition_body(source, masked, close, name):
 
 def without_tooltip(source):
     return [(line, name, own) for line, name, own in controls(source)
-            if "ToolTip.text" not in own and not re.search(r"\bvisible\s*:\s*false\b", own) and not EXPLAINED_APART.search(own)]
+            if "ToolTip.text" not in own and not re.search(r"\bvisible\s*:\s*false\b", own)]
 
 
 def read(path):

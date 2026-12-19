@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import clients_tips_checks
+import module_tips_checks
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, LANGUAGE_FOLDER
 
 PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
@@ -84,6 +85,7 @@ def main() -> None:
             assert table[key].strip(), f"{code}: {key} is empty"
     check_common_texts(codes)
     assert clients_tips_checks.run(ROOT) == 0, "the tooltips of the Connected apps screen are not in step with the language files"
+    assert module_tips_checks.run(ROOT) == 0, "the tooltips of the module and firmware screens are not in step with the language files"
     print(f"verify_language_files: OK ({len(codes)} languages x {len(english)} keys)")
 
 
