@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The controls of the window explain themselves:** the buttons, fields, boxes, lists, sliders and clickable surfaces of the window that had no help show a tooltip that says what each one does, in the eight languages. `tests/control_tips_checks.py` (run by `tests/verify_client_messages_translated.py`) fails when a control has no tooltip or a language is missing a text.
+
 - **The README counts 83 offline verify scripts:** the verifier of the motion presets is included, in the eight languages.
 
 - **Tooltips on the tool changer, XY table and firmware screens:** their selectors, fields and buttons say in a few words what they do when the pointer rests on them, in the eight languages. A test keeps the screens and the language files in step.

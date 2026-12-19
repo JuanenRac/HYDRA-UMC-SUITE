@@ -15,7 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import control_tips_checks
 from hydra_suite import i18n
 from hydra_suite.net import client
 
@@ -62,6 +64,7 @@ def main() -> None:
     use("japanese")
     check("japanese keeps the placeholder filled", "{" not in client.describe_rejection(FakeResponse(403), i18n._("MSG_NET_WHAT_WRITE")))
     use("english")
+    check("every control of the window has its tooltip", control_tips_checks.run(ROOT) == 0)
     print("verify_client_messages_translated: OK")
 
 
