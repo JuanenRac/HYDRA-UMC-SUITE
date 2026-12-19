@@ -1201,6 +1201,38 @@ def _run() -> None:
     assert engine.rootObjects(), "Main.qml must load with the real bridge"
     assert not warnings, f"QML must load with zero warnings, got: {warnings}"
 
+    # The assistant is drawn with the window, opens, answers and opens screens; its choices are not written to the real configuration here.
+    from PySide6.QtCore import QObject
+    kept_save, saved = qs.save_config, []
+    qs.save_config = lambda updates: saved.append(updates) or True
+    window = engine.rootObjects()[0]
+    assert window.findChild(QObject, "assistantMascot") is not None and window.findChild(QObject, "assistantBubble") is not None
+    qml_bridge.assistantAct("toggle")
+    app.processEvents()
+    assert qml_bridge.assistantView["open"] is True and qml_bridge.assistantView["actions"]
+    assert window.findChild(QObject, "assistantBubble").property("visible") is True
+    for action in ("show", "next", "done", "more"):
+        qml_bridge.assistantAct(action)
+        app.processEvents()
+    qml_bridge.assistantAsk("how do I record and play a trajectory")
+    app.processEvents()
+    qml_bridge.assistantAct("goto")
+    app.processEvents()
+    assert qml_bridge.activePanel == "trajectory"
+    qml_bridge.assistantAsk("what is missing?")
+    for _tick in range(3):
+        loop.run_until_complete(asyncio.sleep(0))
+    assert qml_bridge.assistantView["body"]
+    qml_bridge.assistantMove(0.1, 0.2)
+    assert saved[-1] == {"assistant_x": 0.1, "assistant_y": 0.2}
+    qml_bridge.assistantAct("home")
+    qml_bridge.assistantAct("hide")
+    app.processEvents()
+    assert qml_bridge.assistantView["away"] is True
+    qs.save_config = kept_save
+    qml_bridge.navigatePanel("overview")
+    assert not warnings, f"Assistant QML warnings: {warnings}"
+
     # Exercise the lazy-loaded Vacuum Table panel, not only the overview.
     from PySide6.QtCore import QTimer
     for owner in (bridge, qml_bridge):

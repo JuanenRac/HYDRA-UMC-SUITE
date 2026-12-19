@@ -220,6 +220,233 @@ ApplicationWindow {
         }
     }
 
+    // The assistant ("Hydri"), the port of STUDIO's: a small mascot over the work area with a bubble. It only explains, answers and opens screens:
+    // nothing in it moves or changes a machine, and it lives below the header, the dialogs and the global STOP.
+    Item {
+        id: hydri
+        objectName: "assistant"
+        anchors.fill: parent
+        z: 500
+        property var view: suiteBackend.assistantView
+        visible: view.visible === true
+        readonly property real unit: view.scale || 1
+        readonly property real mascotWidth: Math.round(56 * unit)
+        readonly property real mascotHeight: Math.round(63 * unit)
+        readonly property real maxLeft: Math.max(0, width - mascotWidth)
+        readonly property real maxTop: Math.max(0, height - mascotHeight)
+        property var dragged: null
+        readonly property real restLeft: view.placed ? Math.max(0, Math.min(maxLeft, view.x * width)) : Math.max(0, width - 18 - mascotWidth)
+        readonly property real restTop: view.placed ? Math.max(0, Math.min(maxTop, view.y * height)) : Math.max(0, height - 12 - mascotHeight)
+        function moveTo(left, top) {
+            if (width > 0 && height > 0)
+                suiteBackend.assistantMove(Math.max(0, Math.min(maxLeft, left)) / width, Math.max(0, Math.min(maxTop, top)) / height)
+        }
+
+        Item {
+            id: hydriMascot
+            objectName: "assistantMascot"
+            x: hydri.dragged ? hydri.dragged.x : hydri.restLeft
+            y: hydri.dragged ? hydri.dragged.y : hydri.restTop
+            width: hydri.mascotWidth
+            height: hydri.mascotHeight
+            opacity: hydri.view.away ? 0.55 : 1
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: hydri.view.name + ". " + hydri.view.tip
+            Accessible.onPressAction: suiteBackend.assistantAct("toggle")
+            Keys.onReturnPressed: suiteBackend.assistantAct("toggle")
+            Keys.onSpacePressed: suiteBackend.assistantAct("toggle")
+            Keys.onLeftPressed: if (!hydri.view.pinned) hydri.moveTo(x - 24, y)
+            Keys.onRightPressed: if (!hydri.view.pinned) hydri.moveTo(x + 24, y)
+            Keys.onUpPressed: if (!hydri.view.pinned) hydri.moveTo(x, y - 24)
+            Keys.onDownPressed: if (!hydri.view.pinned) hydri.moveTo(x, y + 24)
+
+            // drawn on the 64 x 72 grid of STUDIO's mascot
+            Item {
+                id: hydriFigure
+                width: 64
+                height: 72
+                anchors.centerIn: parent
+                scale: hydri.mascotWidth / 64
+                property real bob: 0
+                transform: Translate { y: hydriFigure.bob }
+                SequentialAnimation on bob {
+                    running: hydri.visible && hydri.view.motion === true && !hydri.view.away && !hydri.dragged
+                    loops: Animation.Infinite
+                    alwaysRunToEnd: true
+                    NumberAnimation { to: -3; duration: 1600; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 0; duration: 1600; easing.type: Easing.InOutSine }
+                }
+                Rectangle { x: 31; y: 6; width: 2; height: 9; color: "#38bdf8" }
+                Rectangle { x: 19; y: 5; width: 2; height: 13; rotation: -45; color: "#38bdf8" }
+                Rectangle { x: 43; y: 5; width: 2; height: 13; rotation: 45; color: "#38bdf8" }
+                Rectangle { x: 29; y: 1; width: 6; height: 6; radius: 3; color: "#38bdf8" }
+                Rectangle { x: 12; y: 3; width: 6; height: 6; radius: 3; color: "#34d399" }
+                Rectangle { x: 46; y: 3; width: 6; height: 6; radius: 3; color: "#fb7185" }
+                Rectangle { x: 10; y: 14; width: 44; height: 34; radius: 12; color: "#0f2a3a"; border.width: 2; border.color: hydriMascot.activeFocus ? "#ffffff" : "#38bdf8" }
+                Rectangle { x: 16; y: 22; width: 32; height: 16; radius: 8; color: "#020617"; border.width: 1; border.color: "#155e75" }
+                Rectangle { x: 22; y: 27; width: 6; height: 6; radius: 3; color: "#67e8f9" }
+                Rectangle { x: 36; y: 27; width: 6; height: 6; radius: 3; color: "#67e8f9" }
+                Rectangle {
+                    id: hydriMouth
+                    x: 27; y: 42; width: 10; height: 2; radius: 2; color: "#67e8f9"
+                    property bool talking: suiteBackend.assistantSpeaking
+                    SequentialAnimation on height {
+                        running: hydri.visible && hydri.view.motion === true && hydriMouth.talking
+                        loops: Animation.Infinite
+                        alwaysRunToEnd: true
+                        NumberAnimation { to: 6; duration: 140 }
+                        NumberAnimation { to: 2; duration: 140 }
+                    }
+                }
+                Rectangle { x: 18; y: 50; width: 28; height: 16; radius: 7; color: "#0b2433"; border.width: 2; border.color: "#38bdf8" }
+                Rectangle { x: 29; y: 55; width: 6; height: 6; radius: 3; color: "#34d399" }
+            }
+            MouseArea {
+                objectName: "assistantMouse"
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: hydri.view.pinned ? Qt.PointingHandCursor : Qt.OpenHandCursor
+                ToolTip.visible: containsMouse && !pressed
+                ToolTip.delay: 600
+                ToolTip.text: hydri.view.tip || ""
+                property point from
+                property bool moved: false
+                onPressed: (mouse) => { from = mapToItem(hydri, mouse.x, mouse.y); moved = false }
+                onPositionChanged: (mouse) => {
+                    if (!pressed || hydri.view.pinned) return
+                    var at = mapToItem(hydri, mouse.x, mouse.y)
+                    var dx = at.x - from.x, dy = at.y - from.y
+                    if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+                    moved = true
+                    hydri.dragged = Qt.point(Math.max(0, Math.min(hydri.maxLeft, hydri.restLeft + dx)), Math.max(0, Math.min(hydri.maxTop, hydri.restTop + dy)))
+                }
+                // the release that ends a drag is not a press on the mascot
+                onReleased: {
+                    if (moved && hydri.dragged) {
+                        var at = hydri.dragged
+                        hydri.moveTo(at.x, at.y)
+                        hydri.dragged = null
+                    } else {
+                        suiteBackend.assistantAct("toggle")
+                    }
+                }
+                onCanceled: hydri.dragged = null
+            }
+        }
+
+        Rectangle {
+            id: hydriBubble
+            objectName: "assistantBubble"
+            visible: hydri.view.open === true
+            width: Math.min(360, hydri.width - 16)
+            height: Math.min(hydriColumn.implicitHeight + 24, hydri.height - 16)
+            radius: 14
+            color: window.panel
+            border.width: 1
+            border.color: window.cyan
+            readonly property var spot: suiteBackend.assistantPlace(hydriMascot.x, hydriMascot.y, hydriMascot.width, hydriMascot.height, width, height, hydri.width, hydri.height)
+            x: spot.x
+            y: spot.y
+            // a press on the bubble does not reach what is under it
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; ToolTip.visible: false; onWheel: (wheel) => wheel.accepted = true }
+            Flickable {
+                anchors.fill: parent
+                anchors.margins: 12
+                clip: true
+                contentWidth: width
+                contentHeight: hydriColumn.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout {
+                    id: hydriColumn
+                    width: parent.width
+                    spacing: 8
+                    Text { objectName: "assistantMeta"; visible: text !== ""; text: hydri.view.meta || ""; textFormat: Text.PlainText; color: window.muted; font.pixelSize: window.fs(9); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "assistantTitle"; visible: text !== ""; text: hydri.view.title || ""; textFormat: Text.PlainText; color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { objectName: "assistantBody"; text: hydri.view.body || ""; textFormat: Text.PlainText; color: window.textPrimary; font.pixelSize: window.fs(11); wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: hydri.view.actions
+                            delegate: Button {
+                                required property var modelData
+                                objectName: "assistantAction_" + modelData.id
+                                text: modelData.label
+                                enabled: modelData.enabled
+                                highlighted: modelData.primary
+                                ToolTip.visible: hovered
+                                ToolTip.text: modelData.tip
+                                onClicked: suiteBackend.assistantAct(modelData.id)
+                            }
+                        }
+                    }
+                    Text { visible: text !== ""; text: hydri.view.chipsTitle || ""; color: window.muted; font.pixelSize: window.fs(9); Layout.fillWidth: true }
+                    Repeater {
+                        model: hydri.view.chips
+                        delegate: Button {
+                            id: hydriChip
+                            required property var modelData
+                            flat: true
+                            Layout.fillWidth: true
+                            Accessible.name: modelData.label
+                            ToolTip.visible: hovered
+                            ToolTip.text: modelData.tip
+                            onClicked: suiteBackend.assistantAct(modelData.id)
+                            contentItem: Text { text: hydriChip.modelData.label; textFormat: Text.PlainText; color: window.cyan; font.pixelSize: window.fs(10); wrapMode: Text.Wrap }
+                        }
+                    }
+                    Row {
+                        spacing: 4
+                        Repeater {
+                            model: hydri.view.corner
+                            delegate: Button {
+                                required property var modelData
+                                objectName: "assistantCorner_" + modelData.id
+                                text: modelData.label
+                                implicitWidth: 40
+                                highlighted: modelData.on
+                                Accessible.name: modelData.tip
+                                ToolTip.visible: hovered
+                                ToolTip.text: modelData.tip
+                                // the pin keeps the place where the mascot is now
+                                onClicked: {
+                                    if (modelData.id === "pin") suiteBackend.assistantPin(hydriMascot.x / Math.max(1, hydri.width), hydriMascot.y / Math.max(1, hydri.height))
+                                    else suiteBackend.assistantAct(modelData.id)
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        TextField {
+                            id: hydriInput
+                            objectName: "assistantInput"
+                            Layout.fillWidth: true
+                            maximumLength: 200
+                            placeholderText: hydri.view.placeholder || ""
+                            color: window.textPrimary
+                            background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
+                            ToolTip.visible: hovered
+                            ToolTip.text: hydri.view.inputTip || ""
+                            function send() { var asked = text; text = ""; suiteBackend.assistantAsk(asked) }
+                            onAccepted: send()
+                        }
+                        Button {
+                            objectName: "assistantSend"
+                            text: hydri.view.send || ""
+                            enabled: hydriInput.text.trim() !== ""
+                            ToolTip.visible: hovered
+                            ToolTip.text: hydri.view.sendTip || ""
+                            onClicked: hydriInput.send()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // A newer SUITE exists: it only says so and links to the releases page. Switch: Updates.
     footer: Rectangle {
         id: suiteNoticeBar
