@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.1.5] - Hydri the assistant, motion presets and tooltips in the window
+
 - **Hydri, the assistant of STUDIO, is in the Suite:** a small mascot over the work area says what the screen shown is for, walks through a task step by step and answers a question typed in any of the eight languages, on this computer only, with no language model, no microphone and no server route of its own. "What is missing?" and "what is wrong?" are answered from the reads the first-run checklist already makes. It can read aloud (off by default, with three speeds), can be dragged, moved with the arrow keys or pinned, and can be turned off, resized, stilled or set to open by itself in Configuration, Preferences. It gives no orders: it only opens screens and the Help, and STOP stays above everything. Where STUDIO does a task the Suite does not (adding controllers, setting up robots, gamepads), it says so. The Help has a guide about it. Its checks are in `tests/assistant_checks.py` (run by `tests/verify_help_levels.py`) and in `verify_qt_suite_shell.py`.
 
 - **The controls of the window explain themselves:** the buttons, fields, boxes, lists, sliders and clickable surfaces of the window that had no help show a tooltip that says what each one does, in the eight languages. `tests/control_tips_checks.py` (run by `tests/verify_client_messages_translated.py`) fails when a control has no tooltip or a language is missing a text.
