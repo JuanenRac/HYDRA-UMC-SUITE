@@ -38,7 +38,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from hydra_suite import __version__, access, logging_handler, robot_edits
 from hydra_suite.scheduler import TICK_MS as SCHEDULER_TICK_MS, PollScheduler
 from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
-from hydra_suite.panel_logic import motion_request
+from hydra_suite.panel_logic import assistant, motion_request
 from hydra_suite.panel_logic import stop_state as stop_state_logic
 from hydra_suite.extras_bridge import SuiteExtras
 from hydra_suite.can_ota import (
@@ -343,6 +343,8 @@ class SuiteQtBridge(QObject):
     _accessChanged = Signal()
     _ecoHealthChanged = Signal()
     tourChanged = Signal()
+    assistantChanged = Signal()
+    assistantSpeechChanged = Signal()  # whether the voice is reading what the assistant says
     # The grouped menu (which groups are folded, the entries offered to this account, the tabs of the configuration).
     navChanged = Signal()
     # The section "HYDRA-UMC updates" of the Updates screen: the table, the job and the confirmation have a signal of their own.
@@ -609,6 +611,10 @@ class SuiteQtBridge(QObject):
         self._docs_busy = False
         self._read_aloud = read_aloud.enabled_from_config(load_config())  # whether the Help can be read aloud (off by default, kept in the configuration file)
         self._read_speed = read_aloud.speed_from_config(load_config())
+        # The assistant ("Hydri"): it explains and answers, it gives no orders. Its choices are kept in the configuration file.
+        self._assistant = assistant.Assistant(assistant.prefs_from_config(load_config()), self._active_key)
+        self._assistant_said = ""  # what it last read aloud, and whether the voice that is speaking is reading it
+        self._assistant_talks = False
         self._speech: object | None = None  # the voice of the system, made only when something is read
         self._speech_queue: list[str] = []
         self._ui_scale = preferences.scale_from_config(load_config())  # the scale of the interface in percent, kept in the configuration file
@@ -1077,13 +1083,18 @@ class SuiteQtBridge(QObject):
         return self._speech
 
     def _speak(self, text: str) -> None:
-        """Reads a text, piece by piece; nothing happens when the voice is off or this computer has none."""
+        """Reads a text of the Help; nothing happens when the voice is off or this computer has none."""
+        if self._read_aloud:
+            self._say(text, self._read_speed)
+
+    def _say(self, text: str, speed: str) -> None:
+        """Reads a text, piece by piece; nothing happens when this computer has no voice."""
         pieces = read_aloud.pieces_of(text)
-        voice = self._voice() if self._read_aloud and pieces else None
+        voice = self._voice() if pieces else None
         if voice is None:
             return
         self._stop_speaking()
-        voice.setRate(read_aloud.QT_RATES[self._read_speed])
+        voice.setRate(read_aloud.QT_RATES[speed])
         self._speech_queue = pieces[1:]
         voice.say(pieces[0])
         self.changed.emit()
@@ -1108,16 +1119,100 @@ class SuiteQtBridge(QObject):
             if self._speech_queue and self._speech is not None:
                 self._speech.say(self._speech_queue.pop(0))
             else:
+                self.assistantSpeechChanged.emit()
                 self.changed.emit()
 
     def _stop_speaking(self) -> None:
         self._speech_queue = []
+        self._assistant_talks = False
         if self._speech is not None:
             try:
                 self._speech.stop()
             except Exception as error:
                 logger.warning("the speech engine did not stop: %s", error)
+        self.assistantSpeechChanged.emit()
         self.changed.emit()
+
+    # -- The assistant ("Hydri") -------------------------------------------------------------------------------------------------------
+
+    @Property("QVariantMap", notify=assistantChanged)
+    def assistantView(self) -> dict[str, object]:
+        """What the mascot and its bubble show (see panel_logic/assistant.py)."""
+        return self._assistant.view(current_language(), self._classic_menu, self.speechAvailable)
+
+    @Property(bool, notify=assistantSpeechChanged)
+    def assistantSpeaking(self) -> bool:
+        return self._assistant_talks and self._is_speaking()
+
+    @Slot(str)
+    def assistantAct(self, action: str) -> None:
+        self._assistant_apply(self._assistant.act(action, current_language()))
+
+    @Slot(str)
+    def assistantAsk(self, text: str) -> None:
+        self._assistant_apply(self._assistant.ask(text, current_language()))
+
+    @Slot(float, float)
+    def assistantMove(self, x: float, y: float) -> None:
+        self._assistant_apply(self._assistant.move(x, y))
+
+    @Slot(float, float)
+    def assistantPin(self, x: float, y: float) -> None:
+        self._assistant_apply(self._assistant.pin(x, y))
+
+    @Slot(float, float, float, float, float, float, float, float, result="QVariantMap")
+    def assistantPlace(self, left: float, top: float, width: float, height: float, bubble_width: float, bubble_height: float, area_width: float, area_height: float) -> dict[str, object]:
+        side, x, y = assistant.place_bubble((left, top, width, height), (bubble_width, bubble_height), (area_width, area_height))
+        return {"side": side, "x": x, "y": y}
+
+    def _assistant_apply(self, effects: list[tuple]) -> None:
+        """Does what the assistant asked for: keep a choice, open a screen or the Help, read the state of the installation. Nothing else."""
+        for effect in effects:
+            if effect[0] == "save":
+                save_config(effect[1])
+            elif effect[0] == "goto" and effect[1] in nav_items.ALL_DOCK_KEYS:
+                self.navigatePanel(effect[1])
+            elif effect[0] == "help" and effect[1] in nav_items.ALL_DOCK_KEYS:
+                self.navigatePanel("setup_help")
+                if effect[1] != "setup_help":
+                    self._help_from, self._help_scope = effect[1], "this"
+                    self.changed.emit()
+            elif effect[0] == "status":
+                asyncio.ensure_future(self._assistant_read_status())
+        self._assistant_refresh()
+
+    def _assistant_refresh(self) -> None:
+        """Draws the assistant again and, when the person asked for its voice, reads what is new in the bubble."""
+        self.assistantChanged.emit()
+        view = self.assistantView
+        text = self._assistant.speech_text(view)
+        if text != self._assistant_said:
+            self._assistant_said = text
+            if text:
+                self._say(text, str(self._assistant.prefs["assistant_rate"]))
+                self._assistant_talks = self._speech is not None
+                self.assistantSpeechChanged.emit()
+            elif self._assistant_talks:
+                self._stop_speaking()
+
+    async def _assistant_read_status(self) -> None:
+        """The reads the installation screen makes, for "what is missing?" and "what is wrong?". Nothing is written to the server."""
+        conn = self._controller.active_connection
+        if conn is None:
+            self._assistant.status = {"error": _("LBL_ES_NO_ACTIVE_SERVER")}
+        else:
+            info = None
+            try:
+                result = await conn.fetch_hydra_info()
+                if result is not None and not setup_screens.failure_text(result):
+                    info = setup_screens.parse_server_info(result[1])
+                if info is not None:
+                    await self._refresh_setup_second_factor(conn)
+            except Exception as error:  # a damaged answer must not leave the question unanswered
+                logger.warning("reading the state for the assistant failed: %s", error)
+                info = None
+            self._assistant.status = {"info": info, "second_factor": self._setup_second_factor if info is not None else None, "extra": self._next_steps_extra(info)}
+        self._assistant_refresh()
 
     @Slot()
     def openHelp(self) -> None:
@@ -1179,6 +1274,8 @@ class SuiteQtBridge(QObject):
             if key == "setup_help" and self._active_key != "setup_help" and self._active_key in nav_items.ALL_DOCK_KEYS:
                 self._help_from, self._help_scope = self._active_key, "this"  # the Help opens at the chapter of the screen it was asked from
             self._active_key = key
+            if self._assistant.set_screen(key):
+                self._assistant_refresh()
             if key in nav_items.SETTINGS_TABS:
                 self._last_settings_tab = key
             if self._nav_closed:
@@ -2879,7 +2976,7 @@ class SuiteQtBridge(QObject):
         if key == "setup_preferences":
             # personal preferences need no server
             return preferences.view(self._ui_scale, self._help_level, setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO"), self._tours_on, self._classic_menu, self._read_aloud, self._read_speed,
-                                    motion_request.OPTION.enabled, motion_request.OPTION.preset, self._motion_announced())
+                                    motion_request.OPTION.enabled, motion_request.OPTION.preset, self._motion_announced(), self._assistant.prefs)
         if key == "setup_help":
             # the guides need no server
             return help_levels.view(self._help_level, self._help_search, setup_screens.empty_view("HELP_TITLE", "HELP_INTRO"), self._classic_menu, self._help_from, self._help_scope, self._read_aloud, self._is_speaking(), {"busy": self._docs_busy, "outcome": self._docs_outcome})
@@ -4202,12 +4299,12 @@ class SuiteQtBridge(QObject):
     def setupBusy(self) -> bool:
         return self._setup_busy
 
-    def _next_steps_extra(self) -> dict:
+    def _next_steps_extra(self, info: dict | None = None) -> dict:
         """What the installation screen needs besides the server's own information: the cameras that watch a robot, the robots without a connection,
         what the person put off and the time. A list of the fleet that is not known is None, never zero."""
         state = self._controller.active_state
         active = state.active_controller if state is not None else None
-        known = self._setup_info is not None and active is not None
+        known = (info if info is not None else self._setup_info) is not None and active is not None
         return {
             "cameras": sum(1 for camera in active.cameras if camera.assigned_robot_id is not None) if known else None,
             "robots_offline": sum(1 for robot in active.robots if not robot.online) if known else None,
@@ -4318,11 +4415,18 @@ class SuiteQtBridge(QObject):
                 save_config(motion_request.OPTION.to_config())
                 if group == "motion" and value == "on":
                     asyncio.ensure_future(self._refresh_motion_capability())
+            elif group.startswith("assistant"):
+                key = {"assistant_open": "assistant_auto_open"}.get(group, group)
+                kept = value if group == "assistant_size" else value == "on"
+                self._assistant.prefs[key] = kept
+                save_config({key: kept})
+                self._assistant_refresh()
             elif group == "speed":
                 self._read_speed = value
                 save_config(read_aloud.config_update_speed(value))
             elif group == "menu":
                 self._classic_menu = value == "classic"
+                self.assistantChanged.emit()
                 save_config(nav_menu.config_update_classic(self._classic_menu))
                 self._nav_sync()
             elif group == "scale":

@@ -53,11 +53,11 @@ check("anything else is not a choice", [pf.parse_choice(c) for c in BAD], [None]
 
 base = setup_screens.empty_view("PREFS_TITLE", "PREFS_INTRO")
 view = pf.view(115, "basic", base)
-check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2, 2, 3, 2, 3])
-check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow"])
+check("the view has the scale group and the level group", [len(g["parts"]) for g in view["groups"]], [len(pf.SCALES), len(help_levels.LEVELS), 2, 2, 2, 3, 2, 3, 2, 3, 2, 2])
+check("the chosen scale and the chosen level are the selected ones", ([p["id"] for g in view["groups"] for p in g["parts"] if p["selected"]]), ["scale:115", "level:basic", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow", "assistant:on", "assistant_size:normal", "assistant_open:off", "assistant_motion:on"])
 check("each choice is a valid choice of the screen", all(pf.parse_choice(p["id"]) is not None for g in view["groups"] for p in g["parts"]), True)
-check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow"])
-check("the note says there is no animation to reduce", view["note"], _("PREFS_NOTE"))
+check("an unknown scale or level is shown as the default", [p["id"] for g in pf.view(90, "expert", base)["groups"] for p in g["parts"] if p["selected"]], ["scale:100", "level:all", "tours:off", "menu:grouped", "voice:off", "speed:normal", "motion:off", "preset:slow", "assistant:on", "assistant_size:normal", "assistant_open:off", "assistant_motion:on"])
+check("the note says where the only movement is turned off", view["note"], _("PREFS_NOTE"))
 check("the empty view is not changed", base["groups"], [])
 check("the view keeps every part the generic screen draws", set(base) <= set(view), True)
 
@@ -69,7 +69,7 @@ check("every text size goes through the scale", re.findall(r"font\.pixelSize: (?
 check("the scale is a property of the window, so a text is worked out again only when the scale changes", "readonly property real uiScale: suiteBackend.uiScaleFactor" in qml and "function fs(pixels)" in qml, True)
 
 # the eight languages
-KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC", "PREFS_VOICE_TITLE", "PREFS_VOICE_HINT", "PREFS_SPEED_TITLE", "PREFS_SPEED_SLOW", "PREFS_SPEED_NORMAL", "PREFS_SPEED_FAST", "HELP_SPEAK", "HELP_STOP_SPEAKING", "PREFS_MOTION_TITLE", "PREFS_MOTION_HINT", "PREFS_MOTION_SERVER_YES", "PREFS_MOTION_SERVER_NO", "PREFS_PRESET_TITLE", "PREFS_PRESET_HINT"]
+KEYS = ["DOCK_SETUP_PREFERENCES", "PREFS_TITLE", "PREFS_INTRO", "PREFS_SCALE_TITLE", "PREFS_SCALE_HINT", "PREFS_LEVEL_TITLE", "PREFS_LEVEL_HINT", "PREFS_NOTE", "PREFS_MENU_TITLE", "PREFS_MENU_HINT", "PREFS_MENU_GROUPED", "PREFS_MENU_CLASSIC", "PREFS_VOICE_TITLE", "PREFS_VOICE_HINT", "PREFS_SPEED_TITLE", "PREFS_SPEED_SLOW", "PREFS_SPEED_NORMAL", "PREFS_SPEED_FAST", "HELP_SPEAK", "HELP_STOP_SPEAKING", "PREFS_MOTION_TITLE", "PREFS_MOTION_HINT", "PREFS_MOTION_SERVER_YES", "PREFS_MOTION_SERVER_NO", "PREFS_PRESET_TITLE", "PREFS_PRESET_HINT", "PREFS_ASSISTANT_TITLE", "PREFS_ASSISTANT_HINT", "PREFS_ASSISTANT_SIZE_TITLE", "PREFS_ASSISTANT_SMALL", "PREFS_ASSISTANT_NORMAL", "PREFS_ASSISTANT_LARGE", "PREFS_ASSISTANT_OPEN_TITLE", "PREFS_ASSISTANT_MOTION_TITLE"]
 
 
 def read(path):

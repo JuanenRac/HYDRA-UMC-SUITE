@@ -6,12 +6,13 @@
 # The Preferences screen, without any window toolkit: the scale of the interface and the level the Help opens at, the same two personal
 # preferences as the Preferences tab of HYDRA-UMC STUDIO that this program can honour. Both are kept in the configuration file of the program
 # (never sent to a server) and applied at once. The scale multiplies every text size of the interface; an unknown value in the configuration
-# means 100 %. The menu is the grouped one unless the classic menu is chosen (the earlier root menu with its submenus, kept for two versions). The third preference of Studio, reduced animations, is not offered here because this interface has no animation to reduce.
+# means 100 %. The menu is the grouped one unless the classic menu is chosen (the earlier root menu with its submenus, kept for two versions). The only animation of this interface is that of
+# the assistant, which has its own choice here together with whether it is shown, its size and whether it opens by itself.
 # =============================================================================
 from __future__ import annotations
 
 from hydra_suite.i18n import _
-from hydra_suite.panel_logic import help_levels, motion_request, read_aloud
+from hydra_suite.panel_logic import assistant, help_levels, motion_request, read_aloud
 
 #: The scales offered, in percent of the normal size.
 SCALES = (85, 100, 115, 130, 150)
@@ -70,10 +71,14 @@ def parse_choice(choice: object) -> tuple[str, str] | None:
         return group, value
     if group == "preset" and value in motion_request.PRESETS:
         return group, value
+    if group in ("assistant", "assistant_open", "assistant_motion") and value in ("on", "off"):
+        return group, value
+    if group == "assistant_size" and value in assistant.SIZES:
+        return group, value
     return None
 
 
-def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, classic_menu: bool = False, voice_on: bool = False, speed: str = "normal", motion_on: bool = False, preset: str = "slow", announced: bool | None = None) -> dict:
+def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, classic_menu: bool = False, voice_on: bool = False, speed: str = "normal", motion_on: bool = False, preset: str = "slow", announced: bool | None = None, assistant_prefs: dict | None = None) -> dict:
     """What the screen shows."""
     percent = percent if percent in SCALES else DEFAULT_SCALE
     level = level if level in help_levels.LEVELS else "all"
@@ -122,6 +127,22 @@ def view(percent: int, level: str, empty_view: dict, tours_on: bool = False, cla
             "hint": _("PREFS_PRESET_HINT"),
             "parts": [{"id": f"preset:{item}", "label": _("LBL_SAFETY_PRESET_" + item.upper()), "selected": item == (preset if preset in motion_request.PRESETS else "slow")} for item in motion_request.PRESETS],
         },
+    ]
+    kept = assistant_prefs or assistant.DEFAULTS
+
+    def yes_no(group: str, key: str) -> list[dict]:
+        on = bool(kept[key])
+        return [{"id": f"{group}:on", "label": _("COMMON_YES"), "selected": on}, {"id": f"{group}:off", "label": _("COMMON_NO"), "selected": not on}]
+
+    result["groups"] += [
+        {"title": _("PREFS_ASSISTANT_TITLE"), "hint": _("PREFS_ASSISTANT_HINT"), "parts": yes_no("assistant", "assistant")},
+        {
+            "title": _("PREFS_ASSISTANT_SIZE_TITLE"),
+            "hint": "",
+            "parts": [{"id": f"assistant_size:{item}", "label": _("PREFS_ASSISTANT_" + item.upper()), "selected": item == kept["assistant_size"]} for item in assistant.SIZES],
+        },
+        {"title": _("PREFS_ASSISTANT_OPEN_TITLE"), "hint": "", "parts": yes_no("assistant_open", "assistant_auto_open")},
+        {"title": _("PREFS_ASSISTANT_MOTION_TITLE"), "hint": "", "parts": yes_no("assistant_motion", "assistant_motion")},
     ]
     result["note"] = _("PREFS_NOTE")
     return result

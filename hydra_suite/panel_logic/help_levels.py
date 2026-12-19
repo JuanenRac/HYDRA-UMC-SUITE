@@ -27,6 +27,7 @@ MAX_SEARCH = 80
 TOPICS: tuple[tuple[str, str, int], ...] = (
     ("VERSIONS", "basic", 3),
     ("HISTORY", "basic", 3),
+    ("ASSISTANT", "basic", 3),
     ("CHECKLIST", "medium", 3),
     ("REMOTE", "medium", 3),
     ("SECURITY", "advanced", 3),
@@ -42,6 +43,7 @@ TOPICS: tuple[tuple[str, str, int], ...] = (
 
 #: The screen each guide opens first: the steps say where it is in the menu that is in use (the grouped menu or the classic one).
 TOPIC_SCREENS: dict[str, str] = {
+    "ASSISTANT": "setup_preferences",
     "VERSIONS": "setup_versions",
     "CHECKLIST": "setup_installation",
     "REMOTE": "setup_remote",
@@ -90,6 +92,7 @@ def screen_names(where: str = "") -> dict[str, str]:
         "history": _("DOCK_SETUP_HISTORY"),
         "admin": _("DOCK_ADMIN_SERVER"),
         "selfupdate": _("DOCK_UPDATES"),
+        "preferences": _("DOCK_SETUP_PREFERENCES"),
     }
 
 

@@ -176,5 +176,10 @@ for path in sorted(Path("language").glob("*.lng")):
         untranslated = [k for k in KEYS if values[k] == english[k] and k not in ("HELP_LEVEL_ALL",)]
         check(f"{path.name} translates the Help (no sentence left in English)", [k for k in untranslated if len(english[k]) > 25], [])
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assistant_checks
+
+check("the assistant: its tasks, questions, answers and state", assistant_checks.run(), 0)
+
 print(f"FAILURES: {failures}")
 sys.exit(1 if failures else 0)
