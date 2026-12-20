@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical self-consistency verification of batch 3's new robot
 (SO-ARM100 - "quaternion" family, 5 real joints not 6) against real
 reference values from HYDRA-UMC-STUDIO's own TypeScript kinematics

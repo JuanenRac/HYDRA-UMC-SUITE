@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical verification of the new quaternion-family kinematics ports
 (Parol6/Faze4/AR3/AR4) plus a UR5e regression check, against real
 reference values computed directly from HYDRA-UMC-STUDIO's own

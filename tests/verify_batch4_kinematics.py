@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical self-consistency verification of batch 4's new robots
 (Gen2, PiPER - "ur" family; Z1, ViperX 300, WidowX 250 - "quaternion"
 family) against real reference values from HYDRA-UMC-STUDIO's own

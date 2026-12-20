@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical self-consistency verification of batch 5's new robot
 (Koch v1.1 / Low-Cost Robot Arm - "quaternion" family, 5 real joints not
 6) against real reference values from HYDRA-UMC-STUDIO's own TypeScript

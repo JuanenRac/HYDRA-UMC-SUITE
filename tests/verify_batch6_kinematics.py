@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical self-consistency verification of batch 6's new robots
 (UR3/UR5/UR10 classic, pre-e-Series - "quaternion" family despite being
 Universal Robots products, since this generation mixes Y/Z joint axes
