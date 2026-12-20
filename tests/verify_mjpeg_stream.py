@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Real assertion-based coverage for cameras_panel.py's own
 iter_mjpeg_frames() - the SOI/EOI byte-scanning MJPEG client (2026-09,
 mirrors HYDRA-UMC-ANDROID-CONTROL's own MjpegStreamParser.kt). Spins up

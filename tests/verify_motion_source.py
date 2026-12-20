@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Real assertion-based coverage for RobotState.motion_source and the
 overview table's status column: the same offline / simulated / live rule as
 HYDRA-UMC-STUDIO's motionSource(). Headless (a real QApplication and a real

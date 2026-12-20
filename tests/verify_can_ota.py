@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Real assertion-based coverage for can_ota.py - the SUITE-side port of
 HYDRA-UMC-STUDIO's own src/lib/canOta.ts. Covers the pure
 helpers, the mock async generators (mock_flash/mock_self_test - run for

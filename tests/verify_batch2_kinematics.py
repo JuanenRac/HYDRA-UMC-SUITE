@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical self-consistency verification of batch 2's new robots
 (Gen3 Lite - "ur" family; M-710iC - "quaternion" family) against real
 reference values computed directly from HYDRA-UMC-STUDIO's own

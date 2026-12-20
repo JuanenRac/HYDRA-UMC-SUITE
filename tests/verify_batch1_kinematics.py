@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Numerical verification of batch 1's new robots (xArm6, Lite6 - "ur"
 family; e.DO - "quaternion" family) against real reference values computed
 directly from HYDRA-UMC-STUDIO's own TypeScript kinematics files (run via

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """LumenPnP: 160 real static CAD parts wired into render/pnp_rig.py +
 render/viewport.py - mirrors HYDRA-UMC-STUDIO's own
 LumenPnPRig.tsx batches 1-5, closing the "SUITE has the data but
