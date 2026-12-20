@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The one-second clock of the Admin Clients screen no longer wakes every property of the bridge:** it used to emit the single `changed` signal that some three hundred properties listen to, so while the screen was open the interface re-read them all every second to refresh a few "connected for" texts. The clock now emits its own signal, which only `adminClientsRows` listens to; new data from the server still emits both. The first step of splitting that signal by screen, as the trajectory and the logs already are. `verify_admin_clients_clock.py` checks the signal each property listens to and what a tick and a refresh emit. Run only in the Qt verifiers of the CI.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers.
