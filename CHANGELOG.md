@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The screenshots of the README are taken again from the current interface, with made-up data.
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
 
