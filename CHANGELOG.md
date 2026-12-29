@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Robot Control: the playback card is as tall as its contents (the acceleration slider was drawn across the accessories card) and the panel scrolls when it does not fit in the window.
+- XY Table: the jog card is as tall as its contents, so its buttons stay inside it. The Qt Quick check fails when a control of these two panels leaves its card.
+
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
 
 ### Changed

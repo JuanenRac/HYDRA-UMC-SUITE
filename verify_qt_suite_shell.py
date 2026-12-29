@@ -36,6 +36,30 @@ def _new_temp(suffix: str) -> str:
     return path
 
 
+def _controls_outside_their_card(root) -> list[str]:
+    """The visible controls that stick out of the card (the rounded rectangle) that holds them. What scrolls is not looked into."""
+    from PySide6.QtCore import QRectF
+
+    found: list[str] = []
+
+    def walk(item, card) -> None:
+        if not item.isVisible():
+            return
+        if item.property("radius") == 16:
+            card = item
+        elif card is not None:
+            if item.property("contentY") is not None or item.clip():
+                return
+            rect = item.mapRectToItem(card, QRectF(0, 0, item.width(), item.height()))
+            if item.width() > 0 and item.height() > 0 and (rect.right() > card.width() + 1.5 or rect.bottom() > card.height() + 1.5):
+                found.append(f"{item.metaObject().className()} {item.property('text')!r}")
+        for child in item.childItems():
+            walk(child, card)
+
+    walk(root.contentItem(), None)
+    return found
+
+
 def _run() -> None:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     # Real qasync loop - SuiteController.add_server()/remove_server()
@@ -1232,6 +1256,21 @@ def _run() -> None:
     qs.save_config = kept_save
     qml_bridge.navigatePanel("overview")
     assert not warnings, f"Assistant QML warnings: {warnings}"
+
+    # A card with a fixed height let the acceleration slider of the playback and the XY jog buttons out of it.
+    for panel in ("robot", "xy_table"):
+        qml_bridge.navigatePanel(panel)
+        for _tick in range(3):
+            loop.run_until_complete(asyncio.sleep(0.05))
+            app.processEvents()
+        window.grabWindow()
+        outside = _controls_outside_their_card(window)
+        assert not outside, f"{panel}: controls outside their card: {outside}"
+        if panel == "robot":
+            scroll = window.findChild(QObject, "robotScroll")
+            # what does not fit in the window is reached by scrolling, not lost below it
+            assert scroll.property("contentHeight") > 0 and scroll.property("height") <= window.property("height")
+    qml_bridge.navigatePanel("overview")
 
     # Exercise the lazy-loaded Vacuum Table panel, not only the overview.
     from PySide6.QtCore import QTimer
