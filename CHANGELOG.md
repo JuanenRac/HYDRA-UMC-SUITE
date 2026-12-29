@@ -9,6 +9,9 @@
 
 ### Changed
 
+- The SDK is pinned to its release 0.8.0.2: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.2.
+- The copy of the document policy takes the canonical text of the SDK: a `package.json` that does not hold what is expected is refused with a message instead of raising.
+- The lock of the shared tools records the current text of the shared files.
 - The README screenshots are taken again with the current interface.
 - The screenshots of the README are taken again from the current interface, with made-up data.
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
