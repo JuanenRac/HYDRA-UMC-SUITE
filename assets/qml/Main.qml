@@ -1270,8 +1270,19 @@ ApplicationWindow {
 
     Component {
         id: robotComponent
-        ColumnLayout {
+        // The panel scrolls: joints, combined mode, playback and accessories are taller than a 1080p window.
+        Flickable {
+            objectName: "robotScroll"
             width: contentLoader.width
+            height: contentLoader.height
+            contentWidth: width
+            contentHeight: robotColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+        ColumnLayout {
+            id: robotColumn
+            width: parent.width - 12
             spacing: 14
             Text { text: suiteBackend.uiText("HEADING_ROBOT_CONTROL"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
             ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_NV_PICKROBOT");
@@ -1570,8 +1581,9 @@ ApplicationWindow {
             }
             Card {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 150
+                Layout.preferredHeight: playbackColumn.implicitHeight + 28
                 ColumnLayout {
+                    id: playbackColumn
                     anchors.fill: parent
                     anchors.margins: 14
                     spacing: 8
@@ -1662,6 +1674,7 @@ ApplicationWindow {
                 }
             }
             Item { Layout.fillHeight: true }
+        }
         }
     }
 
@@ -4618,8 +4631,9 @@ ApplicationWindow {
                 Card {
                     enabled: suiteBackend.xyTableControlsEnabled
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 160
+                    Layout.preferredHeight: xyJogColumn.implicitHeight + 24
                     ColumnLayout {
+                        id: xyJogColumn
                         anchors.fill: parent
                         anchors.margins: 12
                         spacing: 8
