@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
+
 ### Fixed
 
 - A STOP drops the moves still waiting to leave, and a move keeps the number it had when it was asked, so it can not move a robot after the STOP.
