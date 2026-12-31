@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A STOP drops the moves still waiting to leave, and a move keeps the number it had when it was asked, so it can not move a robot after the STOP.
+- The STOP of one robot has the short deadline and one retry of the global one, stays enabled, and the robot is shown stopped only when the server answers; Play waits until then.
+- A joint slider moves a limited step per order (`sliderJogMaxStepDeg`, 20 degrees), only with a live connection, and a drag is no longer cut at its first step.
+- Play, Continue, "go to point" and the first slider move ask first when combined robots will move too, naming all of them; the hint of the combined switch says what it really does.
+- A second press of Pause, or of a module toggle, within `repeatGuardMs` (1000 ms) is ignored.
+- Recorded points and the selection belong to one server, controller and robot: they are not carried to another machine.
+- A setting changed while the robot moves is no longer lost when a partial update arrives.
+- A camera stream refused with an expired session renews it instead of failing with a program error.
+- The settings are saved by an installed copy too (the folder is created), and a failed save is written to the log.
+
+### Added
+
+- An administrator can release the global stop from the header, and its refusal has its own message.
+
 - Robot Control: the playback card is as tall as its contents (the acceleration slider was drawn across the accessories card) and the panel scrolls when it does not fit in the window.
 - XY Table: the jog card is as tall as its contents, so its buttons stay inside it. The Qt Quick check fails when a control of these two panels leaves its card.
 

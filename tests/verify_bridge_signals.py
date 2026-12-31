@@ -261,7 +261,7 @@ KEEPS_GENERAL_SIGNAL = {
     "activePanel", "stopAllText", "stopAllDetail", "stopAllSeverity", "stopStateText", "stopStateDetail", "stopStateSeverity", "stopStateNotice",
     "connectionStatus", "aboutInfo", "shutdownDone", "noticeText", "noticeSeverity", "conditionalMode", "planningView", "robotOptions",
     "selectedRobotId", "canControlRobot", "selectedRobotLabel", "selectedRobotJoints", "selectedRobotSpeed", "selectedRobotAcceleration",
-    "selectedRobotTransport", "selectedRobotTool", "selectedRobotValves", "selectedRobotPumps", "viewportHasRobot", "viewportSupported",
+    "selectedRobotTransport", "canJogRobot", "canReleaseStop", "selectedRobotTool", "selectedRobotValves", "selectedRobotPumps", "viewportHasRobot", "viewportSupported",
     "viewportUnsupportedMessage",
 }
 on_general = set()

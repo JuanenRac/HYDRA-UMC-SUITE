@@ -334,9 +334,19 @@ def joints_and_bed(loop):
         sent.append(params)
 
     conn.send_command = send_command
+    bridge.setJoint("j1", 10)
+    pump(loop)
+    check("joints: without a live connection nothing is sent", (sent, bridge.canJogRobot), ([], False))
+    conn._ws = object()  # a live link
+    bridge.setJoint("j2", -360)
+    pump(loop)
+    check("joints: one order moves a joint one step at most", sent[-1]["joints"]["j2"], -20.0)
+    robot = bridge._selected_robot()
+    robot.set_joint("j1", 180)
     bridge.setJoint("j1", 500)
     pump(loop)
     check("joints: a slider value beyond the range is clamped to it", sent[-1]["joints"]["j1"], 187.4)
+    robot.set_joint("j1", -90)
     bridge.setJoint("j1", -500)
     pump(loop)
     check("joints: and the other end", sent[-1]["joints"]["j1"], -97.4)

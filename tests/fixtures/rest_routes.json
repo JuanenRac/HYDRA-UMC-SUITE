@@ -68,6 +68,7 @@
   "/api/semantic-planner/settings",
   "/api/settings",
   "/api/stop-all",
+  "/api/stop-all/release",
   "/api/system/metrics",
   "/api/system/supervisor",
   "/api/telemetry/aggregate",
