@@ -15,6 +15,7 @@ import logging
 import os
 import sys
 import tempfile
+from types import SimpleNamespace
 
 import qasync
 from PySide6.QtGui import QGuiApplication
@@ -1077,7 +1078,10 @@ def _run() -> None:
     # _on_accel_changed calls? A recording stub replaces the real
     # method for this (no real HydraConnection needed either way, since
     # there is no active one here). ---
-    assert bridge.selectedRobotId == "r1", "the first robot becomes selected automatically"
+    # The robot chosen on an earlier screen is gone from this state: nothing is picked for the person, who picks here.
+    assert bridge.selectedRobotId in ("", "r1")
+    bridge.selectRobot("r1")
+    assert bridge.selectedRobotId == "r1"
     assert bridge.canControlRobot is True
     joints_before = {j["name"]: j["value"] for j in bridge.selectedRobotJoints}
     assert joints_before == {"j1": 0.0, "j2": 0.0, "j3": 0.0, "j4": 0.0, "j5": 0.0, "j6": 0.0}
@@ -1085,11 +1089,15 @@ def _run() -> None:
     calls = []
     controller.send_robot_command = lambda *a, **kw: calls.append((a, kw))
 
-    bridge.setJoint("j1", 45.0)
+    live = SimpleNamespace(is_connected=True, info=SimpleNamespace(host="t", port=0), stop_state=None, state=HydraState(), is_admin=False)
+    offline = controller.__class__.active_connection
+    controller.__class__.active_connection = property(lambda self: live)
+    bridge._selected_owner = bridge._robot_owner()
+    bridge.setJoint("j1", 20.0)
     assert len(calls) == 1
     args, kwargs = calls[0]
     assert args[0] == "r1" and args[1] == "jog"
-    assert args[2]["joints"]["j1"] == 45.0 and args[2]["target"] == "robot"
+    assert args[2]["joints"]["j1"] == 20.0 and args[2]["target"] == "robot"
     assert kwargs.get("debounce_ms") == 50 or (len(args) > 4 and args[4] == 50)
 
     calls.clear()
@@ -1116,10 +1124,12 @@ def _run() -> None:
     bridge.recordTrajectoryPoint()
     assert len(bridge.trajectoryPoints) == 1
     assert bridge.trajectoryPoints[0]["joints"] == "0.0 / 0.0 / 0.0 / 0.0 / 0.0 / 0.0"
-    bridge.setJoint("j2", 30.0)  # local_mutate never actually applied (stubbed above) - set the raw dict directly instead
+    bridge.setJoint("j2", 20.0)  # local_mutate never actually applied (stubbed above) - set the raw dict directly instead
     bridge._selected_robot().raw["joints"] = {**bridge._selected_robot().raw.get("joints", {}), "j2": 30.0}
     bridge.recordTrajectoryPoint()
     assert len(bridge.trajectoryPoints) == 2
+    controller.__class__.active_connection = offline
+    bridge._selected_owner = bridge._robot_owner()
     assert "30.0" in bridge.trajectoryPoints[1]["joints"]
 
     # Applying a point is a jog command (so Sim, the limits and the arming apply), not a write of the whole tree.

@@ -170,6 +170,8 @@ def failure_code_for(status: int, server_code: str | None) -> str:
         return "jog_not_armed"
     if server_code == "server-read-only":
         return "server_read_only"
+    if server_code == "global-stop-latched":
+        return "stop_latched"
     if server_code == "robot-disabled" or status == 423:
         return "robot_disabled"
     if server_code == "enable-not-allowed":

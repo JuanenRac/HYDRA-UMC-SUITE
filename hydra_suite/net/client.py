@@ -261,6 +261,8 @@ def describe_rejection(resp: "httpx.Response", what: str) -> str:
         return _("MSG_NET_REJ_NOT_ARMED", what=what, detail=_body_error(resp))
     if code == "server-read-only":
         return _("MSG_NET_REJ_READ_ONLY", what=what, detail=_body_error(resp))
+    if code == "global-stop-latched":
+        return _("MSG_NET_REJ_LATCHED", what=what)
     if status == 423 or code == "robot-disabled":
         return _("MSG_NET_REJ_DISABLED", what=what, detail=_body_error(resp))
     if code == "controller-id-required":
@@ -289,6 +291,12 @@ class AccessResult:
     detail: str = ""
     expires_at: float | None = None
     body: object = None
+
+
+async def _read_json_body(resp: "httpx.Response") -> "httpx.Response":
+    """The answer of a stream with its body read, so that its code can be looked at."""
+    await resp.aread()
+    return resp
 
 
 class HydraConnection(QObject):
@@ -365,6 +373,10 @@ class HydraConnection(QObject):
         # recent send_now() closure that timer will call once it fires.
         self._throttle_tasks: dict[tuple[int, str], asyncio.Task] = {}
         self._throttle_latest_send: dict[tuple[int, str], Callable[[], Awaitable[None]]] = {}
+        # For each waiting (robot, command): the robots that send would move and how to undo its local change, so a stop can drop it.
+        self._throttle_reach: dict[tuple[int, str], tuple[set[int], Callable[[], None]]] = {}
+        # Robots whose own STOP has been asked and not confirmed by the server yet.
+        self.stop_unconfirmed: set[int] = set()
         # The limits the server reports (jog size, bed temperature, arming, mandatory
         # controller id), the reservations it lists, and until when the jog of each robot
         # is armed - refreshed by refresh_access(), never guessed.
@@ -1418,7 +1430,7 @@ class HydraConnection(QObject):
                 return
         snapshot_json: str | None = None
         my_generation: int | None = None
-        if local_mutate is not None:
+        if local_mutate is not None and command != "stop":
             active = self.state.active_controller
             target = active.robot_by_id(str(robot_id)) if active is not None else None
             if target is not None:
@@ -1427,6 +1439,14 @@ class HydraConnection(QObject):
                 my_generation = self._command_generation[robot_id]
                 local_mutate(target)
                 self.state_changed.emit(self.state)
+
+        # The number is taken when the move is asked, not when it leaves: a move still waiting stays older than a later STOP.
+        numbered = command_sequence.next_for(command)
+        affected = set(access.affected_robot_ids(command, robot_id, combined))
+        if command == "stop":
+            self._drop_pending_moves(affected)
+            self.stop_unconfirmed.add(robot_id)
+            self.state_changed.emit(self.state)
 
         def rollback_if_current() -> None:
             # Skip the rollback if a newer command for this same robot has
@@ -1442,23 +1462,27 @@ class HydraConnection(QObject):
                 target.raw.update(json.loads(snapshot_json))
                 self.state_changed.emit(self.state)
 
-        async def post_command(name: str, body_params: dict) -> httpx.Response:
+        async def post_command(name: str, body_params: dict, number: dict | None = None) -> httpx.Response:
             """One POST of a command with the revision this program last saw of the robot as If-Match (never for
             STOP): a 412 means someone else changed the robot in between and nothing was applied."""
             ticket = self.revisions.begin(robot_id, name)
             headers = {"If-Match": ticket.if_match} if ticket.if_match else None
+            number = command_sequence.next_for(name) if number is None else number
+            # A STOP has the short deadline of the global one; anything else keeps the general one.
+            deadline = {"timeout": STOP_ALL_TIMEOUT_S} if name == "stop" else {}
             motion = motion_request.active_request(self.motion_announced, name, body_params)
             try:
                 if motion is not None:
                     # The body of the version 2.0 request is closed: the controller goes in its header.
                     resp = await self._http(
                         "POST", f"/api/robot/{robot_id}/motion", headers={**(headers or {}), "X-Controller-Id": access.get_controller_id()},
-                        json={**motion, **command_sequence.next_for(name)},
+                        json={**motion, **number},
                     )
                 else:
                     resp = await self._http(
                         "POST", f"/api/robot/{robot_id}/command", headers=headers,
-                        json={"command": name, "params": body_params, "controllerId": access.get_controller_id(), **command_sequence.next_for(name)},
+                        json={"command": name, "params": body_params, "controllerId": access.get_controller_id(), **number},
+                        **deadline,
                     )
             except BaseException:
                 self.revisions.finish(robot_id, ticket.seq, None)
@@ -1478,7 +1502,14 @@ class HydraConnection(QObject):
                 if command == "table" and not self.has_table_command:
                     resp = await send_table_as_jogs()
                 else:
-                    resp = await post_command(command, params or {})
+                    if command == "stop":
+                        try:
+                            resp = await post_command(command, params or {}, numbered)
+                        except (httpx.HTTPError, OSError):
+                            await asyncio.sleep(STOP_ALL_RETRY_DELAY_S)
+                            resp = await post_command(command, params or {}, numbered)
+                    else:
+                        resp = await post_command(command, params or {}, numbered)
                     if command == "table" and resp.status_code == 400 and access.is_unknown_command(resp.status_code, _body_code(resp), _body_error(resp)):
                         # A server that predates the table command: remember it and do the same with the jogs it understands.
                         self.has_table_command = False
@@ -1500,8 +1531,10 @@ class HydraConnection(QObject):
                     # 200 with warnings means the server applied nothing.
                     self.error.emit(_("MSG_NET_CMD_NOT_APPLIED", warnings=warnings))
                     rollback_if_current()
+                elif command == "stop":
+                    self._confirm_stop(affected, local_mutate)
             except (httpx.HTTPError, OSError) as e:
-                self.error.emit(_("MSG_NET_CMD_FAILED", error=e))
+                self.error.emit(_("MSG_NET_CMD_FAILED", error=str(e) or e.__class__.__name__))
                 rollback_if_current()
 
         async def send_table_as_jogs() -> httpx.Response:
@@ -1524,6 +1557,7 @@ class HydraConnection(QObject):
         # steady stream of drag events reaches every other client at a steady ~debounce_ms cadence for as long as the drag continues.
         throttle_key = (robot_id, command)
         self._throttle_latest_send[throttle_key] = send_now
+        self._throttle_reach[throttle_key] = (affected, rollback_if_current)
         pending = self._throttle_tasks.get(throttle_key)
         if pending is not None and not pending.done():
             return  # a timer for this (robot, command) is already ticking - it will pick up the latest send_now above when it fires
@@ -1532,10 +1566,42 @@ class HydraConnection(QObject):
             await asyncio.sleep(debounce_ms / 1000)
             latest = self._throttle_latest_send.pop(throttle_key, None)
             self._throttle_tasks.pop(throttle_key, None)
+            self._throttle_reach.pop(throttle_key, None)
             if latest is not None:
                 await latest()
 
         self._throttle_tasks[throttle_key] = asyncio.ensure_future(fire_throttled())
+
+    def _drop_pending_moves(self, robot_ids: set[int] | None = None) -> None:
+        """A STOP cancels the moves still waiting to leave, for those robots (None: every robot), and undoes their local change."""
+        for key in list(self._throttle_latest_send):
+            reach, undo = self._throttle_reach.get(key, ({key[0]}, lambda: None))
+            if robot_ids is not None and not reach & robot_ids:
+                continue
+            task = self._throttle_tasks.pop(key, None)
+            if task is not None:
+                task.cancel()
+            self._throttle_latest_send.pop(key, None)
+            self._throttle_reach.pop(key, None)
+            undo()
+
+    def _confirm_stop(self, robot_ids: set[int], local_mutate: Callable[[RobotView], None] | None) -> None:
+        """The server accepted a STOP: only now is the robot shown as stopped."""
+        self.stop_unconfirmed -= robot_ids
+        active = self.state.active_controller
+        if local_mutate is not None and active is not None:
+            for robot_id in robot_ids:
+                target = active.robot_by_id(str(robot_id))
+                if target is not None:
+                    local_mutate(target)
+        self.state_changed.emit(self.state)
+
+    def _forget_stopped(self) -> None:
+        """A STOP that was not answered is over once the server itself says the robot is not playing."""
+        if not self.stop_unconfirmed:
+            return
+        playing = {r.id for c in self.state.controllers for r in c.robots if r.is_playing}
+        self.stop_unconfirmed = {n for n in self.stop_unconfirmed if str(n) in playing}
 
     # --- reservations, jog arming and safety limits (contract v2, block 1) ---------------------------
 
@@ -1652,7 +1718,7 @@ class HydraConnection(QObject):
             for existing in controller.get("robots") or []:
                 if isinstance(existing, dict) and existing.get("id") == robot_id:
                     existing.update(robot)
-                    self._last_payload_json = json.dumps(self.state.raw, sort_keys=True)
+                    self._patch_confirmed(None, robot_id, robot)
                     self.state_changed.emit(self.state)
                     return True
         return False
@@ -1754,6 +1820,7 @@ class HydraConnection(QObject):
         visible "not confirmed" state. A confirmed answer also stops the
         robots in the local mirror, so the UI shows it before the next
         broadcast."""
+        self._drop_pending_moves()
         reason = ""
         for attempt in range(2):
             try:
@@ -1783,6 +1850,10 @@ class HydraConnection(QObject):
             return result
         self.error.emit(_("MSG_NET_STOP_FAILED", reason=reason))
         return StopAllResult.not_confirmed(reason)
+
+    async def release_stop(self) -> AccessResult:
+        """POST /api/stop-all/release (administrators only): ends the global STOP. It moves no robot."""
+        return await self._access_request("POST", "/api/stop-all/release", {})
 
     async def _stop_robots_one_by_one(self) -> StopAllResult:
         """The fallback when the global call is rate limited: the atomic
@@ -1858,6 +1929,7 @@ class HydraConnection(QObject):
                 if robot.id in stopped_ids:
                     robot.stop_playing()
                     touched = True
+        self.stop_unconfirmed = {n for n in self.stop_unconfirmed if str(n) not in stopped_ids}
         if touched:
             self.state_changed.emit(self.state)
 
@@ -2067,6 +2139,7 @@ class HydraConnection(QObject):
             return  # our own echoed-back write - see push_state()'s own comment
         self._last_payload_json = payload_json
         self.state = HydraState(payload)
+        self._forget_stopped()
         self.state_changed.emit(self.state)
 
     def _resync_after_error(self) -> None:
@@ -2126,6 +2199,8 @@ class HydraConnection(QObject):
         camera_patch = msg.get("cameraPatch")
         if target_camera is not None and isinstance(camera_patch, dict):
             target_camera.update(camera_patch)
+        else:
+            camera_patch = None
         # _last_payload_json has to follow the delta too. A delta's OWN small
         # payload is never compared against it, but the next full tree is.
         # Without this: settings #1 ->
@@ -2141,8 +2216,27 @@ class HydraConnection(QObject):
         # settings #2's JSON - which no longer matches this recomputed
         # value, since the delta really did change something - correctly
         # fails the echo check and gets applied for real.
-        self._last_payload_json = json.dumps(self.state.raw, sort_keys=True)
+        # Only the same patch goes into the confirmed copy: a change of this program still waiting to be saved stays pending.
+        self._patch_confirmed(controller_id, robot_id, patch, msg.get("cameraId"), camera_patch)
+        if "playbackState" in patch:
+            self._forget_stopped()
         self.state_changed.emit(self.state)
+
+    def _patch_confirmed(self, controller_id: str | None, robot_id: object, patch: dict, camera_id: object = None, camera_patch: dict | None = None) -> None:
+        """Applies to the copy the server has confirmed what the server says it changed, and nothing else of the local tree."""
+        if self._last_payload_json is None:
+            return
+        tree = json.loads(self._last_payload_json)
+        for controller in tree.get("controllers") or []:
+            if not isinstance(controller, dict) or (controller_id is not None and str(controller.get("id", "")) != controller_id):
+                continue
+            for robot in controller.get("robots") or []:
+                if isinstance(robot, dict) and robot.get("id") == robot_id:
+                    robot.update(patch)
+            for camera in controller.get("cameras") or []:
+                if camera_patch is not None and isinstance(camera, dict) and camera.get("id") == camera_id:
+                    camera.update(camera_patch)
+        self._last_payload_json = json.dumps(tree, sort_keys=True)
 
     async def disconnect(self) -> None:
         self._closing = True
@@ -2159,4 +2253,5 @@ class HydraConnection(QObject):
             task.cancel()
         self._throttle_tasks.clear()
         self._throttle_latest_send.clear()
+        self._throttle_reach.clear()
         self.status_changed.emit("disconnected")

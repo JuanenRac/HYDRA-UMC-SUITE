@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -83,11 +84,14 @@ def save_config(updates: dict) -> bool:
     current.update(updates)
     tmp_path = CONFIG_FILE_PATH.with_suffix(".json.tmp")
     try:
+        # The folder of the user (an installed copy) does not exist until something creates it.
+        CONFIG_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(current, f, indent=2)
         os.replace(tmp_path, CONFIG_FILE_PATH)
         return True
-    except OSError:
+    except OSError as error:
+        logging.getLogger(__name__).warning("The settings could not be saved in %s: %s", CONFIG_FILE_PATH, error)
         try:
             os.remove(tmp_path)
         except OSError:

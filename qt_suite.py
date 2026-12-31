@@ -77,10 +77,8 @@ from hydra_suite.net import tls_pin
 from hydra_suite import i18n as i18n_module
 from hydra_suite.joint_limits import joint_range_deg
 from hydra_suite.models import (
-    CAMERA_TYPES,
     JOINT_NAMES,
     RACK_MAX_CAPACITY,
-    RTSP_DEFAULT_PORT,
     CameraView,
     ControllerView,
     HydraState,
@@ -124,7 +122,6 @@ from hydra_suite.panel_logic.atc_tools import (
 )
 from hydra_suite.panel_logic.camera_media import parse_mjpeg_frames
 from hydra_suite.panel_logic.cameras import (
-    GRID_COLUMNS as _CAM_GRID_COLUMNS,
     _STATUS_COLORS as _CAM_STATUS_COLORS,
     _THERMAL_TYPE_OPTIONS as _CAM_THERMAL_TYPE_OPTIONS,
     _USB_TYPE_OPTIONS as _CAM_USB_TYPE_OPTIONS,
@@ -393,6 +390,7 @@ class SuiteQtBridge(QObject):
     _trajectoryChanged = Signal()
     # A Work with points out of reach that could be loaded scaled: title, message and the label of the button.
     workScaleOffered = Signal(str, str, str)
+    combinedConfirmRequested = Signal(str, str, str)  # title, question, button: a move that also moves combined robots
     # Own dedicated signal (not the shared `changed` above) - a live MJPEG
     # feed can update several times a SECOND per camera, and `changed` is
     # read by dozens of unrelated Properties across every other panel;
@@ -512,6 +510,15 @@ class SuiteQtBridge(QObject):
 
         # -- Robot Control: a Slider sets the exact value of the joint, so there is no custom-painted dial. --
         self._selected_robot_id: str | None = None
+        self._selected_owner: tuple[str, str] = ("", "")  # (server, controller) the selected robot belongs to
+        self._selection_lost_owner: tuple[str, str] | None = None  # the chosen robot disappeared: nothing is picked for the person
+        self._combined_pending: tuple[Callable[[], None], tuple] | None = None
+        self._combined_accepted: tuple | None = None
+        self._repeat_at: dict[tuple, float] = {}
+        config = load_config()
+        # A slider never asks a joint for more than this in one order; a toggle ignores a second press inside this window.
+        self._slider_step_deg = float(config.get("sliderJogMaxStepDeg", 20.0))
+        self._repeat_guard_s = float(config.get("repeatGuardMs", 1000)) / 1000
         self._active_robots_cache: list[RobotView] = []
         # Trajectory: a local point recorder that exports and imports STUDIO's WORKS/*.json format. Reset only when the SELECTED
         # ROBOT ITSELF changes (see _select_robot below), never on every swarm tick.
@@ -1357,6 +1364,27 @@ class SuiteQtBridge(QObject):
     def stopAll(self) -> None:
         """The global STOP: every robot of every connected server."""
         self._controller.stop_all()
+
+    def _releasable(self) -> list[HydraConnection]:
+        return [c for c in self._controller.connections.values() if getattr(c, "is_admin", False) and c.stop_state is not None and c.stop_state.software == "stopped"]
+
+    @Property(bool, notify=changed)
+    def canReleaseStop(self) -> bool:
+        return bool(self._releasable())
+
+    @Slot()
+    def releaseStop(self) -> None:
+        """Ends the global STOP on every server that holds it and where this account is an administrator (QML asks first)."""
+        asyncio.ensure_future(self._release_stop())
+
+    async def _release_stop(self) -> None:
+        for conn in self._releasable():
+            result = await conn.release_stop()
+            if result.ok:
+                self._set_notice(_("MSG_STOP_RELEASED", server=conn.info.display_name), "info")
+            else:
+                self._set_notice(_("MSG_STOP_RELEASE_FAILED", server=conn.info.display_name, detail=result.detail), "warn")
+        self.changed.emit()
 
     @Property(str, notify=changed)
     def stopAllText(self) -> str:
@@ -4671,6 +4699,65 @@ class SuiteQtBridge(QObject):
     def canControlRobot(self) -> bool:
         return self._selected_robot() is not None
 
+    @Property(bool, notify=changed)
+    def canJogRobot(self) -> bool:
+        """A joint is only moved with a live connection: what is on the screen is then what the robot does."""
+        conn = self._controller.active_connection
+        return self._selected_robot() is not None and conn is not None and conn.is_connected
+
+    def _robot_owner(self) -> tuple[str, str]:
+        conn = self._controller.active_connection
+        state = self._controller.active_state
+        active = state.active_controller if state is not None else None
+        scope = f"{conn.info.host}:{conn.info.port}" if conn is not None else ""
+        return scope, str(active.id) if active is not None else ""
+
+    def _pressed_again(self, *key: object) -> bool:
+        """True for a second press of the same toggle too soon after the first: it would undo it unseen."""
+        now = time.monotonic()
+        if now - self._repeat_at.get(key, -1e9) < self._repeat_guard_s:
+            self.changed.emit()  # put a checkable control back on what was really asked
+            return True
+        self._repeat_at[key] = now
+        return False
+
+    def _combined_gate(self, label: str, action: Callable[[], None], remember: bool = False) -> bool:
+        """True when the move may go now; otherwise the person is asked first, with every robot that will move."""
+        robot = self._selected_robot()
+        if robot is None:
+            return True
+        combined = robot.raw.get("combinedWith")
+        try:
+            ids = access.affected_robot_ids("jog", int(robot.id), combined if isinstance(combined, list) else None)
+        except ValueError:
+            return True
+        if len(ids) < 2:
+            return True
+        key = (self._robot_owner(), robot.id, tuple(ids))
+        if remember and key == self._combined_accepted:
+            return True
+        names = {r.id: str(r.raw.get("name") or f"#{r.id}") for r in self._active_robots()}
+        listed = ", ".join(names.get(str(n), f"#{n}") for n in ids)
+
+        def confirmed() -> None:
+            if remember:
+                self._combined_accepted = key
+            action()
+
+        self._combined_pending = (confirmed, key)
+        self.combinedConfirmRequested.emit(_("TITLE_COMBINED_CONFIRM"), _("MSG_COMBINED_CONFIRM", robots=listed), label)
+        return False
+
+    @Slot()
+    def confirmCombined(self) -> None:
+        pending, self._combined_pending = self._combined_pending, None
+        robot = self._selected_robot()
+        if pending is None or robot is None:
+            return
+        action, (owner, robot_id, _ids) = pending
+        if (owner, robot_id) == (self._robot_owner(), robot.id):  # still the robot the question was about
+            action()
+
     @Property(str, notify=changed)
     def selectedRobotLabel(self) -> str:
         robot = self._selected_robot()
@@ -4701,12 +4788,22 @@ class SuiteQtBridge(QObject):
         active = state.active_controller
         robots = active.robots if active is not None else []
         self._active_robots_cache = robots
-        if self._selected_robot_id not in {r.id for r in robots}:
+        owner = self._robot_owner()
+        ids = {r.id for r in robots}
+        moved = owner != self._selected_owner
+        if self._selected_robot_id in ids:
+            if moved:  # the same number on another server or controller is another machine
+                self._select_robot(self._selected_robot_id)
+        elif self._selected_robot_id is not None and not moved:
+            self._selection_lost_owner = owner
+            self._select_robot(None)
+        elif self._selection_lost_owner != owner:
             self._select_robot(robots[0].id if robots else None)
         self.changed.emit()
 
     @Slot(str)
     def selectRobot(self, robot_id: str) -> None:
+        self._selection_lost_owner = None
         self._select_robot(robot_id or None)
         self.changed.emit()
 
@@ -4719,9 +4816,13 @@ class SuiteQtBridge(QObject):
         selection change: the selection reaches both the viewport and the
         trajectory right away, it does not wait for the next real state
         tick's own set_joints_deg() call to happen to redraw it."""
-        if new_id == self._selected_robot_id:
+        owner = self._robot_owner()
+        if new_id == self._selected_robot_id and owner == self._selected_owner:
             return
         self._selected_robot_id = new_id
+        self._selected_owner = owner
+        self._combined_pending = None
+        self._combined_accepted = None
         self._trajectory_points = []
         self._trajectoryChanged.emit()
         self._render_viewport_frame()
@@ -4731,6 +4832,15 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         if robot is None or joint_name not in JOINT_NAMES:
             return
+        if not self.canJogRobot:
+            self._set_notice(_("MSG_JOG_OFFLINE"), "warn")
+            self.changed.emit()
+            return
+        if not self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: None, remember=True):
+            self.changed.emit()
+            return
+        current = float(robot.joints.get(joint_name, 0.0))
+        value = min(current + self._slider_step_deg, max(current - self._slider_step_deg, value))
         new_joints = dict(robot.joints)
         # A joint is never asked for more than the robot can turn: the range of its model (the generic -180..180 for
         # a model with no published range).
@@ -4778,15 +4888,23 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         enabled = robot is not None
         playing = bool(robot and robot.is_playing)
+        conn = self._controller.active_connection
+        unconfirmed = getattr(conn, "stop_unconfirmed", None) or set()
+        stopping = enabled and str(robot.id) in {str(n) for n in unconfirmed}
         return {
-            "canPlay": enabled and not playing and bool(robot and robot.recorded_point_count > 0),
-            "canPause": enabled and playing,
+            "canPlay": enabled and not playing and not stopping and bool(robot and robot.recorded_point_count > 0),
+            "canPause": enabled and playing and not stopping,
             "paused": bool(robot and robot.is_paused),
-            "canStop": enabled and playing,
+            "canStop": enabled,  # STOP is never switched off: pressing it again is how one insists
+            "stopping": stopping,
         }
 
     @Slot()
     def playSelectedRobot(self) -> None:
+        if self._combined_gate(_("BTN_PLAYBACK_PLAY"), self._play_now):
+            self._play_now()
+
+    def _play_now(self) -> None:
         robot = self._selected_robot()
         if robot is not None:
             self._controller.send_robot_command(robot.id, "play", None, lambda r: r.start_playing())
@@ -4794,9 +4912,16 @@ class SuiteQtBridge(QObject):
     @Slot()
     def pauseSelectedRobot(self) -> None:
         robot = self._selected_robot()
-        if robot is not None:
-            paused = not robot.is_paused
+        if robot is None or self._pressed_again("pause", self._robot_owner(), robot.id):
+            return
+        paused = not robot.is_paused
+
+        def send() -> None:
             self._controller.send_robot_command(robot.id, "pause", {"paused": paused}, lambda r: r.set_paused(paused))
+
+        # Pausing never waits for a question; continuing moves the combined robots again.
+        if paused or self._combined_gate(_("BTN_PLAYBACK_CONTINUE"), send):
+            send()
 
     @Slot()
     def stopSelectedRobot(self) -> None:
@@ -5007,6 +5132,10 @@ class SuiteQtBridge(QObject):
     def applyTrajectoryPoint(self, index: int) -> None:
         """Moves the robot to a recorded point as a jog command (so Sim, the limits and the arming apply, and the
         joints stay inside the range of the model), not as a write of the whole settings tree."""
+        if self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: self._apply_point(index)):
+            self._apply_point(index)
+
+    def _apply_point(self, index: int) -> None:
         robot = self._selected_robot()
         if robot is None or not 0 <= index < len(self._trajectory_points):
             return
@@ -7831,7 +7960,7 @@ class SuiteQtBridge(QObject):
 
     @Slot()
     def toggleKbsSsr(self) -> None:
-        if self._kbs_controller is None:
+        if self._kbs_controller is None or self._pressed_again("kbs", "ssr"):
             return
         bed = self._kbs_stage()["heatedBed"]
         bed["ssrActive"] = not bed.get("ssrActive")
@@ -7894,7 +8023,7 @@ class SuiteQtBridge(QObject):
 
     @Slot()
     def toggleKbsConveyorRun(self) -> None:
-        if self._kbs_controller is None:
+        if self._kbs_controller is None or self._pressed_again("kbs", "conveyor"):
             return
         conveyor = self._kbs_stage()["conveyor"]
         conveyor["running"] = not conveyor.get("running")
@@ -7936,15 +8065,18 @@ class SuiteQtBridge(QObject):
 
     @Slot(int)
     def toggleKbsFan(self, index: int) -> None:
-        self._kbs_toggle_group("fans", index)
+        if not self._pressed_again("kbs", "fans", index):
+            self._kbs_toggle_group("fans", index)
 
     @Slot(int)
     def toggleKbsPump(self, index: int) -> None:
-        self._kbs_toggle_group("pumps", index)
+        if not self._pressed_again("kbs", "pumps", index):
+            self._kbs_toggle_group("pumps", index)
 
     @Slot(int)
     def toggleKbsValve(self, index: int) -> None:
-        self._kbs_toggle_group("valves", index)
+        if not self._pressed_again("kbs", "valves", index):
+            self._kbs_toggle_group("valves", index)
 
     # -- Module Config (CNC/Laser/HeatedBed/VacuumTable) --------------------
 
@@ -8180,7 +8312,8 @@ class SuiteQtBridge(QObject):
 
     @Slot()
     def toggleModuleSsr(self) -> None:
-        self._set_module_extra_field("ssrActive", not self.moduleSsrOn)
+        if not self._pressed_again("module", "ssrActive"):
+            self._set_module_extra_field("ssrActive", not self.moduleSsrOn)
 
     # Table model selection; the existing preview serves both STL catalogs.
     @Property("QVariantList", constant=True)
@@ -8326,11 +8459,13 @@ class SuiteQtBridge(QObject):
 
     @Slot()
     def toggleModulePump(self) -> None:
-        self._set_module_extra_field("pumpActive", not self.modulePumpOn)
+        if not self._pressed_again("module", "pumpActive"):
+            self._set_module_extra_field("pumpActive", not self.modulePumpOn)
 
     @Slot()
     def toggleModuleValve(self) -> None:
-        self._set_module_extra_field("valveActive", not self.moduleValveOn)
+        if not self._pressed_again("module", "valveActive"):
+            self._set_module_extra_field("valveActive", not self.moduleValveOn)
 
     # -- ATC Tools -----------------------------------------------------------
 

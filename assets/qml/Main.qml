@@ -526,6 +526,14 @@ ApplicationWindow {
                     ToolTip.text: suiteBackend.stopAllDetail
                     HoverHandler { id: stopAllHover }
                 }
+                Button {
+                    objectName: "stopReleaseButton"
+                    visible: suiteBackend.canReleaseStop
+                    text: suiteBackend.uiText("BTN_STOP_RELEASE")
+                    ToolTip.visible: hovered
+                    ToolTip.text: suiteBackend.uiText("TIP_UI_STOP_RELEASE")
+                    onClicked: window.requestConfirm(suiteBackend.uiText("TITLE_STOP_RELEASE"), suiteBackend.uiText("MSG_STOP_RELEASE_CONFIRM"), function() { suiteBackend.releaseStop() }, suiteBackend.uiText("BTN_STOP_RELEASE"))
+                }
                 // The one stop state (the physical emergency stop together with the global stop): nothing is drawn until a server has said something.
                 Rectangle {
                     objectName: "stopStateBadge"
@@ -850,6 +858,9 @@ ApplicationWindow {
         target: suiteBackend
         function onWorkScaleOffered(title, body, label) {
             window.requestConfirm(title, body, function() { suiteBackend.applyWorkScale() }, label)
+        }
+        function onCombinedConfirmRequested(title, body, label) {
+            window.requestConfirm(title, body, function() { suiteBackend.confirmCombined() }, label)
         }
     }
 
@@ -1517,18 +1528,23 @@ ApplicationWindow {
                     spacing: 8
                     Text { text: suiteBackend.uiText("GROUP_JOINTS"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
                     Repeater {
-                        model: suiteBackend.selectedRobotJoints
+                        // Six rows that stay: a list made anew on every change would destroy the slider being dragged.
+                        model: 6
                         delegate: RowLayout {
-                            required property var modelData
+                            id: jointRow
+                            required property int index
+                            property var modelData: suiteBackend.selectedRobotJoints[index]
                             Layout.fillWidth: true
                             spacing: 8
                             Text { text: modelData.name.toUpperCase(); color: window.muted; font.bold: true; Layout.preferredWidth: 30 }
                             Slider { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOINT");
+                                id: jointSlider
                                 Layout.fillWidth: true
-                                from: modelData.min; to: modelData.max
-                                value: modelData.value
-                                enabled: suiteBackend.canControlRobot
-                                onMoved: suiteBackend.setJoint(modelData.name, value)
+                                objectName: "jointSlider_" + jointRow.index
+                                from: jointRow.modelData.min; to: jointRow.modelData.max
+                                Binding on value { when: !jointSlider.pressed; value: jointRow.modelData.value; restoreMode: Binding.RestoreNone }
+                                enabled: suiteBackend.canJogRobot
+                                onMoved: suiteBackend.setJoint(jointRow.modelData.name, value)
                             }
                             Text { text: modelData.value.toFixed(1) + "°"; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 55 }
                         }
