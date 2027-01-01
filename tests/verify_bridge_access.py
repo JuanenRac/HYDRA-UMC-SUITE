@@ -60,8 +60,8 @@ def make(role="operator"):
         "activeControllerId": "c1",
         "settings": {},
         "controllers": [{"id": "c1", "robots": [
-            {"id": 1, "name": "Parol", "model": "Parol6 (6-DOF)", "role": "Idle"},
-            {"id": 2, "name": "Zed", "model": "Z1 (6-DOF)", "role": "Idle"},
+            {"id": 1, "name": "Parol", "model": "Parol6 (6-DOF)", "role": "Idle", "joints": {f"j{i}": 0.0 for i in range(1, 7)}},
+            {"id": 2, "name": "Zed", "model": "Z1 (6-DOF)", "role": "Idle", "joints": {f"j{i}": 0.0 for i in range(1, 7)}},
         ]}],
     })
     controller.connections["10.0.0.9:3000"] = conn

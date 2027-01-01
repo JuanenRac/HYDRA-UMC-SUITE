@@ -353,7 +353,7 @@ class SuiteController(QObject):
         """The names of the robots that, as last known, are playing on any server."""
         names: list[str] = []
         for conn in self.connections.values():
-            state = conn.state
+            state = getattr(conn, "state", None)
             active = state.active_controller if state is not None else None
             for robot in active.robots if active is not None else []:
                 if robot.is_playing:
