@@ -21,6 +21,11 @@
 - A damaged settings file is no longer overwritten: it is kept aside, the last good copy is used and the program says so.
 - Removing the last server empties the screens instead of leaving its data and a "connected" state.
 - The label of the F-RAM erase box does nothing while the box is disabled.
+- A saved work that arrives after the robot, the server or the chosen file changed is discarded.
+- The trajectory screen names the work it holds, a work that cannot be loaded no longer leaves the previous one in the list, and Play says when the list was never sent to the robot. The help of the import button now says that it loads into the list.
+- Going to a recorded point that turns a joint more than 30 degrees (`go_to_point_confirm_deg`) asks first and says how far and which robots move.
+- Confirming a preview only acts on the robot the preview was shown for.
+- Turning the latch of the global stop off asks first.
 
 ### Changed
 

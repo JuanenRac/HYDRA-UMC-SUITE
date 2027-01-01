@@ -198,6 +198,8 @@ _ADMIN_CLIENTS_POLL_MS = 5000
 _SETTINGS_PANELS = frozenset({"xy_table", "rack", "pick_and_place", "kinematic_brain_stage", "cnc", "laser", "heated_bed", "vacuum_table", "atc", "cameras", "robots_catalog", "setup_remote"})
 # While the dispatcher has not answered the request to read its file again: seconds between two questions to the server, and how many times at most.
 _RELOAD_POLL_S = 2.0
+#: Going to a recorded point that turns a joint more than this is asked about first (key `go_to_point_confirm_deg`).
+GO_TO_POINT_CONFIRM_DEG = 30.0
 _RELOAD_POLL_TRIES = 8
 _ACCESS_POLL_MS = 10000
 #: A reservation of this program is renewed when it has less than this left.
@@ -525,6 +527,9 @@ class SuiteQtBridge(QObject):
         self._trajectory_points: list[dict[str, object]] = []
         self._work_files: list[str] = []
         self._pending_work_scale: dict[str, object] | None = None
+        self._work_request = 0  # only the answer of the last work asked for is used
+        self._work_loaded = ""  # the saved work whose points are in the list ("" when they are not from one)
+        self._work_sent: dict[tuple, str] = {}  # the work last sent to each robot
         controller.active_state_changed.connect(self._on_robot_state_changed)
 
         # -- AI Family Status: AI_FAMILIES is imported from panel_logic/ai_family_status.py, never duplicated. --
@@ -4828,6 +4833,8 @@ class SuiteQtBridge(QObject):
         self._combined_pending = None
         self._combined_accepted = None
         self._trajectory_points = []
+        self._work_loaded = ""
+        self._pending_work_scale = None
         self._trajectoryChanged.emit()
         self._render_viewport_frame()
 
@@ -4911,6 +4918,8 @@ class SuiteQtBridge(QObject):
     def _play_now(self) -> None:
         robot = self._selected_robot()
         if robot is not None:
+            if self._work_loaded and self._work_sent.get((self._robot_owner(), robot.id)) != self._work_loaded:
+                self._set_notice(_("MSG_WORK_NOT_SENT", file=self._work_loaded), "warn")
             self._controller.send_robot_command(robot.id, "play", None, lambda r: r.start_playing())
 
     @Slot()
@@ -5040,8 +5049,19 @@ class SuiteQtBridge(QObject):
         conn, robot = self._controller.active_connection, self._selected_robot()
         if conn is None or robot is None or not name:
             return
+        self._work_request += 1
+        asked = (self._work_request, self._robot_owner(), robot.id)
+
+        def stale() -> bool:
+            """Another work, robot or server was chosen while this one was loading."""
+            current = self._selected_robot()
+            return current is None or asked != (self._work_request, self._robot_owner(), current.id)
+
         result = await conn.fetch_work_file(self._works_folder_path(robot), name)
+        if stale():
+            return
         if result is None or result[0] != 200 or not isinstance(result[1], list):
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_IMPORT_FAILED", error=_("MSG_WORK_ERR_READ", file=name)), "warn")
             return
         model = robot.model
@@ -5052,9 +5072,11 @@ class SuiteQtBridge(QObject):
         if outside:
             # A Work made for another robot: refused as a whole, with the list of the points this model cannot reach.
             listed = ", ".join(str(n) for n in outside[:12]) + (f" (+{len(outside) - 12})" if len(outside) > 12 else "")
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_OUT_OF_RANGE", file=name, model=model, count=len(outside), points=listed), "warn")
             return
         if not entries:
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_IMPORT_FAILED", error=_("MSG_WORK_ERR_NO_JOINTS", file=name)), "warn")
             return
         loop = asyncio.get_running_loop()
@@ -5062,15 +5084,20 @@ class SuiteQtBridge(QObject):
         factor = 1.0 if scale is None else scale
         here = {joint: float(value) for joint, value in (robot.joints or {}).items() if joint in JOINT_NAMES}
         solved = await loop.run_in_executor(None, self._solve_work_entries, model, entries, factor, tolerance, here)
+        if stale():
+            return
         over = [(e["number"], mm) for e, mm in solved["residuals"] if mm > tolerance]
         if over and scale is None:
             # Points the arm cannot reach: the Work is refused as a whole, with those points and how far they are, and
             # the operator is offered the same Work scaled about the base to the reach of the model.
             listed = ", ".join(str(n) for n, _mm in over[:12]) + (f" (+{len(over) - 12})" if len(over) > 12 else "")
             worst = max(mm for _n, mm in over)
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_OUT_OF_REACH", file=name, model=model, count=len(over), tolerance=f"{tolerance:g}", worst=f"{worst:.0f}", points=listed), "warn")
             poses = [e["pose"] for e in entries if "pose" in e]
             fit = await loop.run_in_executor(None, reach.find_scale, model, poses, tolerance)
+            if stale():
+                return
             if fit.scale < 1.0 and fit.remaining < len(over):
                 self._pending_work_scale = {"robot": robot.id, "file": name, "scale": fit.scale}
                 key = "MSG_WORK_SCALE_OFFER" if fit.fits else "MSG_WORK_SCALE_OFFER_PARTIAL"
@@ -5092,6 +5119,7 @@ class SuiteQtBridge(QObject):
         for point in imported:
             point["_time"] = time.strftime("%H:%M:%S")
         self._trajectory_points = imported
+        self._work_loaded = name
         self._trajectoryChanged.emit()
         if factor != 1.0:
             self._set_notice(_("MSG_WORK_SCALED", file=name, percent=f"{scale * 100:.0f}", imported=len(imported)), "info")
@@ -5100,6 +5128,20 @@ class SuiteQtBridge(QObject):
         elif migrated:
             # a Work with no motionType is portable authoring data: its points were turned into joints of this robot, which is what is kept and exported
             self._set_notice(_("MSG_WORK_MIGRATED", file=name, model=model, count=migrated), "info")
+
+    def _drop_loaded_work(self) -> None:
+        """A work that could not be loaded leaves no points of the previous one behind (points recorded by hand stay)."""
+        if self._work_loaded:
+            self._work_loaded = ""
+            self._trajectory_points = []
+            self._trajectoryChanged.emit()
+
+    def _note_work_sent(self, robot_id: str) -> None:
+        self._work_sent[(self._robot_owner(), robot_id)] = self._work_loaded
+
+    @Property(str, notify=_trajectoryChanged)
+    def loadedWorkText(self) -> str:
+        return _("LBL_WORK_IN_LIST", file=self._work_loaded) if self._work_loaded else ""
 
     @staticmethod
     def _solve_work_entries(model: str, entries: list[dict[str, object]], factor: float, tolerance: float, here: dict[str, float] | None = None) -> dict:
@@ -5152,6 +5194,25 @@ class SuiteQtBridge(QObject):
     def applyTrajectoryPoint(self, index: int) -> None:
         """Moves the robot to a recorded point as a jog command (so Sim, the limits and the arming apply, and the
         joints stay inside the range of the model), not as a write of the whole settings tree."""
+        robot = self._selected_robot()
+        if robot is None or not 0 <= index < len(self._trajectory_points):
+            return
+        limit = load_config().get("go_to_point_confirm_deg")
+        if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not 0 <= limit <= 360:
+            limit = GO_TO_POINT_CONFIRM_DEG
+        point = self._trajectory_points[index]
+        travel = {name: abs(float(point[name]) - float(robot.joints.get(name, 0.0))) for name in JOINT_NAMES}
+        far = max(travel, key=travel.get)
+        if travel[far] > limit:
+            names = {r.id: str(r.raw.get("name") or f"#{r.id}") for r in self._active_robots()}
+            combined = robot.raw.get("combinedWith")
+            moved = [robot.id] + [str(n) for n in (combined if isinstance(combined, list) else []) if str(n) != robot.id]
+            listed = ", ".join(names.get(n, f"#{n}") for n in moved)
+            self._combined_pending = (lambda: self._apply_point(index), (self._robot_owner(), robot.id, ()))
+            self.combinedConfirmRequested.emit(
+                _("TITLE_POINT_JUMP"), _("MSG_POINT_JUMP", joint=far.upper(), degrees=f"{travel[far]:.0f}", robots=listed), _("BTN_COMBINED_MOVE")
+            )
+            return
         if self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: self._apply_point(index)):
             self._apply_point(index)
 
@@ -6576,6 +6637,21 @@ class SuiteQtBridge(QObject):
             self.changed.emit()
             return
         asyncio.ensure_future(self._save_security(patch))
+
+    @Slot(bool, str, bool, result="QVariantMap")
+    def safetyConfirmation(self, fram_erase: bool, estop_watch_text: str, latch_global_stop: bool) -> dict:
+        """What has to be confirmed before these safety options are saved ({} when nothing): turning the latch of the global stop off,
+        and turning the F-RAM erase on."""
+        state = self._security_state
+        latch = (state or {}).get("safety", {}).get("latchGlobalStop")
+        texts = []
+        if latch and latch["value"] and not latch_global_stop and not server_security.is_locked(latch["source"]):
+            texts.append(("TITLE_SECURITY_LATCH_OFF", "MSG_SECURITY_LATCH_OFF_CONFIRM"))
+        if self.safetyNeedsConfirmation(fram_erase, estop_watch_text):
+            texts.append(("TITLE_SECURITY_FRAMOP", "MSG_SECURITY_FRAMOP_CONFIRM"))
+        if not texts:
+            return {}
+        return {"title": _(texts[0][0]), "text": "\n\n".join(_(text) for _title, text in texts)}
 
     @Slot(bool, bool, str, result=bool)
     def safetyNeedsConfirmation(self, fram_erase: bool, estop_watch_text: str) -> bool:

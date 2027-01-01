@@ -278,6 +278,97 @@ def config_checks():
     i18n.CONFIG_FILE_PATH, i18n.damaged_config_path = saved
 
 
+async def works_and_moves():
+    access.MODES.modes.clear()
+    qs.save_config = lambda updates: True
+    qs.load_config = lambda: {}
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = connection("10.0.0.4")
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    bridge._on_robot_state_changed(conn.state)
+    sent, asked, played = [], [], []
+    controller.send_robot_command = lambda *a, **kw: sent.append((a[0], a[1]))
+    bridge.combinedConfirmRequested.connect(lambda title, body, label: asked.append(body))
+
+    work = [{"motionType": "model-joints", **{f"j{i}": 10.0 for i in range(1, 7)}}]
+    answer = {"value": (200, work), "then": lambda: None}
+
+    async def fetch(folder, name):
+        answer["then"]()
+        return answer["value"]
+
+    conn.fetch_work_file = fetch
+
+    answer["then"] = lambda: bridge.selectRobot("2")
+    await bridge._import_work("a.json")
+    check("work: asked for one robot, it does not land on the one chosen meanwhile", (bridge._selected_robot_id, bridge._trajectory_points), ("2", []))
+
+    bridge.selectRobot("1")
+    first_answer = asyncio.Event()
+
+    async def slow_then_fast(folder, name):
+        if name == "old.json":
+            await first_answer.wait()
+        return (200, [{"motionType": "model-joints", **{f"j{i}": 1.0 if name == "old.json" else 2.0 for i in range(1, 7)}}])
+
+    conn.fetch_work_file = slow_then_fast
+    older = asyncio.ensure_future(bridge._import_work("old.json"))
+    await asyncio.sleep(0.01)
+    await bridge._import_work("new.json")
+    first_answer.set()
+    await older
+    check("work: a slow older answer does not replace the newer one", (bridge._work_loaded, bridge._trajectory_points[0]["j1"]), ("new.json", 2.0))
+    check("work: the list says which one it holds", "new.json" in bridge.loadedWorkText, True)
+
+    bridge.playSelectedRobot()
+    check("work: play says the list was never sent", "new.json" in bridge._notice_text, True)
+    bridge.extras._send_points = bridge.extras._send_points  # the real one
+    bridge._edit_robot = lambda *a, **kw: None
+    bridge.extras._send_points()
+    bridge.dismissNotice()
+    bridge.playSelectedRobot()
+    check("work: and nothing once it was sent", bridge._notice_text, "")
+
+    conn.fetch_work_file = fetch
+    answer["value"], answer["then"] = None, lambda: None
+    await bridge._import_work("broken.json")
+    check("work: a failed load leaves no points of the previous one", (bridge._work_loaded, bridge._trajectory_points), ("", []))
+    bridge.recordTrajectoryPoint()
+    await bridge._import_work("broken.json")
+    check("work: points recorded by hand stay", len(bridge._trajectory_points), 1)
+
+    # Going to a point that is far is asked about first, with the size of the move.
+    bridge._trajectory_points = [{**{f"j{i}": 0.0 for i in range(1, 7)}, "j2": 90.0, "_time": ""}]
+    sent.clear()
+    asked.clear()
+    bridge.applyTrajectoryPoint(0)
+    check("go to point: a long move waits for a yes", (sent, len(asked), "J2" in asked[-1] and "90" in asked[-1]), ([], 1, True))
+    bridge.confirmCombined()
+    check("go to point: and goes once confirmed", sent, [("1", "jog")])
+    bridge._trajectory_points[0]["j2"] = 10.0
+    sent.clear()
+    bridge.applyTrajectoryPoint(0)
+    check("go to point: a short one goes at once", (sent, len(asked)), ([("1", "jog")], 1))
+
+    # The confirmation of a preview is about the robot it was shown for.
+    played.clear()
+    bridge.playSelectedRobot = lambda: played.append(bridge._selected_robot_id)
+    bridge.extras._ask("play", {"points": [], "problems": []} if False else bridge.extras._report_for([], None))
+    bridge.selectRobot("2")
+    bridge.extras.confirmPreview()
+    check("preview: it does not play another robot", played, [])
+    bridge.extras._ask("play", bridge.extras._report_for([], None))
+    bridge.extras.confirmPreview()
+    check("preview: it plays the robot it was shown for", played, ["2"])
+
+    # Turning the latch of the global stop off is confirmed.
+    bridge._security_state = {"safety": {"latchGlobalStop": {"value": True, "source": "config"}, "publishGlobalStop": {"value": True, "source": "config"}}}
+    check("latch: turning it off is asked", bridge.safetyConfirmation(False, "", False).get("title"), i18n._("TITLE_SECURITY_LATCH_OFF"))
+    check("latch: keeping it on is not", bridge.safetyConfirmation(False, "", True), {})
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -329,6 +420,7 @@ with loop:
     loop.run_until_complete(network())
     loop.run_until_complete(stop_paths())
     loop.run_until_complete(accounts_and_servers())
+    loop.run_until_complete(works_and_moves())
     bridge_checks()
 settings_check()
 config_checks()

@@ -1704,6 +1704,7 @@ ApplicationWindow {
             property int selectedRow: -1
             Text { text: suiteBackend.uiText("HEADING_TRAJECTORY"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
             Text { text: suiteBackend.selectedRobotLabel; color: window.muted; font.pixelSize: window.fs(11) }
+            Text { objectName: "loadedWorkText"; textFormat: Text.PlainText; visible: text !== ""; text: suiteBackend.loadedWorkText; color: window.muted; font.pixelSize: window.fs(11) }
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("COL_TIME"); color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 100 }
@@ -2730,8 +2731,9 @@ ApplicationWindow {
                                 var fram = safetyFramBox.checked
                                 var watch = safetyEstopWatchField.text
                                 var latch = safetyLatchBox.checked
-                                if (suiteBackend.safetyNeedsConfirmation(fram, watch))
-                                    window.requestConfirm(suiteBackend.uiText("TITLE_SECURITY_FRAMOP"), suiteBackend.uiText("MSG_SECURITY_FRAMOP_CONFIRM"), function() { suiteBackend.saveSafetyOptions(publish, fram, watch, latch) })
+                                var ask = suiteBackend.safetyConfirmation(fram, watch, latch)
+                                if (ask.title !== undefined)
+                                    window.requestConfirm(ask.title, ask.text, function() { suiteBackend.saveSafetyOptions(publish, fram, watch, latch) })
                                 else
                                     suiteBackend.saveSafetyOptions(publish, fram, watch, latch)
                             }
