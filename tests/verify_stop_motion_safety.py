@@ -141,6 +141,24 @@ async def stop_paths():
     access.MODES.default_mode = "live"
 
     conn = connection()
+    conn._ws = None  # the push channel is being opened again
+    await conn.send_command(1, "stop", None, lambda r: r.stop_playing())
+    check("stop: it leaves while the connection is being opened again", [s[2]["command"] for s in conn.sent], ["stop"])
+
+    conn = connection()
+
+    async def latched(method, path, **kwargs):
+        return httpx.Response(423, json={"error": "on", "code": "global-stop-latched"}, request=httpx.Request(method, "http://s" + path))
+
+    conn._http = latched
+    errors = []
+    conn.error.connect(errors.append)
+    before = conn.state.active_controller.robot_by_id("1").joints.get("j1", 0.0)
+    await conn.send_command(1, "jog", jog_params(15), lambda r: r.set_joint("j1", 15.0))
+    after = conn.state.active_controller.robot_by_id("1").joints.get("j1", 0.0)
+    check("latched: a refused move is put back and said", (after, len(errors)), (before, 1))
+
+    conn = connection()
     await conn.send_command(1, "speed", {"speed": 40}, None, debounce_ms=30)
     await conn.send_command(1, "speed", {"acceleration": 20}, None, debounce_ms=30)
     await asyncio.sleep(0.1)
