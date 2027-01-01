@@ -126,6 +126,27 @@ for i, pose in enumerate(POSES):
     check(f"pose{i} p.y", p[1], ref_z + Z_OFFSET_MM)
 
 print()
+print("=== the turn of J1 of every model, and the whole position of the Parol6 ===")
+import math  # noqa: E402
+
+from hydra_suite import reach  # noqa: E402
+
+for i, pose in enumerate(POSES):
+    p = quat_family_link_transforms(PAROL6.chain, PAROL6.root_axis_target, NO_OFFSET, pose)[-1][:3, 3] * 1000
+    for axis, actual, expected in zip("xyz", (p[0], -p[2], p[1] - 334), REF_PAROL6[i]):
+        check(f"Parol6 pose{i} {axis}", actual, expected)
+
+# A radius is the same whichever way the base turns: this pins the way. Positive J1 turns the tool counter-clockwise
+# seen from above, except on the models whose base is mounted the other way.
+CLOCKWISE = {"AR3 (6-DOF)", "AR4 (6-DOF)", "Gen2 (6-DOF)", "Koch v1.1 (5-DOF)"}
+for model in reach.supported_models():
+    a, b = reach.forward(model, 0, 20, 20), reach.forward(model, 30, 20, 20)
+    turned = math.degrees(math.atan2(b[1], b[0]) - math.atan2(a[1], a[0]))
+    turned = (turned + 180) % 360 - 180
+    if (turned < 0) != (model in CLOCKWISE):
+        print(f"  [FAIL] {model}: J1 +30 turned the tool {turned:.1f} degrees")
+        failures += 1
+
 if failures:
     print(f"FAILED: {failures} mismatches")
     sys.exit(1)

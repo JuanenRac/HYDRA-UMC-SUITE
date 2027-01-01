@@ -41,6 +41,7 @@
 ### Changed
 
 - **Check imported Works and recorded points of 6-axis arms made before this version:** their Y now means the side the 3D model shows. Try them at low speed with the robot clear.
+- The safety checks now press F12 with a real key, require the XY table reset to send its command, check which way the base of every arm turns and that the F-RAM is only erased when ticked.
 
 ## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
 

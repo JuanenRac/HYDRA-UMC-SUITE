@@ -332,6 +332,15 @@ def check_qml_shell():
     check("qml: a clean result is ok", bridge.stopAllSeverity, "ok")
     source = qt_suite.QML_PATH.read_text(encoding="utf-8")
     check("qml: F12 is an application-wide shortcut", 'sequence: "F12"' in source and "Qt.ApplicationShortcut" in source, True)
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    roots[0].requestActivate()
+    QTest.qWait(200)
+    before = len(calls)
+    QTest.keyClick(roots[0], Qt.Key.Key_F12)
+    QTest.qWait(100)
+    check("qml: pressing F12 stops", len(calls), before + 1)
     check_stop_over_every_window(roots[0], calls)
 
 
