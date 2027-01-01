@@ -347,7 +347,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Arranca maximizada con un mínimo de 1280x720 (según la propia
+Arranca maximizada con un mínimo de 1280x800 (según la propia
 especificación de diseño de esta app) - pulsa **F11** para alternar entre
 pantalla completa y una ventana maximizada normal en cualquier momento, así
 que nunca te deja realmente atrapado sin una vía de escape. Usa el panel
@@ -474,7 +474,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              Notas y recursos de empaquetado por plataforma
 ├── .vscode/                                                                                                Ruta del intérprete Python, configuraciones de lanzamiento, extensiones recomendadas
 ├── images/                                                                                                 Banner y capturas del README
-├── main.py                                                                                                 Punto de entrada - arranca la interfaz Qt Quick (maximizada, 1280x720 mín.; F11 alterna la pantalla completa real)
+├── main.py                                                                                                 Punto de entrada - arranca la interfaz Qt Quick (maximizada, 1280x800 mín.; F11 alterna la pantalla completa real)
 ├── qt_suite.py                                                                                             Interfaz Qt Quick - conecta el SuiteController sin cambios con QML (los 33 paneles)
 ├── verify_qt_suite_shell.py                                                                                Comprobación real de la shell Qt Quick sin hardware/red - deliberadamente fuera de tests/ (mismo motivo que los propios verify_qt_*.py de URTC-TESTER/URTC-FLASHER), se ejecuta con `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py`
 ├── requirements.txt                                                                                        dependencias fijadas

@@ -347,7 +347,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Startet maximiert mit einem Minimum von 1280x720 (gemäß der eigenen
+Startet maximiert mit einem Minimum von 1280x800 (gemäß der eigenen
 Design-Spezifikation dieser App) - drücke jederzeit **F11**, um zwischen
 Vollbild und einem normalen maximierten Fenster zu wechseln, sodass sie
 dich nie wirklich ohne Fluchtweg gefangen hält. Verwende das Panel
@@ -476,7 +476,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              Hinweise und Assets zur Plattform-Paketierung
 ├── .vscode/                                                                                                Python-Interpreter-Pfad, Startkonfigurationen, empfohlene Erweiterungen
 ├── images/                                                                                                 README-Banner und Screenshots
-├── main.py                                                                                                 Einstiegspunkt - startet die Qt-Quick-Oberfläche (maximiert, min. 1280x720; F11 schaltet echten Vollbildmodus um)
+├── main.py                                                                                                 Einstiegspunkt - startet die Qt-Quick-Oberfläche (maximiert, min. 1280x800; F11 schaltet echten Vollbildmodus um)
 ├── qt_suite.py                                                                                             Qt-Quick-Frontend - verbindet den unveränderten SuiteController mit QML (alle 33 Panels)
 ├── verify_qt_suite_shell.py                                                                                Echter, hardware-/netzwerkfreier Check der Qt-Quick-Shell - bewusst außerhalb von tests/ (gleicher Grund wie bei URTC-TESTER/URTC-FLASHERs eigenen verify_qt_*.py), ausgeführt mit `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py`
 ├── requirements.txt                                                                                        festgelegte Abhängigkeiten

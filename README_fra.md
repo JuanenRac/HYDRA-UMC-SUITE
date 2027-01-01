@@ -351,7 +351,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Démarre maximisée avec un minimum de 1280x720 (selon la propre
+Démarre maximisée avec un minimum de 1280x800 (selon la propre
 spécification de design de cette app) - appuyez sur **F11** pour basculer
 entre le plein écran et une fenêtre maximisée normale à tout moment, donc
 elle ne vous piège jamais vraiment sans issue de secours. Utilisez le
@@ -480,7 +480,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              Notes et ressources de packaging par plateforme
 ├── .vscode/                                                                                                Chemin de l'interpréteur Python, configurations de lancement, extensions recommandées
 ├── images/                                                                                                 Bannière et captures du README
-├── main.py                                                                                                 Point d'entrée - lance l'interface Qt Quick (maximisée, 1280x720 min. ; F11 bascule le vrai plein écran)
+├── main.py                                                                                                 Point d'entrée - lance l'interface Qt Quick (maximisée, 1280x800 min. ; F11 bascule le vrai plein écran)
 ├── qt_suite.py                                                                                             Interface Qt Quick - relie le SuiteController inchangé à QML (les 33 panneaux)
 ├── verify_qt_suite_shell.py                                                                                Vérification réelle de la shell Qt Quick sans matériel/réseau - délibérément hors de tests/ (même raison que les propres verify_qt_*.py d'URTC-TESTER/URTC-FLASHER), exécutée avec `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py`
 ├── requirements.txt                                                                                        dépendances figées

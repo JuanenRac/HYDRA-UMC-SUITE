@@ -286,7 +286,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-最小 1280x720 の最大化ウィンドウで起動します（本アプリ自身の設計仕様に基づく）——いつでも **F11** を押すことでフルスクリーンと通常の最大化ウィンドウを切り替えられるため、逃げ道なくトラップされることは決してありません。**Servers** パネルを使ってネットワークをスキャンするか、アドレスを指定して HYDRA-UMC SERVER サーバーを追加してください。
+最小 1280x800 の最大化ウィンドウで起動します（本アプリ自身の設計仕様に基づく）——いつでも **F11** を押すことでフルスクリーンと通常の最大化ウィンドウを切り替えられるため、逃げ道なくトラップされることは決してありません。**Servers** パネルを使ってネットワークをスキャンするか、アドレスを指定して HYDRA-UMC SERVER サーバーを追加してください。
 
 いつでも **F12** を押すとグローバル STOP を送信します（上部バーの **STOP** ボタンも同じです）。
 
@@ -387,7 +387,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              プラットフォームごとのパッケージング資料・アセット
 ├── .vscode/                                                                                                Pythonインタープリターのパス、起動構成、推奨拡張機能
 ├── images/                                                                                                 README のバナーとスクリーンショット
-├── main.py                                                                                                 エントリーポイント - Qt Quick インターフェースを起動(最大化、最小 1280x720。F11 で本当の全画面を切り替え)
+├── main.py                                                                                                 エントリーポイント - Qt Quick インターフェースを起動(最大化、最小 1280x800。F11 で本当の全画面を切り替え)
 ├── qt_suite.py                                                                                             Qt Quick フロントエンド - 変更のない SuiteController を QML につなぐ(全 33 パネル)
 ├── verify_qt_suite_shell.py                                                                                ハードウェア/ネットワーク不要の本物のQt Quickシェルチェック —— tests/ の外に意図的に配置(URTC-TESTER/URTC-FLASHER自身のverify_qt_*.pyと同じ理由)、`QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py` で実行
 ├── requirements.txt                                                                                        固定された依存関係

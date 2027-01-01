@@ -348,7 +348,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Si avvia massimizzata con un minimo di 1280x720 (secondo la stessa
+Si avvia massimizzata con un minimo di 1280x800 (secondo la stessa
 specifica di design di questa app) - premi **F11** per alternare tra
 schermo intero e una normale finestra massimizzata in qualsiasi momento,
 così non ti intrappola mai realmente senza una via d'uscita. Usa il
@@ -477,7 +477,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              Note e risorse di packaging per piattaforma
 ├── .vscode/                                                                                                Percorso dell'interprete Python, configurazioni di avvio, estensioni consigliate
 ├── images/                                                                                                 Banner e schermate del README
-├── main.py                                                                                                 Punto di ingresso - avvia l'interfaccia Qt Quick (massimizzata, 1280x720 min.; F11 attiva il vero schermo intero)
+├── main.py                                                                                                 Punto di ingresso - avvia l'interfaccia Qt Quick (massimizzata, 1280x800 min.; F11 attiva il vero schermo intero)
 ├── qt_suite.py                                                                                             Interfaccia Qt Quick - collega il SuiteController invariato a QML (tutti i 33 pannelli)
 ├── verify_qt_suite_shell.py                                                                                Verifica reale della shell Qt Quick senza hardware/rete - deliberatamente fuori da tests/ (stesso motivo dei propri verify_qt_*.py di URTC-TESTER/URTC-FLASHER), eseguita con `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py`
 ├── requirements.txt                                                                                        dipendenze fissate

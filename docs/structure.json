@@ -675,14 +675,14 @@
             "pt": "Ponto de entrada"
           },
           "tree_desc": {
-            "en": "Entry point - starts the Qt Quick interface (maximized, 1280x720 min; F11 toggles real full screen)",
-            "es": "Punto de entrada - arranca la interfaz Qt Quick (maximizada, 1280x720 mín.; F11 alterna la pantalla completa real)",
-            "de": "Einstiegspunkt - startet die Qt-Quick-Oberfläche (maximiert, min. 1280x720; F11 schaltet echten Vollbildmodus um)",
-            "fr": "Point d'entrée - lance l'interface Qt Quick (maximisée, 1280x720 min. ; F11 bascule le vrai plein écran)",
-            "it": "Punto di ingresso - avvia l'interfaccia Qt Quick (massimizzata, 1280x720 min.; F11 attiva il vero schermo intero)",
-            "ja": "エントリーポイント - Qt Quick インターフェースを起動(最大化、最小 1280x720。F11 で本当の全画面を切り替え)",
-            "zh": "入口——启动 Qt Quick 界面（最大化，最小 1280x720；F11 切换真正的全屏）",
-            "pt": "Ponto de entrada - inicia a interface Qt Quick (maximizada, 1280x720 mín.; F11 alterna o ecrã inteiro real)"
+            "en": "Entry point - starts the Qt Quick interface (maximized, 1280x800 min; F11 toggles real full screen)",
+            "es": "Punto de entrada - arranca la interfaz Qt Quick (maximizada, 1280x800 mín.; F11 alterna la pantalla completa real)",
+            "de": "Einstiegspunkt - startet die Qt-Quick-Oberfläche (maximiert, min. 1280x800; F11 schaltet echten Vollbildmodus um)",
+            "fr": "Point d'entrée - lance l'interface Qt Quick (maximisée, 1280x800 min. ; F11 bascule le vrai plein écran)",
+            "it": "Punto di ingresso - avvia l'interfaccia Qt Quick (massimizzata, 1280x800 min.; F11 attiva il vero schermo intero)",
+            "ja": "エントリーポイント - Qt Quick インターフェースを起動(最大化、最小 1280x800。F11 で本当の全画面を切り替え)",
+            "zh": "入口——启动 Qt Quick 界面（最大化，最小 1280x800；F11 切换真正的全屏）",
+            "pt": "Ponto de entrada - inicia a interface Qt Quick (maximizada, 1280x800 mín.; F11 alterna o ecrã inteiro real)"
           }
         },
         {

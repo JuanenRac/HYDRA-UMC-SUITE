@@ -21,6 +21,8 @@ connection with code 1009 before any state arrives), while a finite ceiling
 keeps a broken or hostile server from exhausting the PC's memory. The real fix
 for the payload size is a smaller wire format server-side.
 
+File names in older entries (`robot_control.py`, `trajectory_panel.py`, `cameras_panel.py`, `module_config_panel.py` and their checks) belong to the earlier widget interface; today those screens are in `qt_suite.py` and `assets/qml/Main.qml`.
+
 ## ✅ Real and verified end-to-end
 
 - **Global STOP** (`hydra_suite/net/client.py` `HydraConnection.stop_all()`,

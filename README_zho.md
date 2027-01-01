@@ -286,7 +286,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-以最小 1280x720 的最大化窗口启动（依照本应用自身的设计规范）——随时按 **F11** 在全屏和普通最大化窗口之间切换，因此它绝不会真的把你困住而没有退出方式。使用 **Servers** 面板扫描你的网络，或按地址添加一台 HYDRA-UMC SERVER 服务器。
+以最小 1280x800 的最大化窗口启动（依照本应用自身的设计规范）——随时按 **F11** 在全屏和普通最大化窗口之间切换，因此它绝不会真的把你困住而没有退出方式。使用 **Servers** 面板扫描你的网络，或按地址添加一台 HYDRA-UMC SERVER 服务器。
 
 随时按 **F12** 发送全局 STOP（顶部栏中的 **STOP** 按钮作用相同）。
 
@@ -387,7 +387,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              各平台打包说明与资源
 ├── .vscode/                                                                                                Python 解释器路径、启动配置、推荐扩展
 ├── images/                                                                                                 README 横幅和截图
-├── main.py                                                                                                 入口——启动 Qt Quick 界面（最大化，最小 1280x720；F11 切换真正的全屏）
+├── main.py                                                                                                 入口——启动 Qt Quick 界面（最大化，最小 1280x800；F11 切换真正的全屏）
 ├── qt_suite.py                                                                                             Qt Quick 前端——把未改动的 SuiteController 连接到 QML（全部 33 个面板）
 ├── verify_qt_suite_shell.py                                                                                不依赖硬件/网络的真实 Qt Quick 外壳检查 —— 刻意放在 tests/ 之外（与 URTC-TESTER/URTC-FLASHER 自己的 verify_qt_*.py 同样的理由），用 `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py` 运行
 ├── requirements.txt                                                                                        固定的依赖

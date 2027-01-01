@@ -103,13 +103,12 @@ When a design changes, regenerate its mesh and update the corresponding assets i
 both client repositories. Keep catalogs, dimensions and IDs identical. Publish
 matching SCAD source with the mesh. Do not edit the STL by hand or export over a
 production asset until the CAD change is reviewed. New model IDs require catalog,
-UI compatibility and asset tests; localized labels/notes must cover seven languages.
+UI compatibility and asset tests; localized labels/notes must cover eight languages.
 
 ## Verification
 
 ~~~sh
 python tests/verify_vacuum_tables.py
-python tests/verify_module_config_panel.py
 python verify_qt_suite_shell.py
 ~~~
 

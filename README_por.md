@@ -352,7 +352,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Arranca maximizada com um mínimo de 1280x720 (segundo a especificação de
+Arranca maximizada com um mínimo de 1280x800 (segundo a especificação de
 desenho desta própria aplicação) - carregue em **F11** para alternar a qualquer
 momento entre ecrã inteiro e uma janela maximizada normal, para que nunca o
 prenda sem uma saída de emergência. Use o painel **Servidores** para analisar a
@@ -478,7 +478,7 @@ HYDRA-UMC-SUITE/
 ├── installer/                                                                                              Notas/ativos de empacotamento por plataforma
 ├── .vscode/                                                                                                Caminho do interpretador Python, configurações de lançamento, extensões recomendadas
 ├── images/                                                                                                 Faixa e capturas de ecrã do README
-├── main.py                                                                                                 Ponto de entrada - inicia a interface Qt Quick (maximizada, 1280x720 mín.; F11 alterna o ecrã inteiro real)
+├── main.py                                                                                                 Ponto de entrada - inicia a interface Qt Quick (maximizada, 1280x800 mín.; F11 alterna o ecrã inteiro real)
 ├── qt_suite.py                                                                                             Interface Qt Quick - liga o SuiteController sem alterações ao QML (os 33 painéis)
 ├── verify_qt_suite_shell.py                                                                                Verificação real do shell Qt Quick, sem hardware nem rede - deliberadamente fora de tests/ (pela mesma razão dos verify_qt_*.py do URTC-TESTER/URTC-FLASHER), execute com `QT_QPA_PLATFORM=offscreen python verify_qt_suite_shell.py`
 ├── requirements.txt                                                                                        dependências fixadas

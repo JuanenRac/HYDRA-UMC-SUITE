@@ -56,6 +56,7 @@
 - The main menu works with the keyboard and screen readers, and each server state has its own sign besides the colour.
 - The telemetry on screen can be saved as CSV, and the audit filter knows the types the server writes today.
 - Texts no longer speak of a browser, and in Chinese the stop of the droids no longer reads as the stop of the robot arms.
+- Documentation matches the program again (window size, mesh source default, languages, bench plan of the tester).
 
 ### Changed
 
