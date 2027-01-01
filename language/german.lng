@@ -3204,3 +3204,6 @@ MSG_SETTINGS_COPY_PROGRAM_ONLY=Kopie gespeichert in {path}. Kein Server: Sie ent
 MSG_SETTINGS_COPY_LOADED={count} Vorlieben dieses Programms geladen. Programm neu starten, um alle anzuwenden.
 MSG_SETTINGS_COPY_NOT_ONE=diese Datei ist keine Kopie der Einstellungen
 MSG_SETTINGS_COPY_FAILED=Die Kopie der Einstellungen ist fehlgeschlagen: {error}
+MSG_JOG_JOINTS_UNKNOWN=Nicht bewegt: Für {joints} gibt es keinen Messwert.
+TITLE_QUIT_MOVING=Roboter bewegen sich
+MSG_QUIT_MOVING={robots} spielen ab. Das Schließen dieses Programms stoppt sie nicht. Trotzdem schließen?

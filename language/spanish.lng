@@ -3204,3 +3204,6 @@ MSG_SETTINGS_COPY_PROGRAM_ONLY=Copia guardada en {path}. No hay servidor: solo l
 MSG_SETTINGS_COPY_LOADED={count} preferencias de este programa cargadas. Reinicia el programa para aplicarlas todas.
 MSG_SETTINGS_COPY_NOT_ONE=este fichero no es una copia de los ajustes
 MSG_SETTINGS_COPY_FAILED=La copia de los ajustes ha fallado: {error}
+MSG_JOG_JOINTS_UNKNOWN=No se ha movido: no hay lectura de {joints}.
+TITLE_QUIT_MOVING=Hay robots en movimiento
+MSG_QUIT_MOVING={robots} están reproduciendo. Cerrar este programa no los detiene. ¿Cerrar de todos modos?

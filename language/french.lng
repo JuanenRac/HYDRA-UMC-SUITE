@@ -3204,3 +3204,6 @@ MSG_SETTINGS_COPY_PROGRAM_ONLY=Copie enregistrée dans {path}. Aucun serveur : e
 MSG_SETTINGS_COPY_LOADED={count} préférences de ce programme chargées. Redémarrez le programme pour toutes les appliquer.
 MSG_SETTINGS_COPY_NOT_ONE=ce fichier n'est pas une copie des réglages
 MSG_SETTINGS_COPY_FAILED=La copie des réglages a échoué : {error}
+MSG_JOG_JOINTS_UNKNOWN=Aucun mouvement : aucune lecture de {joints}.
+TITLE_QUIT_MOVING=Des robots sont en mouvement
+MSG_QUIT_MOVING={robots} sont en lecture. Fermer ce programme ne les arrête pas. Fermer quand même ?

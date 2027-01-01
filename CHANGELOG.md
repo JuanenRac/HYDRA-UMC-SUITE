@@ -37,6 +37,11 @@
 - The Linux package script works when it is called from the root of the repository.
 - A server with a pinned certificate is found over HTTPS and shows its camera pictures, and HTTPS can be chosen when a server is added by hand.
 - The heated bed, vacuum table, Pick & Place and kinematic brain screens say that they only store settings; switching a module off leaves no output on, and stepping the tool changer no longer marks it as referenced.
+- One message from the server that cannot be handled no longer ends the reception while the screen still says "connected".
+- A missing or unreadable joint reading is shown as "?" and the robot is not moved until all six are known.
+- Closing waits for a STOP on its way, asks first while robots are playing, and signs out on the server (also when a server is removed or its account changes).
+- The live state of the twin no longer stays frozen when the twin starts again.
+- The program no longer ends at start on a computer that also has PyQt5 installed.
 
 ### Changed
 

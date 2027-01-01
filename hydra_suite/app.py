@@ -108,6 +108,10 @@ def describe_stop_all(summary: StopAllSummary) -> tuple[str, list[str], str]:
     return _("STOP_ALL_INCOMPLETE", stopped=summary.stopped, failed=summary.failed), details, "error"
 
 
+#: How long closing waits for a STOP that is still on its way.
+STOP_WAIT_ON_CLOSE_S = 3.0
+
+
 class SuiteController(QObject):
     connections_changed = Signal()                  # the dict of connections itself changed (added/removed)
     active_connection_changed = Signal(str)          # active connection id changed (may be "")
@@ -146,6 +150,7 @@ class SuiteController(QObject):
         self.connections: dict[str, HydraConnection] = {}
         self._active_id: str = ""
         self.stop_all_summary: StopAllSummary | None = None
+        self._stops_on_the_way: set[asyncio.Future] = set()
         # Writes of the settings tree are rate limited: the first one goes out
         # at once, the ones that follow inside the window are merged into a
         # single write of the latest state when the window ends.
@@ -307,7 +312,14 @@ class SuiteController(QObject):
         optimistic local mutation)."""
         conn = self.active_connection
         if conn is not None:
-            asyncio.ensure_future(conn.send_command(robot_id, command, params, local_mutate, debounce_ms))
+            task = asyncio.ensure_future(conn.send_command(robot_id, command, params, local_mutate, debounce_ms))
+            if command == "stop":
+                self._keep_stop(task)
+
+    def _keep_stop(self, task: asyncio.Future) -> None:
+        """A STOP on its way: closing waits for it."""
+        self._stops_on_the_way.add(task)
+        task.add_done_callback(self._stops_on_the_way.discard)
 
     # --- global STOP ----------------------------------------------------------
 
@@ -315,7 +327,7 @@ class SuiteController(QObject):
         """The global STOP: stops every robot on every server of the swarm,
         whichever is active, at once (nothing is awaited first). The result
         is published through `stop_all_changed`."""
-        asyncio.ensure_future(self._stop_all())
+        self._keep_stop(asyncio.ensure_future(self._stop_all()))
 
     async def _stop_all(self) -> None:
         connections = dict(self.connections)
@@ -337,7 +349,20 @@ class SuiteController(QObject):
         self.stop_all_summary = summary
         self.stop_all_changed.emit(summary)
 
+    def moving_robots(self) -> list[str]:
+        """The names of the robots that, as last known, are playing on any server."""
+        names: list[str] = []
+        for conn in self.connections.values():
+            state = conn.state
+            active = state.active_controller if state is not None else None
+            for robot in active.robots if active is not None else []:
+                if robot.is_playing:
+                    names.append(str(robot.raw.get("name") or f"#{robot.id}"))
+        return names
+
     async def shutdown(self) -> None:
+        if self._stops_on_the_way:
+            await asyncio.wait(list(self._stops_on_the_way), timeout=STOP_WAIT_ON_CLOSE_S)
         pending, self._push_pending = list(self._push_pending), []
         self._push_timer.stop()
         for conn in pending:

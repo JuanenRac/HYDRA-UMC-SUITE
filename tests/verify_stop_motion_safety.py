@@ -26,7 +26,7 @@ from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
 from hydra_suite.net import discovery, tls_pin
-from hydra_suite.panel_logic import server_security, tool_arms
+from hydra_suite.panel_logic import server_security, tool_arms, twin_feed
 from hydra_suite.net.client import HydraConnection, describe_rejection
 
 failures = 0
@@ -666,6 +666,84 @@ def settings_copies():
     qs.load_config, qs.save_config = saved
 
 
+async def reception_and_closing():
+    access.MODES.modes.clear()
+    access.MODES.default_mode = "live"
+    conn = connection("10.0.0.12")
+    robot = conn.state.active_controller.robot_by_id("1")
+    robot.raw["joints"] = {"j1": 1.0, "j2": 2.0, "j3": None, "j4": "abc", "j5": 5.0}
+    check("joints: unreadable and missing axes are said, not raised", (robot.unknown_joints, robot.joints["j3"]), (["j3", "j4", "j6"], 0.0))
+    errors = []
+    conn.error.connect(errors.append)
+    await conn.send_command(1, "jog", jog_params(15), lambda r: r.set_joint("j1", 15.0))
+    check("joints: and the robot is not moved with an invented zero", (conn.sent, len(errors), robot.joints["j1"]), ([], 1, 1.0))
+
+    handled = []
+
+    class Socket:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def __aiter__(self):
+            for raw in ("bad", "good"):
+                yield raw
+
+    def handle(raw):
+        if raw == "bad":
+            raise RecursionError("too deep")
+        handled.append(raw)
+        conn._closing = True
+
+    conn._token = "t"
+    conn._open_ws = Socket
+    conn._handle_message = handle
+    await asyncio.wait_for(conn._run(), 5)
+    check("reception: a message that cannot be handled does not end it", handled, ["good"])
+
+    conn = connection("10.0.0.13")
+    conn._refresh_token = "r-1"
+    await conn.disconnect()
+    check("session: closing signs out", [(s[1], s[2]) for s in conn.sent], [("/api/logout", {"refreshToken": "r-1"})])
+
+    controller = SuiteController()
+    conn = connection("10.0.0.14")
+    done = []
+
+    async def slow(method, path, **kwargs):
+        await asyncio.sleep(0.05)
+        done.append(path)
+        return httpx.Response(200, json={"success": True})
+
+    conn._http = slow
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    controller.send_robot_command(1, "stop", None, lambda r: r.stop_playing())
+    await controller.shutdown()
+    check("closing: it waits for the STOP on its way", "/api/robot/1/command" in done, True)
+
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = connection("10.0.0.15")
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    conn.state.active_controller.robot_by_id("1").start_playing()
+    asked = []
+    bridge.quitConfirmRequested.connect(lambda title, body, label: asked.append(body))
+    bridge.shutdownAndQuit()
+    check("closing: with a robot playing it asks first", (len(asked), "A" in asked[0], bridge._shutting_down), (1, True, False))
+
+    state = twin_feed.empty_state()
+    frame = {"kind": "state", "source": "sim", "robot_id": "1", "joints": [], "sequence": 5000}
+    state = twin_feed.apply_frame(state, frame)
+    state = twin_feed.apply_frame(state, dict(frame, sequence=4990, source="late"))
+    check("twin: a late frame is dropped", state["source"], "sim")
+    state = twin_feed.apply_frame(state, dict(frame, sequence=1, source="real"))
+    check("twin: a twin that started again is followed", state["source"], "real")
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -684,6 +762,7 @@ with loop:
     loop.run_until_complete(admin_of_one_server())
     loop.run_until_complete(flash_plan())
     loop.run_until_complete(pinned_servers())
+    loop.run_until_complete(reception_and_closing())
     bridge_checks()
     step_moves()
     settings_copies()

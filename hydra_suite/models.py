@@ -145,15 +145,21 @@ class RobotView:
         # Substituting 0.0 here keeps the UI alive and stops a bad value
         # already in the tree from being echoed straight back to the server
         # on the very next push_active_state() with a clean bill of health.
-        j = self.raw.get("joints") or {}
+        j = self.raw.get("joints")
+        j = j if isinstance(j, dict) else {}
         result: dict[str, float] = {}
         for name in JOINT_NAMES:
-            value = float(j.get(name, 0.0))
-            if not math.isfinite(value):
-                logger.warning("RobotView %s: non-finite joint %s=%r from server, substituting 0.0", self.id, name, value)
-                value = 0.0
-            result[name] = value
+            value = _joint_reading(j.get(name))
+            result[name] = 0.0 if value is None else value
         return result
+
+    @property
+    def unknown_joints(self) -> list[str]:
+        """The joints the server gave no usable reading of. Their 0.0 in `joints` only keeps the screens drawing:
+        a robot with any of them is not moved, or that invented zero would be sent back as a target."""
+        j = self.raw.get("joints")
+        j = j if isinstance(j, dict) else {}
+        return [name for name in JOINT_NAMES if _joint_reading(j.get(name)) is None]
 
     def set_joint(self, name: str, value: float) -> None:
         if name not in JOINT_NAMES:
@@ -725,6 +731,17 @@ SPEED_MIN_PERCENT = 10
 SPEED_MAX_PERCENT = 500
 
 WS_TOKEN_SUBPROTOCOL = "hydra.bearer"
+
+
+def _joint_reading(value: object) -> float | None:
+    """A finite number of degrees, or None for a missing, empty, textual, NaN or infinite reading."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
 
 
 @dataclass

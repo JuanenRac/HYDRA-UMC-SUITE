@@ -66,12 +66,16 @@ def parse_frame(raw: object) -> dict | None:
     return None
 
 
+#: A sequence this far behind the last one is a twin that started again, not a late frame.
+RESTART_GAP = 100
+
+
 def apply_frame(state: dict, frame: dict) -> dict:
     """The state after one more frame. A state older than the last one of the same robot (a lower sequence) is dropped; the state given is never changed."""
     frames = state["frames"] + 1
     kind = frame["kind"]
     if kind == "state":
-        if frame["sequence"] is not None and state["sequence"] is not None and state["robot_id"] == frame["robot_id"] and frame["sequence"] < state["sequence"]:
+        if frame["sequence"] is not None and state["sequence"] is not None and state["robot_id"] == frame["robot_id"] and 0 < state["sequence"] - frame["sequence"] <= RESTART_GAP:
             return state
         return dict(state, source=frame["source"], robot_id=frame["robot_id"], joints=frame["joints"], sequence=frame["sequence"], status=None, frames=frames)
     if kind == "status":

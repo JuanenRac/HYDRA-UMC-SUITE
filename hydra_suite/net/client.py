@@ -319,6 +319,10 @@ async def _read_json_body(resp: "httpx.Response") -> "httpx.Response":
     return resp
 
 
+#: How long signing out may keep the closing of a connection waiting.
+LOGOUT_TIMEOUT_S = 2.0
+
+
 class HydraConnection(QObject):
     """Manages one server's REST + WebSocket connection and keeps a local
     HydraState mirror in sync with it in both directions."""
@@ -426,6 +430,12 @@ class HydraConnection(QObject):
 
     def use_credentials(self, username: str, password: str) -> None:
         """Takes new credentials and forgets the session of the previous ones, role included."""
+        old = self._refresh_token
+        if old:
+            try:
+                asyncio.get_running_loop().create_task(self.logout(old))
+            except RuntimeError:  # no loop running: there is nothing to send it with
+                pass
         self.info.username = username
         self.info.password = password
         self.session.drop()
@@ -1457,6 +1467,9 @@ class HydraConnection(QObject):
         if access.MODES.blocked(scope, access.affected_robot_ids(command, robot_id, combined), command, params):
             self.error.emit(_("MSG_NET_SIM_BLOCKED", command=command, robot=robot_id))
             return
+        if command == "jog" and "joints" in (params or {}) and target_view is not None and target_view.unknown_joints:
+            self.error.emit(_("MSG_JOG_JOINTS_UNKNOWN", joints=", ".join(n.upper() for n in target_view.unknown_joints)))
+            return
         if command in ("jog", "table"):
             active_controller = self.state.active_controller
             robot_view = active_controller.robot_by_id(str(robot_id)) if active_controller is not None else None
@@ -2075,7 +2088,10 @@ class HydraConnection(QObject):
                     connected_once = True
                     self.status_changed.emit("connected")
                     async for raw in ws:
-                        self._handle_message(raw)
+                        try:
+                            self._handle_message(raw)
+                        except Exception:  # one message nothing here expects must not end the reception of the rest
+                            logger.exception("HydraConnection %s: a message could not be handled", self.info.host)
             except (websockets.WebSocketException, OSError, tls_pin.PinError) as e:
                 logger.info("HydraConnection %s: WebSocket dropped (%s)", self.info.host, e)
                 # A rejected/expired token surfaces as a closed connection here,
@@ -2092,6 +2108,8 @@ class HydraConnection(QObject):
                 # Anything else (server down, link dropped) keeps the session:
                 # logging in again on every blip would spend the server's
                 # login limit.
+            except Exception:  # whatever ends the reception, the screen says so and the link is opened again
+                logger.exception("HydraConnection %s: the reception failed", self.info.host)
             finally:
                 self._ws = None
             if self._closing:
@@ -2296,8 +2314,20 @@ class HydraConnection(QObject):
                     camera.update(camera_patch)
         self._last_payload_json = json.dumps(tree, sort_keys=True)
 
+    async def logout(self, refresh_token: str | None) -> None:
+        """Ends a session on the server too, so its token stops working before it expires. Best effort: a server
+        that cannot be reached keeps nothing waiting."""
+        if not refresh_token:
+            return
+        try:
+            await self._http("POST", "/api/logout", json={"refreshToken": refresh_token}, timeout=LOGOUT_TIMEOUT_S)
+        except Exception as error:  # closing goes on whatever the server does
+            logger.info("HydraConnection %s: signing out failed (%s)", self.info.host, error)
+
     async def disconnect(self) -> None:
         self._closing = True
+        refresh_token, self._refresh_token = self._refresh_token, None
+        await self.logout(refresh_token)
         if self._ws is not None:
             try:
                 await self._ws.close()

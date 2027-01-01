@@ -3203,3 +3203,6 @@ MSG_SETTINGS_COPY_PROGRAM_ONLY=副本已保存到 {path}。没有服务器：仅
 MSG_SETTINGS_COPY_LOADED=已加载本程序的 {count} 项偏好。请重启程序以全部生效。
 MSG_SETTINGS_COPY_NOT_ONE=此文件不是设置副本
 MSG_SETTINGS_COPY_FAILED=设置副本失败: {error}
+MSG_JOG_JOINTS_UNKNOWN=未移动: 没有 {joints} 的读数。
+TITLE_QUIT_MOVING=机器人正在运动
+MSG_QUIT_MOVING={robots} 正在回放。关闭本程序不会使其停止。仍要关闭吗？

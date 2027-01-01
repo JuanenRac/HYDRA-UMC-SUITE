@@ -3203,3 +3203,6 @@ MSG_SETTINGS_COPY_PROGRAM_ONLY={path} にコピーを保存しました。サー
 MSG_SETTINGS_COPY_LOADED=このプログラムの設定 {count} 件を読み込みました。すべて反映するには再起動してください。
 MSG_SETTINGS_COPY_NOT_ONE=このファイルは設定のコピーではありません
 MSG_SETTINGS_COPY_FAILED=設定のコピーに失敗しました: {error}
+MSG_JOG_JOINTS_UNKNOWN=移動しませんでした: {joints} の値がありません。
+TITLE_QUIT_MOVING=ロボットが動作中です
+MSG_QUIT_MOVING={robots} は再生中です。このプログラムを閉じても停止しません。閉じますか？

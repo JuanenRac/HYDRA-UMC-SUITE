@@ -351,6 +351,7 @@ class SuiteQtBridge(QObject):
     _accessChanged = Signal()
     _ecoHealthChanged = Signal()
     tourChanged = Signal()
+    quitConfirmRequested = Signal(str, str, str)  # title, body, label of the yes button
     assistantChanged = Signal()
     assistantSpeechChanged = Signal()  # whether the voice is reading what the assistant says
     # The grouped menu (which groups are folded, the entries offered to this account, the tabs of the configuration).
@@ -623,6 +624,7 @@ class SuiteQtBridge(QObject):
         self._twin_watching = twin_feed.watching_from_config(load_config())  # whether this computer watches the live state of the twin (off by default, kept in the configuration file)
         self._twin_link = "off"  # connecting, live, or the way the last connection ended (twin_feed.END_*)
         self._twin_state = twin_feed.empty_state()
+        self._quit_confirmed = False  # closing with robots playing was accepted
         self._twin_task: asyncio.Task | None = None
         self._tool_arms: dict | None = None  # the arm state of the URTC tools (None: not read or not available)
         self._tool_arms_error = ""
@@ -1811,7 +1813,16 @@ class SuiteQtBridge(QObject):
     def shutdownAndQuit(self) -> None:
         """Called by the window when it is asked to close: the writes that are still waiting are sent and every
         connection is closed first, then the program quits (the window stays open until then)."""
+        moving = self._controller.moving_robots() if not self._quit_confirmed else []
+        if moving:
+            self.quitConfirmRequested.emit(_("TITLE_QUIT_MOVING"), _("MSG_QUIT_MOVING", robots=", ".join(moving)), _("MENU_QUIT"))
+            return
         asyncio.ensure_future(self._shutdown_and_quit())
+
+    @Slot()
+    def confirmQuit(self) -> None:
+        self._quit_confirmed = True
+        self.shutdownAndQuit()
 
     async def _shutdown_and_quit(self) -> None:
         if self._shutting_down:
@@ -4806,7 +4817,8 @@ class SuiteQtBridge(QObject):
     def canJogRobot(self) -> bool:
         """A joint is only moved with a live connection: what is on the screen is then what the robot does."""
         conn = self._controller.active_connection
-        return self._selected_robot() is not None and conn is not None and conn.is_connected
+        robot = self._selected_robot()
+        return robot is not None and conn is not None and conn.is_connected and not robot.unknown_joints
 
     def _robot_owner(self) -> tuple[str, str]:
         conn = self._controller.active_connection
@@ -4874,7 +4886,8 @@ class SuiteQtBridge(QObject):
         rows = []
         for name in JOINT_NAMES:
             low, high = joint_range_deg(model, name)
-            rows.append({"name": name, "value": joints.get(name, 0.0), "min": low, "max": high})
+            known = robot is None or name not in robot.unknown_joints
+            rows.append({"name": name, "value": joints.get(name, 0.0), "min": low, "max": high, "known": known})
         return rows
 
     @Property(int, notify=changed)
@@ -5398,6 +5411,10 @@ class SuiteQtBridge(QObject):
     def recordTrajectoryPoint(self) -> None:
         robot = self._selected_robot()
         if robot is None:
+            return
+        if robot.unknown_joints:
+            self._set_notice(_("MSG_JOG_JOINTS_UNKNOWN", joints=", ".join(n.upper() for n in robot.unknown_joints)), "warn")
+            self.changed.emit()
             return
         point: dict[str, object] = dict(robot.joints)
         point["_time"] = time.strftime("%H:%M:%S")
@@ -6124,6 +6141,7 @@ class SuiteQtBridge(QObject):
 
     def _on_twin_open(self) -> None:
         self._twin_link = "live"
+        self._twin_state = twin_feed.empty_state()  # a new connection counts its frames anew
         self.adminSwitchesChanged.emit()
 
     async def _run_twin_feed(self) -> None:

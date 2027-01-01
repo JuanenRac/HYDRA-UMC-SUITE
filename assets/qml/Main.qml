@@ -881,6 +881,9 @@ ApplicationWindow {
         function onWorkScaleOffered(title, body, label) {
             window.requestConfirm(title, body, function() { suiteBackend.applyWorkScale() }, label)
         }
+        function onQuitConfirmRequested(title, body, label) {
+            window.requestConfirm(title, body, function() { suiteBackend.confirmQuit() }, label)
+        }
         function onCombinedConfirmRequested(title, body, label) {
             window.requestConfirm(title, body, function() { suiteBackend.confirmCombined() }, label)
         }
@@ -1574,7 +1577,7 @@ ApplicationWindow {
                                 enabled: suiteBackend.canJogRobot
                                 onMoved: suiteBackend.setJoint(jointRow.modelData.name, value)
                             }
-                            Text { text: modelData.value.toFixed(1) + "°"; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 55 }
+                            Text { text: modelData.known === false ? "?" : modelData.value.toFixed(1) + "°"; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 55 }
                         }
                     }
                     Text { text: suiteBackend.uiText("GROUP_STEP_MOVES"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
