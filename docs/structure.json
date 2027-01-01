@@ -20,14 +20,14 @@
         {
           "name": "models.py",
           "desc": {
-            "en": "HydraState/ControllerView/RobotView/CameraVi",
-            "es": "HydraState/ControllerView/RobotView/CameraVi",
-            "de": "HydraState/ControllerView/RobotView/CameraVi",
-            "fr": "HydraState/ControllerView/RobotView/CameraVi",
-            "it": "HydraState/ControllerView/RobotView/CameraVi",
-            "ja": "HydraState/ControllerV",
-            "zh": "HydraState/ControllerV",
-            "pt": "HydraState/ControllerView/RobotView/CameraVi"
+            "en": "Views over the settings of the server",
+            "es": "Vistas de los ajustes del servidor",
+            "de": "Sichten auf die Servereinstellungen",
+            "fr": "Vues des réglages du serveur",
+            "it": "Viste sulle impostazioni del server",
+            "ja": "サーバー設定のビュー",
+            "zh": "服务器设置的视图",
+            "pt": "Vistas das definições do servidor"
           },
           "tree_desc": {
             "en": "HydraState/ControllerView/RobotView/CameraView - thin, mutation-friendly views over the real settings.json shape",
@@ -496,7 +496,7 @@
         {
           "name": "language/",
           "desc": {
-            "en": "english/spanish/french/german/italian/japane",
+            "en": "The .lng files, 8 languages",
             "es": "Archivos .lng",
             "de": ".lng-Dateien",
             "fr": "Fichiers .lng",
