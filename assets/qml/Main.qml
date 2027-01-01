@@ -1555,6 +1555,36 @@ ApplicationWindow {
                             Text { text: modelData.value.toFixed(1) + "°"; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 55 }
                         }
                     }
+                    Text { text: suiteBackend.uiText("GROUP_STEP_MOVES"); color: window.cyan; font.bold: true; font.pixelSize: window.fs(12) }
+                    RowLayout {
+                        spacing: 8
+                        Text { text: suiteBackend.uiText("LBL_JOG_STEP"); color: window.muted }
+                        ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOG_STEP");
+                            objectName: "jogStepCombo"
+                            enabled: suiteBackend.canControlRobot
+                            model: suiteBackend.jogStepOptions
+                            currentIndex: suiteBackend.jogStepOptions.indexOf(suiteBackend.selectedRobotJogStep)
+                            onActivated: suiteBackend.setJogStep(suiteBackend.jogStepOptions[currentIndex])
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: ["x-", "x+", "y-", "y+", "z-", "z+"]
+                            delegate: Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOG_XYZ");
+                                required property string modelData
+                                objectName: "jogButton_" + modelData
+                                text: modelData.toUpperCase()
+                                enabled: suiteBackend.canJogCartesian
+                                onClicked: suiteBackend.jogCartesian(modelData[0], modelData[1] === "+" ? 1 : -1)
+                            }
+                        }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOG_J1"); objectName: "jogButton_j1-"; text: "J1-"; enabled: suiteBackend.canJogRobot; onClicked: suiteBackend.jogBase(-1) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_JOG_J1"); objectName: "jogButton_j1+"; text: "J1+"; enabled: suiteBackend.canJogRobot; onClicked: suiteBackend.jogBase(1) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HOME_POSE"); objectName: "homePoseButton"; text: suiteBackend.uiText("BTN_HOME_POSE"); enabled: suiteBackend.canHomeRobot; onClicked: suiteBackend.requestHomePose(false) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RESET_POSE"); objectName: "resetPoseButton"; text: suiteBackend.uiText("BTN_RESET_POSE"); enabled: suiteBackend.canHomeRobot; onClicked: suiteBackend.requestHomePose(true) }
+                    }
                 }
             }
             Card {

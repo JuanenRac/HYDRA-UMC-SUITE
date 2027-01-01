@@ -21,7 +21,7 @@ from steady_qasync_loop import SteadyLoop
 from PySide6.QtGui import QGuiApplication
 
 import qt_suite as qs
-from hydra_suite import access, i18n
+from hydra_suite import access, i18n, kinematic_data, reach
 from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
@@ -567,6 +567,59 @@ def bridge_checks():
     check("points: they are not carried to the robot of another server", bridge.trajectoryPoints, [])
 
 
+def step_moves():
+    access.MODES.modes.clear()
+    qs.save_config = lambda updates: True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = connection("10.0.0.9")
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    conn._connected = True
+    bridge._on_robot_state_changed(conn.state)
+    robot = conn.state.active_controller.robot_by_id("1")
+    robot.raw["model"] = "Parol6 (6-DOF)"
+    for name, value in {"j1": 0.0, "j2": -20.0, "j3": 20.0, "j4": 0.0, "j5": 0.0, "j6": 0.0}.items():
+        robot.set_joint(name, value)
+    sent, asked = [], []
+    controller.send_robot_command = lambda *a, **kw: sent.append((a[1], a[2]))
+    bridge.combinedConfirmRequested.connect(lambda title, body, label: asked.append(body))
+
+    before = reach.forward("Parol6 (6-DOF)", 0.0, -20.0, 20.0)
+    bridge.jogCartesian("z", 1)
+    after = reach.forward("Parol6 (6-DOF)", *(sent[-1][1]["joints"][n] for n in ("j1", "j2", "j3"))) if sent else before
+    check("steps: Z+ moves the tool up by the step and no more", [round(a - b, 1) for a, b in zip(after, before)], [0.0, 0.0, 1.0])
+    sent.clear()
+    bridge.jogBase(1)
+    check("steps: J1+ turns the base by the step", [(c, round(p["joints"]["j1"], 3)) for c, p in sent], [("jog", round(robot.joints.get("j1", 0.0) + 1.0, 3))])
+    robot.set_joint("j1", qs.joint_range_deg("Parol6 (6-DOF)", "j1")[1])
+    sent.clear()
+    bridge.jogBase(1)
+    check("steps: at the limit of the base nothing is sent", sent, [])
+    robot.set_joint("j1", 0.0)
+    robot.raw["jogStep"] = 100.0
+    conn.safety.limits = access.SafetyLimits(jog_default_amount=10.0)
+    bridge.jogCartesian("x", 1)
+    bridge.jogBase(1)
+    check("steps: a step above the limit of the model is not sent", sent, [])
+    robot.raw["jogStep"] = 1.0
+    bridge.requestHomePose(False)
+    check("home: it asks first", (sent, len(asked)), ([], 1))
+    bridge.confirmCombined()
+    check("home: then sends the reset to the home pose of the model",
+          [(c, p["target"], p["joints"]["j2"]) for c, p in sent], [("reset", "robot", kinematic_data.home_poses()["Parol6 (6-DOF)"].get("j2", 0.0))])
+    sent.clear()
+    bridge.requestHomePose(True)
+    bridge.confirmCombined()
+    check("reset: the playback is stopped before the move", [c for c, _p in sent], ["stop", "reset"])
+    robot.raw["model"] = "Generic"
+    sent.clear()
+    asked.clear()
+    bridge.requestHomePose(False)
+    bridge.jogCartesian("x", 1)
+    check("home: nothing for a model with no known pose or kinematics", (sent, asked), ([], []))
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -586,6 +639,7 @@ with loop:
     loop.run_until_complete(flash_plan())
     loop.run_until_complete(pinned_servers())
     bridge_checks()
+    step_moves()
 settings_check()
 config_checks()
 ages_and_pings()

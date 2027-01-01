@@ -43,6 +43,10 @@
 - **Check imported Works and recorded points of 6-axis arms made before this version:** their Y now means the side the 3D model shows. Try them at low speed with the robot clear.
 - The safety checks now press F12 with a real key, require the XY table reset to send its command, check which way the base of every arm turns and that the F-RAM is only erased when ticked.
 
+### Added
+
+- The robot screen moves in steps like HYDRA-UMC STUDIO: XYZ and base buttons with the shared step size, home pose and reset (both ask first). A step the arm cannot reach, above the limit of the model or swinging a joint more than 20 degrees is not sent.
+
 ## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
 
 ### Fixed

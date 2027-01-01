@@ -72,7 +72,7 @@ from hydra_suite.can_ota import (
 from hydra_suite.credentials import CredentialStore, keyring_backend
 from hydra_suite.diagnostics import build_bundle
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, CONFIG_FILE_PATH, _, current_language, load_config, save_config
-from hydra_suite import firmware_signature, reach, trajectory_view
+from hydra_suite import firmware_signature, kinematic_data, reach, trajectory_view
 from hydra_suite.net import tls_pin
 from hydra_suite import i18n as i18n_module
 from hydra_suite.joint_limits import joint_range_deg
@@ -323,6 +323,12 @@ class ViewportFrameProvider(QQuickImageProvider):
             size.setHeight(image.height())
         return image
 
+
+#: The step sizes of the move buttons (mm for XYZ, degrees for the base), the ones HYDRA-UMC STUDIO offers.
+JOG_STEP_OPTIONS = (0.1, 1.0, 5.0, 10.0, 22.5, 25.0, 45.0, 50.0, 90.0, 100.0)
+#: The largest change of any joint one XYZ step may ask for, and how far from the asked point still counts as there.
+JOG_MAX_SWING_DEG = 20.0
+JOG_REACH_TOLERANCE_MM = 0.5
 
 class SuiteQtBridge(QObject):
     """Thin, UI-only bridge - real domain state stays on SuiteController
@@ -4908,6 +4914,126 @@ class SuiteQtBridge(QObject):
             local_mutate,
             debounce_ms=50,
         )
+        self.changed.emit()
+
+    # -- Moves in steps: XYZ, the base, the home pose and reset (the same ones HYDRA-UMC STUDIO has) ---------------
+
+    @Property("QVariantList", constant=True)
+    def jogStepOptions(self) -> list[float]:
+        return list(JOG_STEP_OPTIONS)
+
+    @Property(float, notify=changed)
+    def selectedRobotJogStep(self) -> float:
+        """The step is a setting of the robot that the server shares with every client; 1 until one is chosen."""
+        robot = self._selected_robot()
+        value = robot.raw.get("jogStep") if robot is not None else None
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value <= max(JOG_STEP_OPTIONS) else 1.0
+
+    @Slot(float)
+    def setJogStep(self, value: float) -> None:
+        robot = self._selected_robot()
+        if robot is None or value not in JOG_STEP_OPTIONS:
+            return
+        self._controller.send_robot_command(robot.id, "jogStep", {"value": value}, lambda r, v=value: r.raw.__setitem__("jogStep", v))
+        self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def canJogCartesian(self) -> bool:
+        robot = self._selected_robot()
+        return self.canJogRobot and robot is not None and reach.is_supported(robot.model)
+
+    @Property(bool, notify=changed)
+    def canHomeRobot(self) -> bool:
+        """Only a model whose home pose is known: a guessed pose is not sent to a real arm."""
+        robot = self._selected_robot()
+        return self.canJogRobot and robot is not None and robot.model in kinematic_data.home_poses()
+
+    def _step_allowed(self, model: str | None, step: float) -> bool:
+        check = access.check_jog(self._controller.active_connection.safety.limits, model, {"amount": step})
+        if not check.ok:
+            self._set_notice(_("MSG_NET_JOG_LIMIT", limit=f"{check.limit:g}"), "warn")
+        return check.ok
+
+    def _send_joints(self, robot: RobotView, joints: dict) -> None:
+        def local_mutate(r: RobotView, values=joints) -> None:
+            for name, value in values.items():
+                r.set_joint(name, value)
+
+        self._controller.send_robot_command(robot.id, "jog", reach.jog_params(robot.model, joints), local_mutate)
+        self.changed.emit()
+
+    @Slot(str, int)
+    def jogCartesian(self, axis: str, direction: int) -> None:
+        """One step of the tool along an axis. Refused when the arm cannot reach the point or would have to swing a
+        joint a long way to get there."""
+        robot = self._selected_robot()
+        if robot is None or axis not in ("x", "y", "z") or direction not in (-1, 1) or not self.canJogCartesian:
+            return
+        step = self.selectedRobotJogStep
+        if not self._step_allowed(robot.model, step):
+            return
+        current = tuple(float(robot.joints.get(name, 0.0)) for name in ("j1", "j2", "j3"))
+        target = list(reach.forward(robot.model, *current))
+        target["xyz".index(axis)] += direction * step
+        solution = reach.inverse(robot.model, tuple(target), current)
+        if solution.residual_mm > JOG_REACH_TOLERANCE_MM:
+            self._set_notice(_("MSG_JOG_OUT_OF_REACH"), "warn")
+            return
+        swings = {name: abs(new - old) for name, new, old in zip(("j1", "j2", "j3"), solution.joints, current)}
+        far = max(swings, key=swings.get)
+        if swings[far] > JOG_MAX_SWING_DEG:
+            self._set_notice(_("MSG_JOG_JUMP", joint=far.upper(), degrees=f"{swings[far]:.0f}"), "warn")
+            return
+        if not self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: None, remember=True):
+            return
+        self._send_joints(robot, {**robot.joints, **dict(zip(("j1", "j2", "j3"), solution.joints))})
+
+    @Slot(int)
+    def jogBase(self, direction: int) -> None:
+        """One step of the base joint, inside the range of the model. At the limit nothing is sent."""
+        robot = self._selected_robot()
+        if robot is None or direction not in (-1, 1) or not self.canJogRobot:
+            return
+        step = self.selectedRobotJogStep
+        if not self._step_allowed(robot.model, step):
+            return
+        low, high = joint_range_deg(robot.model, "j1")
+        current = float(robot.joints.get("j1", 0.0))
+        value = min(high, max(low, current + direction * step))
+        if value == current or not self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: None, remember=True):
+            return
+        self._send_joints(robot, {**robot.joints, "j1": value})
+
+    @Slot(bool)
+    def requestHomePose(self, stop_first: bool) -> None:
+        """HOME, or with `stop_first` the reset that ends the playback before it. Both always ask."""
+        robot = self._selected_robot()
+        if robot is None or not self.canHomeRobot:
+            return
+        names = {r.id: str(r.raw.get("name") or f"#{r.id}") for r in self._active_robots()}
+        combined = robot.raw.get("combinedWith")
+        moved = [robot.id] + [str(n) for n in (combined if isinstance(combined, list) else []) if str(n) != robot.id]
+        listed = ", ".join(names.get(n, f"#{n}") for n in moved)
+        self._combined_pending = (lambda: self._home_pose(stop_first), (self._robot_owner(), robot.id, ()))
+        self.combinedConfirmRequested.emit(
+            _("TITLE_HOME_POSE"), _("MSG_RESET_POSE" if stop_first else "MSG_HOME_POSE", robots=listed),
+            _("BTN_RESET_POSE" if stop_first else "BTN_HOME_POSE"),
+        )
+
+    def _home_pose(self, stop_first: bool) -> None:
+        robot = self._selected_robot()
+        if robot is None or not self.canHomeRobot:
+            return
+        if stop_first:
+            self.stopSelectedRobot()
+        home = kinematic_data.home_poses()[robot.model]
+        joints = {name: float(home.get(name, 0.0)) for name in JOINT_NAMES}
+
+        def local_mutate(r: RobotView, values=joints) -> None:
+            for name, value in values.items():
+                r.set_joint(name, value)
+
+        self._controller.send_robot_command(robot.id, "reset", {"target": "robot", "joints": joints}, local_mutate)
         self.changed.emit()
 
     @Slot(int)
