@@ -576,7 +576,7 @@ def _run() -> None:
 
     assert bridge.kbsAtcIndex == 1 and bridge.kbsToolCount == 6 and bridge.kbsHomed is False
     bridge.stepKbsAtc(1)
-    assert bridge.kbsAtcIndex == 2 and bridge.kbsHomed is True, "stepping always sets homed True, matching _on_atc_step()'s own real behavior"
+    assert bridge.kbsAtcIndex == 2 and bridge.kbsHomed is False, "stepping the changer does not mark it referenced"
     bridge.stepKbsAtc(-1)
     assert bridge.kbsAtcIndex == 1
 
@@ -655,6 +655,7 @@ def _run() -> None:
     assert bridge.moduleTargetTemp == 80 and bridge.moduleSsrOn is True
     bridge.disableModuleConfig()
     bridge.enableModuleConfig()
+    assert bridge.moduleSsrOn is False, "switching the module off leaves no output on"
     assert (bridge.moduleWidth, bridge.moduleLength) == (260, 100)
     bridge.selectHeatedModel("../../bad")
     assert bridge.heatedModelId == "255x255x5"
@@ -681,6 +682,7 @@ def _run() -> None:
     bridge.disableModuleConfig()
     bridge.enableModuleConfig()
     assert (bridge.moduleWidth, bridge.moduleLength) == (237, 150), "enable preserves custom footprint"
+    assert bridge.modulePumpOn is False and bridge.moduleValveOn is False, "switching the module off leaves no output on"
     bridge.selectVacuumModel("../../invalid.stl")
     assert bridge.vacuumModelId == "232x217x15" and bridge.moduleWidth == 237
     bridge.selectVacuumModel("232x217x15")

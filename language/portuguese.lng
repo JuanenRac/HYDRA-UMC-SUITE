@@ -3180,3 +3180,4 @@ SECURITY_NOT_APPLIED=O servidor respondeu mas não guardou: {items}
 MSG_FLASH_RUNNING=Já há uma gravação de firmware em curso
 MSG_FLASH_ROBOTS_MOVING=Pare os robôs antes de gravar: há um a executar uma trajetória
 TIP_UI_ADD_HTTPS=Ligar a este servidor por HTTPS
+NOTE_SETTINGS_NO_EQUIPMENT=São definições guardadas no servidor. Ainda nenhum equipamento as lê: nada aqui aquece, bombeia ou move uma máquina

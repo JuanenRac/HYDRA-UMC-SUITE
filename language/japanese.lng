@@ -3179,3 +3179,4 @@ SECURITY_NOT_APPLIED=サーバーは応答しましたが、次の項目は保�
 MSG_FLASH_RUNNING=すでに書き込みを実行中です
 MSG_FLASH_ROBOTS_MOVING=書き込みの前にロボットを停止してください。軌道を実行中のロボットがあります
 TIP_UI_ADD_HTTPS=このサーバーに HTTPS で接続します
+NOTE_SETTINGS_NO_EQUIPMENT=これはサーバーに保存される設定です。まだどの機器も読み取りません。ここで何かが加熱、吸引、動作することはありません

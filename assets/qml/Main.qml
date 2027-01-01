@@ -6257,6 +6257,7 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_PICK_AND_PLACE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
+                Text { objectName: "pnpNoEquipment"; text: suiteBackend.uiText("NOTE_SETTINGS_NO_EQUIPMENT"); color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Item { Layout.fillWidth: true }
                 ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_PNP_TYPE");
                     id: pnpMachineCombo
@@ -6416,6 +6417,7 @@ ApplicationWindow {
                 width: kbsFlick.width
                 spacing: 12
                 Text { text: suiteBackend.uiText("HEADING_KINEMATIC_BRAIN_STAGE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
+                Text { objectName: "kbsNoEquipment"; text: suiteBackend.uiText("NOTE_SETTINGS_NO_EQUIPMENT"); color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                 Card {
                     Layout.fillWidth: true
@@ -6664,6 +6666,8 @@ ApplicationWindow {
                     onActivated: suiteBackend.selectModuleRobot(currentValue)
                 }
             }
+
+            Text { objectName: "moduleNoEquipment"; visible: suiteBackend.moduleHeadingKey === "HEADING_HEATED_BED" || suiteBackend.moduleHeadingKey === "HEADING_VACUUM_TABLE"; text: suiteBackend.uiText("NOTE_SETTINGS_NO_EQUIPMENT"); color: window.amber; font.pixelSize: window.fs(11); wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
             ColumnLayout {
                 visible: !suiteBackend.moduleEnabled

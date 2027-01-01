@@ -8181,8 +8181,7 @@ class SuiteQtBridge(QObject):
         target = target if isinstance(target, int) and not isinstance(target, bool) else 0
         next_index = (target + direction) % n
         atc["targetIndex"] = next_index
-        atc["currentIndex"] = next_index
-        atc["homed"] = True
+        atc["currentIndex"] = next_index  # stepping does not reference the changer: "homed" stays as it was
         self._kbs_patch({"atcRevolver": atc})
 
     @Slot(int)
@@ -8397,6 +8396,10 @@ class SuiteQtBridge(QObject):
         module_key = _MODULE_CONFIGS[key]["module_key"]
         module = dict(robot.module(module_key))
         module["enabled"] = False
+        # Nothing is left switched on in a module that is switched off.
+        for output in ("ssrActive", "pumpActive", "valveActive"):
+            if output in module:
+                module[output] = False
         robot.set_module(module_key, module)
         self._controller.push_active_state()
         self.changed.emit()

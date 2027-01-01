@@ -3179,3 +3179,4 @@ SECURITY_NOT_APPLIED=The server answered but did not save: {items}
 MSG_FLASH_RUNNING=A firmware flash is already running
 MSG_FLASH_ROBOTS_MOVING=Stop the robots before flashing: one is running a trajectory
 TIP_UI_ADD_HTTPS=Connect to this server over HTTPS
+NOTE_SETTINGS_NO_EQUIPMENT=These are settings stored on the server. No equipment reads them yet: nothing here heats, pumps or moves a machine

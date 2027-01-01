@@ -3179,3 +3179,4 @@ SECURITY_NOT_APPLIED=服务器已应答，但未保存：{items}
 MSG_FLASH_RUNNING=已有固件刷写正在进行
 MSG_FLASH_ROBOTS_MOVING=刷写前请先停止机器人：有机器人正在执行轨迹
 TIP_UI_ADD_HTTPS=通过 HTTPS 连接此服务器
+NOTE_SETTINGS_NO_EQUIPMENT=这些是保存在服务器上的设置。目前还没有任何设备读取它们：这里的操作不会加热、抽气或移动机器

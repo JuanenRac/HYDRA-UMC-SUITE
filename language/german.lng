@@ -3180,3 +3180,4 @@ SECURITY_NOT_APPLIED=Der Server hat geantwortet, aber nicht gespeichert: {items}
 MSG_FLASH_RUNNING=Es läuft bereits ein Flashvorgang
 MSG_FLASH_ROBOTS_MOVING=Halten Sie vor dem Flashen die Roboter an: einer fährt gerade eine Bahn
 TIP_UI_ADD_HTTPS=Mit diesem Server über HTTPS verbinden
+NOTE_SETTINGS_NO_EQUIPMENT=Dies sind auf dem Server gespeicherte Einstellungen. Noch liest sie kein Gerät: nichts hier heizt, pumpt oder bewegt eine Maschine

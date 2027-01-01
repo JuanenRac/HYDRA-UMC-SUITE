@@ -3180,3 +3180,4 @@ SECURITY_NOT_APPLIED=Le serveur a répondu mais n'a pas enregistré : {items}
 MSG_FLASH_RUNNING=Un flashage est déjà en cours
 MSG_FLASH_ROBOTS_MOVING=Arrêtez les robots avant de flasher : l'un d'eux exécute une trajectoire
 TIP_UI_ADD_HTTPS=Se connecter à ce serveur en HTTPS
+NOTE_SETTINGS_NO_EQUIPMENT=Ce sont des réglages enregistrés sur le serveur. Aucun équipement ne les lit encore : rien ici ne chauffe, ne pompe ni ne déplace une machine
