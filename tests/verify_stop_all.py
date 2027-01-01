@@ -224,7 +224,7 @@ async def run_client(port):
     result = await conn.stop_all()
     sent = [b for _p, b in Behaviour.command_requests if b["command"] in ("valve", "pump")]
     check("outputs: the valve and the pump that were on are switched off", sorted((b["command"], b["params"]["index"], b["params"]["state"]) for b in sent), [("pump", 1, False), ("valve", 0, False)])
-    check("outputs: confirmed off is clean", result.is_clean, True)
+    check("outputs: confirmed off needs no attention, and one by one is never clean", (result.attention_robots, result.is_clean), ([], False))
 
     reset(status=500, body={"error": "boom"})
     Behaviour.refuse_commands = {"pump"}

@@ -12,6 +12,11 @@
 - **A jog sends where the tool ends up,** so the stored position follows the joints (a server that reads it is needed for that).
 - **Importing a Work asks first when a solved point would swing a joint far from the one before.**
 - **Adding a safety row that raises a limit asks for confirmation** like raising an existing one.
+- A speed change and an acceleration change made close together are both sent; the second no longer replaces the first.
+- The robot-by-robot stop sends every stop at once and the outputs after them, and it is no longer reported as a clean or saved stop: the server's global stop is not engaged by it.
+- A STOP no longer waits for a slow session renewal, and an unreadable pinned certificate is reported as a server that cannot be reached.
+- Only a success answer counts as a stop, a switched-off output or an accepted command.
+- The certificate authorities are loaded once instead of for every request, which held the window.
 
 ### Changed
 

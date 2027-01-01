@@ -82,7 +82,7 @@ def describe_stop_all(summary: StopAllSummary) -> tuple[str, list[str], str]:
         if not result.confirmed:
             details.append(_("STOP_ALL_SERVER_FAILED", server=conn_id, reason=result.reason or "-"))
             continue
-        if not result.persisted:
+        if not result.persisted and not result.via_fallback:  # the robot-by-robot line below says what that one left undone
             details.append(_("STOP_ALL_NOT_SAVED", server=conn_id))
         if result.via_fallback:
             details.append(_("STOP_ALL_ONE_BY_ONE", server=conn_id))

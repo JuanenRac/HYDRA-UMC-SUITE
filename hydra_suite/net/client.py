@@ -28,11 +28,14 @@ import json
 import logging
 import os
 import re
+import ssl
 import time
 import urllib.parse
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Awaitable, Callable
 
+import certifi
 import httpx
 import websockets
 from PySide6.QtCore import QObject, Signal
@@ -49,6 +52,12 @@ from hydra_suite.net import tls_pin
 logger = logging.getLogger(__name__)
 
 RECONNECT_DELAY_S = 3.0
+
+
+@lru_cache(maxsize=1)
+def _public_ssl_context() -> ssl.SSLContext:
+    """The default certificate check, loaded once: reading the authorities for every request holds the window."""
+    return ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or certifi.where())
 # Same cadence HYDRA-UMC-STUDIO's own new footer (Dashboard.tsx SystemMetricsBar)
 # and the Android app's own System Health panel already poll at - deliberately
 # kept in sync across the ecosystem's 3 clients rather than picked independently.
@@ -484,7 +493,7 @@ class HydraConnection(QObject):
             self.login_changed.emit(False, detail)
             return False
         try:
-            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._http_verify()) as client:
                 login_body = {"username": self.info.username, "password": self.info.password}
                 code_sent = bool(self.totp_code.strip())
                 if code_sent:
@@ -556,7 +565,7 @@ class HydraConnection(QObject):
         if code.strip():
             body["totp"] = normalize_code(code)
         try:
-            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._http_verify()) as client:
                 resp = await client.post(f"{self.info.base_url}/api/login", json=body, timeout=8.0)
         except httpx.HTTPError:
             return "network"
@@ -593,7 +602,7 @@ class HydraConnection(QObject):
                 return True  # another request already renewed it
             if self._refresh_token:
                 try:
-                    async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+                    async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._http_verify()) as client:
                         resp = await client.post(
                             f"{self.info.base_url}/api/refresh", json={"refreshToken": self._refresh_token}, timeout=5.0
                         )
@@ -604,6 +613,16 @@ class HydraConnection(QObject):
                     return True
             self.session.drop()
             return await self.login()
+
+    async def _renew_within(self, stale_token: str | None, timeout: float) -> bool:
+        """The renewal a request waits for. A STOP waits no longer than its own short deadline (the renewal goes on by itself)."""
+        renewal = asyncio.ensure_future(self._renew_session(stale_token))
+        if timeout > STOP_ALL_TIMEOUT_S:
+            return await renewal
+        try:
+            return await asyncio.wait_for(asyncio.shield(renewal), timeout)
+        except asyncio.TimeoutError:
+            return False
 
     async def _http(
         self, method: str, path: str, *, timeout: float = 5.0, headers: dict | None = None, **kwargs
@@ -617,15 +636,19 @@ class HydraConnection(QObject):
         if used:
             request_headers["Authorization"] = f"Bearer {used}"
         url = f"{self.info.base_url}{path}"
+        try:
+            verify = self._http_verify()
+        except tls_pin.PinError as error:  # a pin that cannot be read is a connection that cannot be made
+            raise httpx.ConnectError(str(error)) from error
         # Listen only refuses every write but STOP and the session before it leaves the program.
         if access.LISTEN_ONLY.applies(f"{self.info.host}:{self.info.port}") and not access.listen_only_allows(method, path, kwargs.get("json")):
             return _listen_only_refusal(method, url)
-        async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+        async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=verify) as client:
             resp = await client.request(method, url, headers=request_headers, timeout=timeout, **kwargs)
         if used and (resp.status_code == 401 or (resp.status_code == 403 and _body_code(resp) in _RENEWABLE_TOKEN_CODES)):
-            if await self._renew_session(used) and self._token:
+            if await self._renew_within(used, timeout) and self._token:
                 request_headers["Authorization"] = f"Bearer {self._token}"
-                async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+                async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=verify) as client:
                     resp = await client.request(method, url, headers=request_headers, timeout=timeout, **kwargs)
         return resp
 
@@ -1182,7 +1205,7 @@ class HydraConnection(QObject):
             for attempt in (0, 1):
                 used = self._token
                 headers = {"Authorization": f"Bearer {used}"} if used else {}
-                async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+                async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._http_verify()) as client:
                     async with client.stream("GET", url, headers=headers, timeout=timeout) as resp:
                         if attempt == 0 and used and (resp.status_code == 401 or (resp.status_code == 403 and _body_code(await _read_json_body(resp)) in _RENEWABLE_TOKEN_CODES)):
                             pass  # renew below, then repeat once
@@ -1519,7 +1542,7 @@ class HydraConnection(QObject):
                         self.has_edit_commands = False
                         await self.push_state()
                         return
-                if resp.status_code >= 400:
+                if not 200 <= resp.status_code < 300:
                     self.error.emit(describe_rejection(resp, _("MSG_NET_WHAT_COMMAND")))
                     rollback_if_current()
                     if resp.status_code == 412:
@@ -1541,7 +1564,7 @@ class HydraConnection(QObject):
             last: httpx.Response | None = None
             for jog in access.table_as_jogs(params or {}):
                 last = await post_command("jog", jog)
-                if last.status_code >= 400:
+                if not 200 <= last.status_code < 300:
                     return last
             return last if last is not None else httpx.Response(200, json={"success": True})
 
@@ -1555,7 +1578,9 @@ class HydraConnection(QObject):
         # window's own view (local_mutate applies instantly) looks smooth. The first call in a burst schedules exactly one send `debounce_ms` out; every
         # later call during that window only updates which `send_now` will run when it fires (always the latest one) and does NOT reset the timer, so a
         # steady stream of drag events reaches every other client at a steady ~debounce_ms cadence for as long as the drag continues.
-        throttle_key = (robot_id, command)
+        # Speed and acceleration travel as the same command: each keeps its own slot, or the second one would replace the first.
+        slot = f"{command}:{','.join(sorted(params))}" if command == "speed" and params else command
+        throttle_key = (robot_id, slot)
         self._throttle_latest_send[throttle_key] = send_now
         self._throttle_reach[throttle_key] = (affected, rollback_if_current)
         pending = self._throttle_tasks.get(throttle_key)
@@ -1779,7 +1804,7 @@ class HydraConnection(QObject):
         if access.LISTEN_ONLY.applies(f"{self.info.host}:{self.info.port}") and not access.listen_only_allows(method, path, body):
             return 423, {"error": "listen only", "code": "listen-only"}, None
         try:
-            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._tls_verify()) as client:
+            async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=self._http_verify()) as client:
                 resp = await client.request(method, f"{self.info.base_url}{path}", headers=headers, json=body, timeout=5.0)
         except (httpx.HTTPError, OSError):
             return 0, None, None
@@ -1861,27 +1886,12 @@ class HydraConnection(QObject):
         known = [(c.id, r) for c in self.state.controllers for r in c.robots]
         if not known:
             return StopAllResult.not_confirmed("no known robot to stop")
+        stop_errors = await asyncio.gather(*(self._stop_one(robot.id) for _cid, robot in known))
+        # A stopped arm with a valve or pump still on is not a stopped robot: switch what the mirror shows on off.
+        outputs = await asyncio.gather(*(self._switch_outputs_off(robot) for _cid, robot in known))
         entries: list[StopAllRobot] = []
-        for controller_id, robot in known:
-            error: str | None = None
-            for attempt in range(2):
-                try:
-                    resp = await self._http(
-                        "POST", f"/api/robot/{robot.id}/command", timeout=STOP_ALL_TIMEOUT_S, json={"command": "stop", "params": {}, **command_sequence.next_for("stop")}
-                    )
-                    error = None if resp.status_code < 400 else describe_rejection(resp, _("MSG_NET_WHAT_STOP"))
-                    break
-                except (httpx.HTTPError, OSError) as e:
-                    error = str(e) or e.__class__.__name__
-                    if attempt == 0:
-                        await asyncio.sleep(STOP_ALL_RETRY_DELAY_S)
+        for (controller_id, robot), error, unconfirmed in zip(known, stop_errors, outputs):
             stop_ok = error is None
-            # A stopped arm with a valve or pump still on is not a stopped robot: switch what the mirror shows on off.
-            unconfirmed: list[str] = []
-            for kind, states in (("valve", robot.valves), ("pump", robot.pumps)):
-                for index, is_on in enumerate(states):
-                    if is_on and not await self._switch_output_off(robot.id, kind, index):
-                        unconfirmed.append(f"{kind} {index + 1}")
             if unconfirmed and error is None:
                 error = _("STOP_ALL_OUTPUTS_ERROR", outputs=", ".join(unconfirmed))
             try:
@@ -1897,12 +1907,34 @@ class HydraConnection(QObject):
                 )
             )
         failed = sum(1 for e in entries if not e.stopped)
+        # Nothing engaged or saved the server's global stop: these are single commands, so this is never a clean result.
         result = StopAllResult(
             success=failed == 0, stopped_count=len(entries) - failed, failed_count=failed,
-            persisted=True, robots=entries, via_fallback=True,
+            persisted=False, robots=entries, via_fallback=True,
         )
         self._apply_stopped(result)
         return result
+
+    async def _stop_one(self, robot_id: str) -> str | None:
+        """The `stop` of one robot, with one retry: None when the server accepted it, else what went wrong."""
+        error: str | None = None
+        for attempt in range(2):
+            try:
+                resp = await self._http(
+                    "POST", f"/api/robot/{robot_id}/command", timeout=STOP_ALL_TIMEOUT_S, json={"command": "stop", "params": {}, **command_sequence.next_for("stop")}
+                )
+                return None if 200 <= resp.status_code < 300 else describe_rejection(resp, _("MSG_NET_WHAT_STOP"))
+            except (httpx.HTTPError, OSError) as e:
+                error = str(e) or e.__class__.__name__
+                if attempt == 0:
+                    await asyncio.sleep(STOP_ALL_RETRY_DELAY_S)
+        return error
+
+    async def _switch_outputs_off(self, robot: RobotView) -> list[str]:
+        """Switches every valve and pump the mirror shows on off; the ones the server did not confirm."""
+        wanted = [(kind, index) for kind, states in (("valve", robot.valves), ("pump", robot.pumps)) for index, is_on in enumerate(states) if is_on]
+        done = await asyncio.gather(*(self._switch_output_off(robot.id, kind, index) for kind, index in wanted))
+        return [f"{kind} {index + 1}" for (kind, index), ok in zip(wanted, done) if not ok]
 
     async def _switch_output_off(self, robot_id: str, kind: str, index: int) -> bool:
         """One valve or pump off, with one retry; True when the server accepted it."""
@@ -1912,7 +1944,7 @@ class HydraConnection(QObject):
                     "POST", f"/api/robot/{robot_id}/command", timeout=STOP_ALL_TIMEOUT_S,
                     json={"command": kind, "params": {"index": index, "state": False}, **command_sequence.next_for(kind)},
                 )
-                if resp.status_code < 400:
+                if 200 <= resp.status_code < 300:
                     return True
             except (httpx.HTTPError, OSError):
                 pass
@@ -2024,7 +2056,7 @@ class HydraConnection(QObject):
                     self.status_changed.emit("connected")
                     async for raw in ws:
                         self._handle_message(raw)
-            except (websockets.WebSocketException, OSError) as e:
+            except (websockets.WebSocketException, OSError, tls_pin.PinError) as e:
                 logger.info("HydraConnection %s: WebSocket dropped (%s)", self.info.host, e)
                 # A rejected/expired token surfaces as a closed connection here,
                 # not an exception with a status code - force a fresh login on
@@ -2052,6 +2084,11 @@ class HydraConnection(QObject):
         if not self.info.use_tls:
             return True
         return tls_pin.verify_for(load_config(), self.info.host, self.info.port)
+
+    def _http_verify(self):
+        """The `verify` of every HTTP request: the pinned certificate, or the shared context of the default checks."""
+        verify = self._tls_verify()
+        return _public_ssl_context() if verify is True else verify
 
     def _tls_ws_kwargs(self) -> dict:
         """The `ssl` argument of a secure WebSocket when this server has a pinned certificate; nothing for a plain one or an unpinned one."""

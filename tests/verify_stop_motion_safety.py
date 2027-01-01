@@ -22,9 +22,10 @@ from PySide6.QtGui import QGuiApplication
 
 import qt_suite as qs
 from hydra_suite import access, i18n
-from hydra_suite.app import SuiteController
+from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
+from hydra_suite.net import tls_pin
 from hydra_suite.net.client import HydraConnection, describe_rejection
 
 failures = 0
@@ -134,6 +135,94 @@ async def network():
     check("release: and its own code", access.failure_code_for(423, "global-stop-latched"), "stop_latched")
 
 
+async def stop_paths():
+    access.MODES.modes.clear()
+    access.MODES.default_mode = "live"
+
+    conn = connection()
+    await conn.send_command(1, "speed", {"speed": 40}, None, debounce_ms=30)
+    await conn.send_command(1, "speed", {"acceleration": 20}, None, debounce_ms=30)
+    await asyncio.sleep(0.1)
+    sent = sorted(name for s in conn.sent for name in s[2]["params"])
+    check("throttle: a speed and an acceleration asked together both leave", sent, ["acceleration", "speed"])
+
+    # The stop of every robot one by one: a slow answer for one robot does not hold back the next stop, and no output goes first.
+    conn = connection()
+    conn.state.active_controller.robot_by_id("1").raw["valves"] = [True]
+    order = []
+
+    async def slow_first(method, path, **kwargs):
+        command = kwargs.get("json", {}).get("command")
+        order.append((path, command))
+        if path == "/api/robot/1/command" and command == "stop":
+            await asyncio.sleep(0.1)
+        return httpx.Response(200, json={"success": True})
+
+    conn._http = slow_first
+    result = await conn._stop_robots_one_by_one()
+    check("one by one: every stop leaves before any output", [c for _p, c in order], ["stop", "stop", "valve"])
+    check("one by one: it never claims the server saved or latched the stop", (result.persisted, result.is_clean), (False, False))
+    headline, details, severity = describe_stop_all(StopAllSummary("done", {"s": result}))
+    check("one by one: said once, and as not clean", (details, severity), ([i18n._("STOP_ALL_ONE_BY_ONE", server="s")], "error"))
+
+    # An answer that is not a success is not a stop.
+    conn = connection()
+
+    async def redirected(method, path, **kwargs):
+        return httpx.Response(302, headers={"location": "http://elsewhere/"})
+
+    conn._http = redirected
+    result = await conn._stop_robots_one_by_one()
+    check("one by one: a redirect is not a stop", (result.stopped_count, result.failed_count), (0, 2))
+    await conn.send_command(1, "stop")
+    check("stop: a redirect leaves it unconfirmed", conn.stop_unconfirmed, {1})
+
+    # An expired session is renewed, but a STOP does not wait for a renewal that hangs.
+    saved = client_module.STOP_ALL_TIMEOUT_S, client_module.httpx.AsyncClient.request
+    client_module.STOP_ALL_TIMEOUT_S = 0.1
+
+    async def expired(self, method, url, **kwargs):
+        return httpx.Response(401, json={"error": "expired"})
+
+    async def hanging(stale_token):
+        await asyncio.sleep(2)
+        return False
+
+    client_module.httpx.AsyncClient.request = expired
+    conn = HydraConnection(ServerInfo(host="10.0.0.9", port=3000))
+    conn._token = "old"
+    conn._renew_session = hanging
+    loop = asyncio.get_event_loop()
+    started = loop.time()
+    result = await conn.stop_all()
+    check("stop: a hanging renewal does not hold it", (loop.time() - started < 1.0, result.confirmed), (True, False))
+
+    # The same requests share one certificate context instead of loading the authorities each time.
+    seen = []
+    real_client = client_module.httpx.AsyncClient
+
+    def recording(*args, **kwargs):
+        seen.append(kwargs.get("verify"))
+        return real_client(*args, **kwargs)
+
+    client_module.httpx.AsyncClient = recording
+    await conn._http("GET", "/x", timeout=0.1)
+    await conn._http("GET", "/x", timeout=0.1)
+    client_module.httpx.AsyncClient = real_client
+    check("http: the certificate context is loaded once", (len({id(v) for v in seen}), seen[0] is True), (1, False))
+    client_module.STOP_ALL_TIMEOUT_S, client_module.httpx.AsyncClient.request = saved
+
+    # A pin that cannot be read is a server that cannot be reached, not a crash.
+    conn = HydraConnection(ServerInfo(host="10.0.0.9", port=3000))
+
+    def broken():
+        raise tls_pin.PinError("not a certificate")
+
+    conn._tls_verify = broken
+    result = await conn.stop_all()
+    check("stop: an unreadable pin is reported as not confirmed", (result.confirmed, "not a certificate" in result.reason), (False, True))
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -183,6 +272,7 @@ loop = SteadyLoop(app)
 asyncio.set_event_loop(loop)
 with loop:
     loop.run_until_complete(network())
+    loop.run_until_complete(stop_paths())
     bridge_checks()
 settings_check()
 print("STOP_MOTION_SAFETY=PASS" if failures == 0 else f"STOP_MOTION_SAFETY=FAIL ({failures})")
