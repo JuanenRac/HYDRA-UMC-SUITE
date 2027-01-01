@@ -1052,7 +1052,7 @@ def _run() -> None:
             {
                 "id": "c1", "name": "Test Cell", "ip": "10.0.0.5",
                 "robots": [
-                    {"id": "r1", "model": "6DOF", "role": "Idle", "online": True, "speed": 80, "acceleration": 50},
+                    {"id": "r1", "model": "6DOF", "role": "Idle", "online": True, "speed": 80, "acceleration": 50, "joints": {f"j{i}": 0.0 for i in range(1, 7)}},
                     {"id": "r2", "model": "6DOF", "role": "Idle", "online": False, "speed": 100, "acceleration": 100},
                 ],
             }

@@ -521,7 +521,7 @@ class HydraConnection(QObject):
             # A server found by the scan has no credentials yet: nothing is
             # sent (an empty login only counts against the server's rate
             # limit, shared with every other client on this PC).
-            detail = "Enter the username and password for this server"
+            detail = _("MSG_NET_NEEDS_LOGIN")
             self._login_rejected = True
             self.login_ok = False
             self.login_changed.emit(False, detail)
@@ -1928,7 +1928,7 @@ class HydraConnection(QObject):
         `stop` command for every robot this server is known to have."""
         known = [(c.id, r) for c in self.state.controllers for r in c.robots]
         if not known:
-            return StopAllResult.not_confirmed("no known robot to stop")
+            return StopAllResult.not_confirmed(_("MSG_NET_NO_ROBOT_TO_STOP"))
         stop_errors = await asyncio.gather(*(self._stop_one(robot.id) for _cid, robot in known))
         # A stopped arm with a valve or pump still on is not a stopped robot: switch what the mirror shows on off.
         outputs = await asyncio.gather(*(self._switch_outputs_off(robot) for _cid, robot in known))

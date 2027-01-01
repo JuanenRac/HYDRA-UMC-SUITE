@@ -8911,7 +8911,7 @@ class SuiteQtBridge(QObject):
         ]
         if has_xy_table:
             fields += [
-                {"field": f, "label": f"Table {f[1].upper()} (mm)", "value": float(pos.get(f, 0) or 0), "min": _ATC_TABLE_RANGE_MM[0], "max": _ATC_TABLE_RANGE_MM[1]}
+                {"field": f, "label": _("LBL_ATC_TABLE_AXIS", axis=f[1].upper()), "value": float(pos.get(f, 0) or 0), "min": _ATC_TABLE_RANGE_MM[0], "max": _ATC_TABLE_RANGE_MM[1]}
                 for f in _ATC_TABLE_FIELDS
             ]
         return fields
@@ -10959,7 +10959,7 @@ class SuiteQtBridge(QObject):
         if robot is None:
             return _("LBL_NO_ROBOT_SELECTED")
         if self._viewport_render_failed:
-            return f"3D rendering unavailable on this machine: {self._viewport_render_error}"
+            return _("MSG_VIEWPORT_UNAVAILABLE", error=self._viewport_render_error)
         if robot.model not in _VIEWPORT_SUPPORTED_MODELS:
             return _("MSG_UNSUPPORTED_MODEL", model=robot.model, models=", ".join(sorted(_VIEWPORT_SUPPORTED_MODELS)))
         return ""

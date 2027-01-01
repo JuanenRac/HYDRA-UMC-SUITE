@@ -47,6 +47,9 @@
 - An untouched audit line with very small numbers is no longer reported as changed.
 - A damaged telemetry point or robot group number no longer stops a screen, and the log kept while the program is open is bounded (`log_max_entries`, 5000 by default).
 - A tool changer file with wrong types is refused, and a file that cannot be read or written says so.
+- Removing a server, an uploaded app or a module, resetting a module and changing the port of the server ask first; the password typed to remove an app is cleared.
+- The account chosen to be changed stays chosen when the list is read again, and cancelling the warning of the data reception no longer loses the pending changes.
+- The connection state in the header, a few messages and labels that were in English only are translated, and a button that showed its key says Save.
 
 ### Changed
 

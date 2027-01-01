@@ -580,7 +580,7 @@ ApplicationWindow {
                 // Where the global STOP is drawn (stopGuard, below, holds the button).
                 Item { id: stopSlot; objectName: "stopSlot"; Layout.preferredWidth: 120; Layout.preferredHeight: 52 }
                 Text {
-                    text: suiteBackend.connectionStatus === "connected" ? "● CONNECTED" : (suiteBackend.connectionStatus === "connecting" ? "● CONNECTING" : "● DISCONNECTED")
+                    text: suiteBackend.connectionStatus === "connected" ? "● " + suiteBackend.uiText("STATUS_CONNECTED") : (suiteBackend.connectionStatus === "connecting" ? "▲ " + suiteBackend.uiText("STATUS_CONNECTING") : "○ " + suiteBackend.uiText("STATUS_DISCONNECTED"))
                     color: suiteBackend.connectionStatus === "connected" ? window.green : (suiteBackend.connectionStatus === "connecting" ? window.amber : window.muted)
                     font.family: "Bahnschrift"
                     font.bold: true
@@ -1303,7 +1303,7 @@ ApplicationWindow {
                         }
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETACTIVE"); text: suiteBackend.uiText("BTN_SET_ACTIVE"); implicitHeight: 26; onClicked: suiteBackend.setActiveServer(modelData.connId) }
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EDITCRED"); text: suiteBackend.uiText("BTN_EDIT_CREDENTIALS"); implicitHeight: 26; onClicked: window.openCredentials(modelData.connId) }
-                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMOVESERVER"); text: suiteBackend.uiText("BTN_REMOVE_SELECTED"); implicitHeight: 26; onClicked: suiteBackend.removeServer(modelData.connId) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMOVESERVER"); text: suiteBackend.uiText("BTN_REMOVE_SELECTED"); implicitHeight: 26; onClicked: { var connId = modelData.connId; window.requestConfirm(suiteBackend.uiText("BTN_REMOVE_SELECTED"), suiteBackend.uiText("MSG_CONFIRM_REMOVE_SERVER"), function() { suiteBackend.removeServer(connId) }, suiteBackend.uiText("BTN_REMOVE_SELECTED")) } }
                     }
                 }
             }
@@ -2363,7 +2363,7 @@ ApplicationWindow {
                     Layout.preferredWidth: 100
                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                 }
-                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PORT_SAVE"); text: suiteBackend.uiText("COMMON_SAVE"); onClicked: suiteBackend.saveAdminServerPort(portField.text) }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SRV_PORT_SAVE"); text: suiteBackend.uiText("COMMON_SAVE"); onClicked: { var port = portField.text; window.requestConfirm(suiteBackend.uiText("COMMON_SAVE"), suiteBackend.uiText("MSG_CONFIRM_SERVER_PORT").replace("{port}", port), function() { suiteBackend.saveAdminServerPort(port) }, suiteBackend.uiText("COMMON_SAVE")) } }
             }
             Text {
                 text: suiteBackend.uiText("MSG_ADMIN_SERVER_PORT_NOTE")
@@ -3417,7 +3417,7 @@ ApplicationWindow {
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SW_SAVE");
                             objectName: "droidEstopSave"
                             visible: suiteBackend.droidEstopView.available === true
-                            text: suiteBackend.uiText("BTN_SAVE")
+                            text: suiteBackend.uiText("COMMON_SAVE")
                             enabled: droidEstopBox.checked !== (suiteBackend.droidEstopView.enabled === true)
                             onClicked: {
                                 var wanted = droidEstopBox.checked
@@ -3734,11 +3734,11 @@ ApplicationWindow {
                             onClicked: {
                                 var wanted = ingestSection.ingestWanted
                                 var keys = ingestKeysField.text
-                                ingestSection.ingestWanted = ({})
+                                var send = function() { ingestSection.ingestWanted = ({}); suiteBackend.saveIngestOptions(wanted, keys) }
                                 if (suiteBackend.ingestNeedsConfirmation(wanted, keys))
-                                    window.requestConfirm(suiteBackend.uiText("TITLE_SECURITY_INGEST"), suiteBackend.uiText("MSG_SECURITY_INGEST_CONFIRM"), function() { suiteBackend.saveIngestOptions(wanted, keys) })
+                                    window.requestConfirm(suiteBackend.uiText("TITLE_SECURITY_INGEST"), suiteBackend.uiText("MSG_SECURITY_INGEST_CONFIRM"), send)
                                 else
-                                    suiteBackend.saveIngestOptions(wanted, keys)
+                                    send()
                             }
                         }
                     }
@@ -4646,7 +4646,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_XY_TABLE"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.xyCanReset; onClicked: suiteBackend.resetXyTable() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_XY_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.xyCanReset; onClicked: window.requestConfirm(suiteBackend.uiText("BTN_RESET_MODULE"), suiteBackend.uiText("MSG_CONFIRM_RESET_MODULE"), function() { suiteBackend.resetXyTable() }, suiteBackend.uiText("BTN_RESET_MODULE")) }
                 ComboBox {
                     ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ROBOT")
                     id: xyRobotCombo
@@ -4796,7 +4796,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: rackCard.modelData.title; color: window.cyan; font.bold: true; font.pixelSize: window.fs(12); Layout.fillWidth: true }
-                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); implicitHeight: 26; onClicked: suiteBackend.resetRackSystem() }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_RK_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); implicitHeight: 26; onClicked: window.requestConfirm(suiteBackend.uiText("BTN_RESET_MODULE"), suiteBackend.uiText("MSG_CONFIRM_RESET_MODULE"), function() { suiteBackend.resetRackSystem() }, suiteBackend.uiText("BTN_RESET_MODULE")) }
                 }
                 RowLayout {
                     Text { text: suiteBackend.uiText("LBL_RACK_TYPE"); color: window.muted; font.pixelSize: window.fs(10) }
@@ -4949,7 +4949,7 @@ ApplicationWindow {
                     id: rackRemoveButton
                     text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                     contentItem: Text { text: rackRemoveButton.text; color: "#f43f5e" }
-                    onClicked: suiteBackend.disableRackSystem()
+                    onClicked: window.requestConfirm(suiteBackend.uiText("BTN_REMOVE_MODULE"), suiteBackend.uiText("MSG_CONFIRM_REMOVE_MODULE"), function() { suiteBackend.disableRackSystem() }, suiteBackend.uiText("BTN_REMOVE_MODULE"))
                 }
             }
             Flickable {
@@ -6205,7 +6205,7 @@ ApplicationWindow {
                         Text { objectName: "appsVersion_" + modelData.app; text: modelData.version; color: window.textPrimary; font.family: "Cascadia Mono"; font.pixelSize: window.fs(11) }
                         Text { text: modelData.sha256; color: "#556070"; font.family: "Cascadia Mono"; font.pixelSize: window.fs(9) }
                         Text { text: modelData.source; color: "#7f8ea1"; font.pixelSize: window.fs(10); Layout.fillWidth: true; elide: Text.ElideRight }
-                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APP_REMOVE"); objectName: "appsRemove_" + modelData.app; visible: modelData.canRemove; text: updatesRoot.au.removeLabel || ""; flat: true; onClicked: suiteBackend.removeAppUpdate(modelData.app, auProofPassword.text, auProofCode.text) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_APP_REMOVE"); objectName: "appsRemove_" + modelData.app; visible: modelData.canRemove; text: updatesRoot.au.removeLabel || ""; flat: true; onClicked: { var app = modelData.app; window.requestConfirm(updatesRoot.au.removeLabel || "", suiteBackend.uiText("MSG_CONFIRM_REMOVE_APP").replace("{app}", modelData.label), function() { suiteBackend.removeAppUpdate(app, auProofPassword.text, auProofCode.text); auProofPassword.clear(); auProofCode.clear() }, updatesRoot.au.removeLabel || "") } }
                     }
                 }
                 FileDialog {
@@ -6702,7 +6702,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText(suiteBackend.moduleHeadingKey); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODRESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.moduleEnabled; onClicked: suiteBackend.resetModuleConfig() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MODRESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.moduleEnabled; onClicked: window.requestConfirm(suiteBackend.uiText("BTN_RESET_MODULE"), suiteBackend.uiText("MSG_CONFIRM_RESET_MODULE"), function() { suiteBackend.resetModuleConfig() }, suiteBackend.uiText("BTN_RESET_MODULE")) }
                 ComboBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MOD_ROBOT");
                     id: moduleRobotCombo
                     Layout.preferredWidth: 200
@@ -6750,7 +6750,7 @@ ApplicationWindow {
                                 id: moduleRemoveButton
                                 text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                                 contentItem: Text { text: moduleRemoveButton.text; color: "#f43f5e" }
-                                onClicked: suiteBackend.disableModuleConfig()
+                                onClicked: window.requestConfirm(suiteBackend.uiText("BTN_REMOVE_MODULE"), suiteBackend.uiText("MSG_CONFIRM_REMOVE_MODULE"), function() { suiteBackend.disableModuleConfig() }, suiteBackend.uiText("BTN_REMOVE_MODULE"))
                             }
                         }
                         ColumnLayout {
@@ -7068,7 +7068,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: suiteBackend.uiText("HEADING_ATC"); color: window.cyan; font.family: "Bahnschrift"; font.bold: true; font.pixelSize: window.fs(16) }
                 Item { Layout.fillWidth: true }
-                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.atcConfigured; onClicked: suiteBackend.resetAtc() }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_RESET"); text: suiteBackend.uiText("BTN_RESET_MODULE"); enabled: suiteBackend.atcConfigured; onClicked: window.requestConfirm(suiteBackend.uiText("BTN_RESET_MODULE"), suiteBackend.uiText("MSG_CONFIRM_RESET_MODULE"), function() { suiteBackend.resetAtc() }, suiteBackend.uiText("BTN_RESET_MODULE")) }
                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_LOAD"); text: suiteBackend.uiText("BTN_LOAD_CONFIG"); enabled: suiteBackend.atcHasRobot; onClicked: atcLoadDialog.open() }
                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_MOD_ATC_SAVE"); text: suiteBackend.uiText("BTN_SAVE_CONFIG"); enabled: suiteBackend.atcHasRobot && suiteBackend.atcConfigured; onClicked: atcSaveDialog.open() }
                 ComboBox {
@@ -7127,7 +7127,7 @@ ApplicationWindow {
                                 id: atcRemoveButton
                                 text: suiteBackend.uiText("BTN_REMOVE_MODULE")
                                 contentItem: Text { text: atcRemoveButton.text; color: "#f43f5e" }
-                                onClicked: suiteBackend.disableAtc()
+                                onClicked: window.requestConfirm(suiteBackend.uiText("BTN_REMOVE_MODULE"), suiteBackend.uiText("MSG_CONFIRM_REMOVE_MODULE"), function() { suiteBackend.disableAtc() }, suiteBackend.uiText("BTN_REMOVE_MODULE"))
                             }
                         }
 
@@ -9786,6 +9786,16 @@ ApplicationWindow {
                             textRole: "username"
                             displayText: currentIndex < 0 ? suiteBackend.uiText("USERS_SELECT_ACCOUNT") : currentText
                             currentIndex: -1
+                            property string chosen: ""
+                            onActivated: chosen = currentText
+                            onModelChanged: {
+                                var at = -1
+                                var rows = suiteBackend.usersRows
+                                for (var i = 0; i < rows.length; i++)
+                                    if (rows[i].username === chosen)
+                                        at = i
+                                currentIndex = at
+                            }
                         }
                         TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_US_NEWNAME");
                             id: usersChangeName
