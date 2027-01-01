@@ -211,7 +211,7 @@ def test_build_svg_in_every_language():
     for lang in ALL:
         svg = ms.build_svg(SPEC, lang)
         ms.K.validate_xml(svg)
-        assert ms.EYEBROW[lang] in svg.replace("&amp;", "&") or lang in ("ja", "zh") or True
+        assert ms.EYEBROW[lang] in svg.replace("&amp;", "&")
     english = ms.build_svg(SPEC, "en")
     assert "HYDRA-UMC-DEMO/" in english and "the code" in english and "A line of prose" in english
     assert "Repository structure of HYDRA-UMC-DEMO" in english

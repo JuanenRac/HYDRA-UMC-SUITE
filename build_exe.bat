@@ -53,7 +53,7 @@ echo.
 echo [2/6] Installing Python dependencies...
 "%VPY%" -m pip install --upgrade pip >nul
 "%VPY%" -m pip install -r requirements.txt
-"%VPY%" -m pip install pyinstaller
+"%VPY%" -m pip install pyinstaller==6.22.3
 echo       Done.
 echo.
 
@@ -74,10 +74,11 @@ REM previous output - removing both first means nothing stale from an
 REM earlier build can survive into this one, rather than relying on
 REM --noconfirm alone to just overwrite the final .exe.
 if exist build rmdir /s /q build
-if exist dist (
-    rmdir /s /q dist
-    if exist dist (
-        echo       ERROR: couldn't remove dist\ - is HYDRA-UMC_SUITE.exe currently running?
+REM dist\ may hold published packages: only the output of this script is removed.
+if exist dist\HYDRA-UMC_SUITE.exe (
+    del /f /q dist\HYDRA-UMC_SUITE.exe
+    if exist dist\HYDRA-UMC_SUITE.exe (
+        echo       ERROR: couldn't remove dist\HYDRA-UMC_SUITE.exe - is it currently running?
         echo       Close it first, then run this script again.
         %KEEP_OPEN%
         exit /b 1

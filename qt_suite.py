@@ -11082,6 +11082,27 @@ class SuiteQtBridge(QObject):
         self.overviewChanged.emit()
 
 
+def _load_failure_window(problems: list[str], log_path: Path) -> QQmlApplicationEngine:
+    """The interface did not load: the reason goes to a file and to a plain window, since the packaged program
+    has no console. The window uses nothing of the interface that failed, not even the Qt controls."""
+    text = "\n".join(problems) or "no reason was reported"
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(text + "\n", encoding="utf-8")
+    except OSError as error:
+        logger.error("the load failure could not be written to %s: %s", log_path, error)
+    logger.error("the interface did not load: %s", text)
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("failureTitle", _("TITLE_LOAD_FAILURE"))
+    engine.rootContext().setContextProperty("failureText", _("MSG_LOAD_FAILURE", path=str(log_path)) + "\n\n" + text[:2000])
+    engine.loadData(
+        b"import QtQuick\nimport QtQuick.Window\n"
+        b"Window { visible: true; width: 720; height: 420; title: failureTitle\n"
+        b"  Text { anchors.fill: parent; anchors.margins: 16; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: failureText } }\n"
+    )
+    return engine
+
+
 def run_qtquick() -> int:
     # Qt6's default rounding policy snaps a fractional OS scale factor (125%/150%/175%, common on a 27"-32" 4K
     # monitor) to the nearest whole integer, which reads as slightly blurry or mis-sized fixed-pixel controls.
@@ -11147,10 +11168,15 @@ def run_qtquick() -> int:
     engine.addImageProvider("cameraMedia", media_frame_provider)
     engine.rootContext().setContextProperty("suiteBackend", bridge)
     engine.rootContext().setContextProperty("controller", controller)
+    problems: list[str] = []
+    engine.warnings.connect(lambda warnings: problems.extend(w.toString() for w in warnings))
     engine.load(QUrl.fromLocalFile(str(QML_PATH)))
-    bridge.extras.lookForNewerSuite()
     if not engine.rootObjects():
+        fallback = _load_failure_window(problems, CONFIG_FILE_PATH.with_name("hydra_suite_error.log"))
+        if fallback.rootObjects():
+            app.exec()
         return 1
+    bridge.extras.lookForNewerSuite()
 
     with loop:
         return loop.run_forever()

@@ -3216,3 +3216,5 @@ MSG_NET_NEEDS_LOGIN=Introduza o utilizador e a palavra-passe deste servidor
 MSG_NET_NO_ROBOT_TO_STOP=não se conhece nenhum robô para parar
 LBL_ATC_TABLE_AXIS=Mesa {axis} (mm)
 MSG_VIEWPORT_UNAVAILABLE=Vista 3D indisponível neste computador: {error}
+TITLE_LOAD_FAILURE=A HYDRA-UMC SUITE não conseguiu arrancar
+MSG_LOAD_FAILURE=Não foi possível carregar a interface. Os pormenores estão em {path}

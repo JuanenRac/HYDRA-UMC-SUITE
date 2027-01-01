@@ -50,6 +50,9 @@
 - Removing a server, an uploaded app or a module, resetting a module and changing the port of the server ask first; the password typed to remove an app is cleared.
 - The account chosen to be changed stays chosen when the list is read again, and cancelling the warning of the data reception no longer loses the pending changes.
 - The connection state in the header, a few messages and labels that were in English only are translated, and a button that showed its key says Save.
+- If the interface cannot be loaded, a window says so and the reason is written to `hydra_suite_error.log` instead of the program closing without a word.
+- The local build scripts remove only their own output from `dist`, use the same PyInstaller version as the release build, and the `.spec` file includes the images.
+- The Windows installer also speaks Portuguese and Japanese, and a passing build no longer closes the failure notice of another one.
 
 ### Changed
 

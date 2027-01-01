@@ -88,7 +88,7 @@ echo
 echo "[3/7] Installing Python dependencies..."
 "$VPY" -m pip install --upgrade pip >/dev/null
 "$VPY" -m pip install -r requirements.txt
-"$VPY" -m pip install pyinstaller
+"$VPY" -m pip install pyinstaller==6.22.3
 echo "      Done."
 echo
 
@@ -106,7 +106,9 @@ echo "[5/7] Cleaning previous build..."
 # previous output - removing both first means nothing stale from an
 # earlier build can survive into this one, rather than relying on
 # --noconfirm alone to just overwrite the final binary.
-rm -rf build dist
+rm -rf build
+# dist/ may hold published packages: only the output of this script is removed.
+rm -f dist/HYDRA-UMC_SUITE
 echo "      Done."
 echo
 

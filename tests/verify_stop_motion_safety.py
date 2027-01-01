@@ -798,6 +798,15 @@ def damaged_data():
     check("log: the list is bounded and keeps the last line", (len(bridge._all_log_entries) <= 100, bridge._all_log_entries[-1].message), (True, "499"))
 
 
+def load_failure():
+    folder = Path(tempfile.mkdtemp())
+    window = qs._load_failure_window(["Main.qml:1: no such property"], folder / "error.log")
+    log = folder / "error.log"
+    check("load failure: a window and a file say why", (len(window.rootObjects()), "no such property" in (log.read_text(encoding="utf-8") if log.exists() else "")), (1, True))
+    for item in window.rootObjects():
+        item.close()
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -822,6 +831,7 @@ with loop:
     step_moves()
     settings_copies()
     damaged_data()
+    load_failure()
 settings_check()
 config_checks()
 ages_and_pings()

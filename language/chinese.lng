@@ -3215,3 +3215,5 @@ MSG_NET_NEEDS_LOGIN=请输入此服务器的用户名和密码
 MSG_NET_NO_ROBOT_TO_STOP=没有可停止的已知机器人
 LBL_ATC_TABLE_AXIS=工作台 {axis} (mm)
 MSG_VIEWPORT_UNAVAILABLE=此计算机无法进行 3D 渲染: {error}
+TITLE_LOAD_FAILURE=HYDRA-UMC SUITE 无法启动
+MSG_LOAD_FAILURE=无法加载界面。详细信息见 {path}
