@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实核查——今天真正能跑起来的部分：** 网络发现（并发子网扫描 + 真实的 mDNS/Bonjour，`hydra_suite/net/discovery.py`）、实时 REST+WebSocket 连接与集群支持（`hydra_suite/net/client.py`、`hydra_suite/app.py`）、3D 视口针对全部 24 个真实机器人型号外加一个"通用（Generic）"兜底方案的真实正向运动学（`hydra_suite/render/`，已针对 HYDRA-UMC STUDIO 自身的 TypeScript 正向运动学实现做过逐位数值验证）、全部 11/11 个工具挂载配置面板、CAN-OTA/SPI-OTA 刷写，以及真实的 MJPEG 摄像头画面渲染，都是真实且经过测试的——`tests/` 下有 85 个离线校验/冒烟测试脚本（`python tools/run_offline_verifiers.py`，通过 `QT_QPA_PLATFORM=offscreen` 以无头 Qt 方式运行）。界面只有 Qt Quick（`qt_suite.py`）：导航中的全部 46 个面板都是真实可用的代码，包括通过专用 `OffscreenRobotRenderer` 绘制的 3D 视口；经典窗口已被移除。根据本仓库自身的诚实惯例，明确尚未完成的部分：CAN-OTA 的 URTC Tool Head/Advanced Expansion 档位还没有真正的硬件中继通道；集群视图、联动模式（`combinedWith`）、路径查看器和版本检查只用模拟服务器和本地测试页面试过，从未在真实控制器、真实机器人或在线仓库上试过。轨迹面板 现在通过 HYDRA-UMC STUDIO 自身真实的 `WORKS/*.json` 格式（`POST /api/upload-work`、`GET /<文件夹>/index.json`）进行导出/导入——在这里记录的点位是一个真实的、可在两款应用中互相播放的 Work。本段总结的完整、逐项的"真实 vs. 推迟"对照见 [`docs/ROADMAP.md`](docs/ROADMAP.md)，已交付的具体内容见 `CHANGELOG.md`。
+**诚实核查——今天真正能跑起来的部分：** 本应用从未在真实控制器或机器人上使用过；以下内容均通过离线测试和模拟服务器验证。网络发现（并发子网扫描 + 真实的 mDNS/Bonjour，`hydra_suite/net/discovery.py`）、实时 REST+WebSocket 连接与集群支持（`hydra_suite/net/client.py`、`hydra_suite/app.py`）、3D 视口针对全部 24 个真实机器人型号外加一个"通用（Generic）"兜底方案的真实正向运动学（`hydra_suite/render/`，已针对 HYDRA-UMC STUDIO 自身的 TypeScript 正向运动学实现做过逐位数值验证）、全部 11/11 个工具挂载配置面板、CAN-OTA/SPI-OTA 刷写，以及真实的 MJPEG 摄像头画面渲染，都是真实且经过测试的——`tests/` 下有 85 个离线校验/冒烟测试脚本（`python tools/run_offline_verifiers.py`，通过 `QT_QPA_PLATFORM=offscreen` 以无头 Qt 方式运行）。界面只有 Qt Quick（`qt_suite.py`）：导航中的全部 46 个面板都是真实可用的代码，包括通过专用 `OffscreenRobotRenderer` 绘制的 3D 视口；经典窗口已被移除。根据本仓库自身的诚实惯例，明确尚未完成的部分：CAN-OTA 的 URTC Tool Head/Advanced Expansion 档位还没有真正的硬件中继通道；集群视图、联动模式（`combinedWith`）、路径查看器和版本检查只用模拟服务器和本地测试页面试过，从未在真实控制器、真实机器人或在线仓库上试过。轨迹面板 现在通过 HYDRA-UMC STUDIO 自身真实的 `WORKS/*.json` 格式（`POST /api/upload-work`、`GET /<文件夹>/index.json`）进行导出/导入——在这里记录的点位是一个真实的、可在两款应用中互相播放的 Work。本段总结的完整、逐项的"真实 vs. 推迟"对照见 [`docs/ROADMAP.md`](docs/ROADMAP.md)，已交付的具体内容见 `CHANGELOG.md`。
 
 ---
 
@@ -149,7 +149,7 @@ HYDRA-UMC SUITE 只有一个界面，用 Qt Quick（QML）编写：一个独立�
 - **📍 轨迹点** —— 记录所选机器人的实时姿态，按需点动回到任意已记录的点位。
 - **🐝 集群视图**（开关，默认关闭）—— 导航中的*集群*：在一张表中同时显示所有已连接服务器的全部机器人（位置、实机/模拟/离线、是否在播放、谁持有预约、与哪些机器人联动），带筛选和搜索，整个集群一个 STOP，每台服务器各一个；上限在 `assets/swarm_view.json` 中。
 - **🔗 联动模式**（开关，默认关闭）—— 在机器人控制中，选择与所选机器人一起运动的机器人（`combinedWith`）：播放、暂停和停止随后也作用于它们，与 STUDIO 一致；列表从不重复 ID，从不包含机器人自身，并在文件规定的上限处停止。
-- **🧭 路径查看器和播放前检查** —— 轨迹面板从上方、侧面、正面以及绕路径旋转的视点绘制路径，可移动和复制点，可把点移到输入的 X、Y、Z（关节由逆运动学求出，够不到的位置会被拒绝），并把它们作为轨迹发送给机器人；打开开关*播放和发送前检查路径*（默认关闭）后，播放和发送会先显示该路径、超出限位的关节以及使关节摆动过大的步骤，并征求确认（`assets/trajectory_view.json`）。
+- **🧭 路径查看器和播放前检查** —— 轨迹面板从上方、侧面、正面以及绕路径旋转的视点绘制路径，可移动和复制点，可把点移到输入的 X、Y、Z（关节由逆运动学求出，够不到的位置会被拒绝），并把它们作为轨迹发送给机器人；打开开关*播放和发送前检查路径*（默认开启）后，播放和发送会先显示该路径、超出限位的关节以及使关节摆动过大的步骤，并征求确认（`assets/trajectory_view.json`）。
 - **🔄 版本检查**（开关，默认关闭）—— *生态系统 > 更新* 把本程序和每台已连接的服务器与其仓库清单中的最新版本（HYDRA-UMC-UPDATER 读取的同一来源）比较，并检查各服务器使用的 API 版本；只在你按下按钮时才读取 GitHub，不安装任何东西（`assets/update_check.json`）。
 - **🧭 一个侧边栏，一个内容区** - 所有面板都在左侧的同一个列表中，分为六个可折叠的分组（操作、作业、设备、主板与固件、生态系统、管理），与 HYDRA-UMC-STUDIO 的侧边菜单相同；配置是一个入口，其标签页分为四组；之前带子菜单的根菜单作为偏好设置中的*经典菜单*选项保留两个版本。窗口以带原生标题栏的最大化状态启动，**F11** 可切换真正的全屏。
 - **💾 记住的服务器和支持包** - 添加服务器时 *记住* 默认已勾选（取消勾选则不保存任何内容）：地址、昵称和用户名保存在配置文件中，密码通过 `keyring` 保存到操作系统的安全存储（Windows 凭据管理器、macOS 钥匙串、Linux 桌面的 Secret Service），绝不写入文件；没有安全存储时会再次询问密码。应用菜单可导出供支持使用的 zip，包含版本、服务器列表和客户端日志，不含密码、用户名或令牌。

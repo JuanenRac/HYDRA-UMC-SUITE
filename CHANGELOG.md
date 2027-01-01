@@ -61,6 +61,7 @@
 
 ### Changed
 
+- The check of the path before Play and Send is on by default; its switch still turns it off and a saved choice is kept. The README says first that the app has never been used with a real controller or robot.
 - **Check imported Works and recorded points of 6-axis arms made before this version:** their Y now means the side the 3D model shows. Try them at low speed with the robot clear.
 - The safety checks now press F12 with a real key, require the XY table reset to send its command, check which way the base of every arm turns and that the F-RAM is only erased when ticked.
 
