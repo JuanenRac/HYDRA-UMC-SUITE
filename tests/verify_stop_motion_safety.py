@@ -26,6 +26,7 @@ from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
 from hydra_suite.net import tls_pin
+from hydra_suite.panel_logic import tool_arms
 from hydra_suite.net.client import HydraConnection, describe_rejection
 
 failures = 0
@@ -444,6 +445,21 @@ async def admin_of_one_server():
     check("admin: an answer that arrives after the change is dropped", bridge._admin_logs_all_lines, [])
 
 
+def ages_and_pings():
+    report = {"ttlSeconds": 30.0, "armedCount": 0, "staleCount": 0, "arms": [{"robot": "A", "toolId": 1, "armed": False, "by": "", "seq": 1, "ageSeconds": 2.0, "stale": False}]}
+    fresh, old = tool_arms.view(report, 0.0)["rows"][0], tool_arms.view(report, 3600.0)["rows"][0]
+    check("tool arms: the age keeps counting and an old report is not shown as disarmed", (fresh["level"], old["level"]), ("disarmed", "unknown"))
+
+    conn = connection()
+    seen = {}
+    real = client_module.websockets.connect
+    client_module.websockets.connect = lambda *a, **kw: seen.update(kw)
+    client_module.load_config, saved = (lambda: {"ws_ping_interval_s": 2}), client_module.load_config
+    conn._open_ws()
+    client_module.websockets.connect, client_module.load_config = real, saved
+    check("websocket: a dead link is noticed in seconds", (seen.get("ping_interval"), seen.get("ping_timeout")), (2.0, 5.0))
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -501,5 +517,6 @@ with loop:
     bridge_checks()
 settings_check()
 config_checks()
+ages_and_pings()
 print("STOP_MOTION_SAFETY=PASS" if failures == 0 else f"STOP_MOTION_SAFETY=FAIL ({failures})")
 sys.exit(1 if failures else 0)

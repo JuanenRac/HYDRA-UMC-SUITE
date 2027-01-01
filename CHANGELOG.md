@@ -30,6 +30,8 @@
 - The security panel is only refreshed when what it shows changed, so what is being typed is no longer put back with every reading.
 - The per-model safety limits keep their field while it is typed in, instead of losing it after the first key.
 - The administration screens are emptied when the server changes and drop the answers that arrive late, so one server's users, logs, security options or recovery codes are never shown as another's; the processor and temperature of the previous server are emptied too.
+- A cut network link is noticed in about ten seconds instead of nearly a minute (`ws_ping_interval_s`, `ws_ping_timeout_s`).
+- The age of each tool arm report keeps counting on screen, and an old report turns to unknown instead of staying "disarmed".
 
 ### Changed
 

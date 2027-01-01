@@ -54,6 +54,17 @@ logger = logging.getLogger(__name__)
 RECONNECT_DELAY_S = 3.0
 
 
+def _ping_settings(config: dict) -> dict[str, float]:
+    """How often the live connection is checked and how long it waits for the answer (`ws_ping_interval_s` and
+    `ws_ping_timeout_s`, 5 seconds each; a value that is not a number from 1 to 60 is not used)."""
+    settings = {}
+    for argument, key in (("ping_interval", "ws_ping_interval_s"), ("ping_timeout", "ws_ping_timeout_s")):
+        value = config.get(key)
+        valid = isinstance(value, (int, float)) and not isinstance(value, bool) and 1 <= value <= 60
+        settings[argument] = float(value) if valid else 5.0
+    return settings
+
+
 @lru_cache(maxsize=1)
 def _public_ssl_context() -> ssl.SSLContext:
     """The default certificate check, loaded once: reading the authorities for every request holds the window."""
@@ -2111,6 +2122,7 @@ class HydraConnection(QObject):
             subprotocols=self.info.ws_subprotocols(token),
             open_timeout=5.0,
             max_size=WS_MAX_MESSAGE_BYTES,
+            **_ping_settings(load_config()),
             **self._tls_ws_kwargs(),
         )
 

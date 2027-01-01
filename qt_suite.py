@@ -619,6 +619,7 @@ class SuiteQtBridge(QObject):
         self._twin_task: asyncio.Task | None = None
         self._tool_arms: dict | None = None  # the arm state of the URTC tools (None: not read or not available)
         self._tool_arms_error = ""
+        self._tool_arms_read_at = time.monotonic()
         self._help_level = help_levels.level_from_config(load_config())  # the level of the Help, kept in the configuration file
         self._help_search = ""
         self._help_from = ""  # the screen the Help was asked from ("": from nowhere in particular) and what it shows: its own chapter ("this") or all of them
@@ -1003,6 +1004,7 @@ class SuiteQtBridge(QObject):
         self._map_filter = "all"
         self._map_search = ""
         self._map_evidence = load_config().get("mapShowEvidence") is True
+        self._tool_arms_clock = self._scheduler.add("tool_arms_clock", 1000, self._tool_arms_tick)
         self._map_timer = self._scheduler.add("ecosystem_map", ecosystem_map.POLL_MS, lambda: asyncio.ensure_future(self._refresh_map()))
         controller.active_connection_changed.connect(self._on_map_connection_changed)
         # -- Setup screens (installed versions, first-run checklist, sign-in security, remote access, push notifications, history). --
@@ -1290,7 +1292,12 @@ class SuiteQtBridge(QObject):
             "system_supervisor": [self._supervisor_timer],
             "ecosystem_health": [self._eco_health_timer, self._eco_health_tick],
             "ecosystem_map": [self._map_timer],
+            "admin_server": [self._tool_arms_clock],
         }
+
+    def _tool_arms_tick(self) -> None:
+        if self._tool_arms is not None:
+            self.adminSwitchesChanged.emit()  # the ages on screen move on
 
     def _apply_poller_gates(self) -> None:
         for panel_key, timers in self._poller_gates().items():
@@ -5975,10 +5982,11 @@ class SuiteQtBridge(QObject):
             result = None
         self._tool_arms_error = tool_arms.status_for(result)
         self._tool_arms = tool_arms.parse_report(result[1]) if result is not None and not self._tool_arms_error else None
+        self._tool_arms_read_at = time.monotonic()
 
     @Property("QVariantMap", notify=adminSwitchesChanged)
     def toolArmsView(self) -> dict:
-        view = tool_arms.view(self._tool_arms)
+        view = tool_arms.view(self._tool_arms, time.monotonic() - self._tool_arms_read_at)
         view["error"] = self._tool_arms_error
         return view
 
