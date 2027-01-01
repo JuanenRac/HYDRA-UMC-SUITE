@@ -1607,13 +1607,14 @@ class SuiteQtBridge(QObject):
             self._scan_status_text = _("STATUS_SCAN_COMPLETE", found=found) if found else _("STATUS_SCAN_COMPLETE_NONE")
             self.serversChanged.emit()
 
+    @Slot(str, int, str, str, bool, bool)
     @Slot(str, int, str, str, bool)
-    def addManualServer(self, host: str, port: int, username: str, password: str, remember: bool) -> None:
+    def addManualServer(self, host: str, port: int, username: str, password: str, remember: bool, use_tls: bool = False) -> None:
         host = host.strip()
         username = username.strip()
         if not host or not username or not password:
             return
-        info = ServerInfo(host=host, port=port, hostname=host, username=username, password=password)
+        info = ServerInfo(host=host, port=port, hostname=host, username=username, password=password, use_tls=use_tls)
         self._controller.add_server(info)
         if remember:
             self._remember_server(f"{host}:{port}")
@@ -9009,7 +9010,7 @@ class SuiteQtBridge(QObject):
             while True:
                 got_a_frame = False
                 conn = self._controller.active_connection
-                async for frame in iter_mjpeg_frames(url, conn.auth_headers() if conn is not None else None):
+                async for frame in iter_mjpeg_frames(url, conn.auth_headers() if conn is not None else None, conn._http_verify() if conn is not None else True):
                     if not got_a_frame:
                         got_a_frame = True
                         attempt = 0

@@ -3179,3 +3179,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=Sin el enclavamiento, un STOP global ya no se man
 SECURITY_NOT_APPLIED=El servidor respondió pero no guardó: {items}
 MSG_FLASH_RUNNING=Ya hay un flasheo en marcha
 MSG_FLASH_ROBOTS_MOVING=Para los robots antes de flashear: hay uno ejecutando una trayectoria
+TIP_UI_ADD_HTTPS=Conectar con este servidor por HTTPS

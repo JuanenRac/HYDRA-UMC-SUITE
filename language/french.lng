@@ -3179,3 +3179,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=Sans le maintien, un STOP global ne tient plus ju
 SECURITY_NOT_APPLIED=Le serveur a répondu mais n'a pas enregistré : {items}
 MSG_FLASH_RUNNING=Un flashage est déjà en cours
 MSG_FLASH_ROBOTS_MOVING=Arrêtez les robots avant de flasher : l'un d'eux exécute une trajectoire
+TIP_UI_ADD_HTTPS=Se connecter à ce serveur en HTTPS

@@ -1209,10 +1209,16 @@ ApplicationWindow {
                     text: suiteBackend.uiText("LBL_REMEMBER_SERVER")
                     palette.windowText: window.textPrimary
                 }
+                CheckBox { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ADD_HTTPS");
+                    id: httpsBox
+                    objectName: "httpsBox"
+                    text: "HTTPS"
+                    palette.windowText: window.textPrimary
+                }
                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ADDSERVER");
                     text: suiteBackend.uiText("BTN_ADD")
                     onClicked: {
-                        suiteBackend.addManualServer(hostField.text, portSpin.value, userField.text, passField.text, rememberBox.checked)
+                        suiteBackend.addManualServer(hostField.text, portSpin.value, userField.text, passField.text, rememberBox.checked, httpsBox.checked)
                         hostField.text = ""
                     }
                 }

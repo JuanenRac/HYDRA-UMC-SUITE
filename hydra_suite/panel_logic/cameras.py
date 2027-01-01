@@ -47,7 +47,7 @@ _JPEG_SOI = b"\xff\xd8"
 _JPEG_EOI = b"\xff\xd9"
 
 
-async def iter_mjpeg_frames(url: str, headers: dict[str, str] | None = None) -> AsyncIterator[bytes]:
+async def iter_mjpeg_frames(url: str, headers: dict[str, str] | None = None, verify: object = True) -> AsyncIterator[bytes]:
     """Real MJPEG multipart/x-mixed-replace client - reads raw bytes off
     the wire and scans for JPEG SOI(0xFFD8)/EOI(0xFFD9) markers directly,
     the same real, proven approach HYDRA-UMC-ANDROID-CONTROL's own
@@ -62,7 +62,8 @@ async def iter_mjpeg_frames(url: str, headers: dict[str, str] | None = None) -> 
     try:
         # `headers` carries the session's bearer token: a server started with
         # HYDRA_UMC_CAMERA_AUTH=required refuses the picture without it.
-        async with httpx.AsyncClient(headers=headers) as client:
+        # `verify` is the server's own: the pinned certificate when it has one.
+        async with httpx.AsyncClient(headers=headers, verify=verify) as client:
             async with client.stream("GET", url, timeout=httpx.Timeout(10.0, read=None)) as resp:
                 if resp.status_code != 200:
                     return

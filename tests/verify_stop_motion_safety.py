@@ -25,7 +25,7 @@ from hydra_suite import access, i18n
 from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
-from hydra_suite.net import tls_pin
+from hydra_suite.net import discovery, tls_pin
 from hydra_suite.panel_logic import server_security, tool_arms
 from hydra_suite.net.client import HydraConnection, describe_rejection
 
@@ -496,6 +496,39 @@ async def flash_plan():
     check("flash: a new board asks for its own file", bridge._flasher_file[key], None)
 
 
+async def pinned_servers():
+    qs.save_config = lambda updates: True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    added = []
+    controller.add_server = added.append
+    bridge.addManualServer("10.0.0.8", 3000, "ana", "pw", False, True)
+    check("add by hand: HTTPS can be chosen", [(i.use_tls, i.base_url) for i in added], [(True, "https://10.0.0.8:3000")])
+
+    pinned, asked = object(), []
+    saved = discovery.tls_pin.verify_for, discovery.httpx.AsyncClient, discovery._get_hydra_info
+    discovery.tls_pin.verify_for = lambda config, host, port: pinned
+
+    class Client:
+        def __init__(self, **kwargs):
+            self.verify = kwargs.get("verify")
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    async def info(client, base):
+        asked.append((base.split(":")[0], getattr(client, "verify", None) is pinned))
+        return None
+
+    discovery.httpx.AsyncClient, discovery._get_hydra_info = Client, info
+    await discovery.probe_host(Client(), "10.0.0.8", 3000)
+    discovery.tls_pin.verify_for, discovery.httpx.AsyncClient, discovery._get_hydra_info = saved
+    check("discovery: the pinned certificate is used over HTTPS", asked, [("http", False), ("https", True)])
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -551,6 +584,7 @@ with loop:
     loop.run_until_complete(cameras_and_panels())
     loop.run_until_complete(admin_of_one_server())
     loop.run_until_complete(flash_plan())
+    loop.run_until_complete(pinned_servers())
     bridge_checks()
 settings_check()
 config_checks()

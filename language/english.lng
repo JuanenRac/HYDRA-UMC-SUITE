@@ -3178,3 +3178,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=Without the latch a global STOP no longer holds u
 SECURITY_NOT_APPLIED=The server answered but did not save: {items}
 MSG_FLASH_RUNNING=A firmware flash is already running
 MSG_FLASH_ROBOTS_MOVING=Stop the robots before flashing: one is running a trajectory
+TIP_UI_ADD_HTTPS=Connect to this server over HTTPS

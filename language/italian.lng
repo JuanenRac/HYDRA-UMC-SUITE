@@ -3179,3 +3179,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=Senza il blocco un STOP globale non resta fino al
 SECURITY_NOT_APPLIED=Il server ha risposto ma non ha salvato: {items}
 MSG_FLASH_RUNNING=Un aggiornamento del firmware è già in corso
 MSG_FLASH_ROBOTS_MOVING=Ferma i robot prima di aggiornare il firmware: uno sta eseguendo una traiettoria
+TIP_UI_ADD_HTTPS=Collegarsi a questo server tramite HTTPS

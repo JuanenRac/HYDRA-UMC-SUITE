@@ -3179,3 +3179,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=Ohne Verriegelung hält ein globaler STOPP nicht 
 SECURITY_NOT_APPLIED=Der Server hat geantwortet, aber nicht gespeichert: {items}
 MSG_FLASH_RUNNING=Es läuft bereits ein Flashvorgang
 MSG_FLASH_ROBOTS_MOVING=Halten Sie vor dem Flashen die Roboter an: einer fährt gerade eine Bahn
+TIP_UI_ADD_HTTPS=Mit diesem Server über HTTPS verbinden

@@ -3178,3 +3178,4 @@ MSG_SECURITY_LATCH_OFF_CONFIRM=关闭保持后，全局停止不再持续到管�
 SECURITY_NOT_APPLIED=服务器已应答，但未保存：{items}
 MSG_FLASH_RUNNING=已有固件刷写正在进行
 MSG_FLASH_ROBOTS_MOVING=刷写前请先停止机器人：有机器人正在执行轨迹
+TIP_UI_ADD_HTTPS=通过 HTTPS 连接此服务器

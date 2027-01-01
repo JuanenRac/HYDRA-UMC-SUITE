@@ -35,6 +35,7 @@
 - The Server Admin screen no longer says "Saved" when the server answered without saving an option; it names the option.
 - A firmware flash uses the options, board and robot that were confirmed, cannot be started twice or while a robot is running, and a board change asks for its own file.
 - The Linux package script works when it is called from the root of the repository.
+- A server with a pinned certificate is found over HTTPS and shows its camera pictures, and HTTPS can be chosen when a server is added by hand.
 
 ### Changed
 
