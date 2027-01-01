@@ -3169,3 +3169,4 @@ MSG_STOP_RELEASED=Globaler Stopp auf {server} aufgehoben.
 MSG_STOP_RELEASE_FAILED=Der Stopp von {server} konnte nicht aufgehoben werden: {detail}
 MSG_NET_REJ_LATCHED={what} abgelehnt: Der globale Stopp ist aktiv; ein Administrator muss ihn aufheben.
 MSG_ACCESS_STOP_LATCHED={what} verweigert: Der globale Stopp ist aktiv; ein Administrator muss ihn aufheben. {detail}
+MSG_CONFIG_DAMAGED=Die Einstellungsdatei konnte nicht gelesen werden. Sie wurde als {file} aufbewahrt, die letzte gute Kopie wird verwendet

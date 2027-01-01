@@ -3169,3 +3169,4 @@ MSG_STOP_RELEASED=Paragem global libertada em {server}.
 MSG_STOP_RELEASE_FAILED=Não foi possível libertar a paragem de {server}: {detail}
 MSG_NET_REJ_LATCHED={what} rejeitado: a paragem global está ativa; um administrador tem de a libertar.
 MSG_ACCESS_STOP_LATCHED={what} recusado: a paragem global está ativa; um administrador tem de a libertar. {detail}
+MSG_CONFIG_DAMAGED=Não foi possível ler o ficheiro de definições. Foi guardado como {file} e é usada a última cópia boa

@@ -413,6 +413,15 @@ class HydraConnection(QObject):
     def is_connected(self) -> bool:
         return self._ws is not None and not self._closing
 
+    def use_credentials(self, username: str, password: str) -> None:
+        """Takes new credentials and forgets the session of the previous ones, role included."""
+        self.info.username = username
+        self.info.password = password
+        self.session.drop()
+        self.session.role = None
+        self.session.login_ok = None
+        self.session.login_rejected = False
+
     # The fields of the session, under the names the rest of the program has always read.
     @property
     def _token(self) -> str | None:

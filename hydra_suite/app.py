@@ -165,7 +165,13 @@ class SuiteController(QObject):
 
     def add_server(self, info: ServerInfo) -> str:
         conn_id = f"{info.host}:{info.port}"
-        if conn_id in self.connections:
+        existing = self.connections.get(conn_id)
+        if existing is not None:
+            given = (info.username, info.password, info.use_tls)
+            if info.username and info.password and given != (existing.info.username, existing.info.password, existing.info.use_tls):
+                existing.info.use_tls = info.use_tls
+                existing.use_credentials(info.username, info.password)
+                spawn(self._reconnect(existing))
             return conn_id
         conn = HydraConnection(info, parent=self)
         conn.state_changed.connect(lambda state, cid=conn_id: self._on_state_changed(cid, state))
@@ -181,6 +187,11 @@ class SuiteController(QObject):
         if not self._active_id:
             self.set_active(conn_id)
         return conn_id
+
+    @staticmethod
+    async def _reconnect(conn: HydraConnection) -> None:
+        await conn.disconnect()
+        await conn.connect()
 
     def remove_server(self, conn_id: str) -> None:
         conn = self.connections.pop(conn_id, None)
@@ -203,6 +214,10 @@ class SuiteController(QObject):
         if conn is not None:
             self.active_state_changed.emit(conn.state)
             self.active_status_changed.emit("connected" if conn.is_connected else "connecting")
+        else:
+            self.active_state_changed.emit(HydraState())
+            self.active_metrics_changed.emit({})
+            self.active_status_changed.emit("disconnected")
 
     @property
     def active_connection(self) -> HydraConnection | None:

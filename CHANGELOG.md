@@ -17,6 +17,10 @@
 - A STOP no longer waits for a slow session renewal, and an unreadable pinned certificate is reported as a server that cannot be reached.
 - Only a success answer counts as a stop, a switched-off output or an accepted command.
 - The certificate authorities are loaded once instead of for every request, which held the window.
+- New credentials forget the session of the previous ones (token and role), also when a server that is already listed is added again with other credentials.
+- A damaged settings file is no longer overwritten: it is kept aside, the last good copy is used and the program says so.
+- Removing the last server empties the screens instead of leaving its data and a "connected" state.
+- The label of the F-RAM erase box does nothing while the box is disabled.
 
 ### Changed
 

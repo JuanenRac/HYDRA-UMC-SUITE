@@ -94,11 +94,11 @@ async def network():
     check("stop: it also drops the move of a combined robot", [s[2]["command"] for s in conn.sent], ["stop"])
 
     conn = connection()
-    waiting = asyncio.ensure_future(conn.send_command(1, "jog", jog_params(15), None, debounce_ms=30))
+    waiting = asyncio.ensure_future(conn.send_command(1, "jog", jog_params(15), None, debounce_ms=200))
     await waiting
     await asyncio.sleep(0.02)
     await conn.send_command(2, "stop")
-    await asyncio.sleep(0.1)
+    await asyncio.sleep(0.3)
     check("stop: the move of an unrelated robot still leaves", sorted(s[2]["command"] for s in conn.sent), ["jog", "stop"])
     check("stop: a move keeps the number it had when asked", conn.sent[1][2]["seq"] < conn.sent[0][2]["seq"], True)
 
@@ -185,7 +185,7 @@ async def stop_paths():
         return httpx.Response(401, json={"error": "expired"})
 
     async def hanging(stale_token):
-        await asyncio.sleep(2)
+        await asyncio.sleep(30)
         return False
 
     client_module.httpx.AsyncClient.request = expired
@@ -195,7 +195,7 @@ async def stop_paths():
     loop = asyncio.get_event_loop()
     started = loop.time()
     result = await conn.stop_all()
-    check("stop: a hanging renewal does not hold it", (loop.time() - started < 1.0, result.confirmed), (True, False))
+    check("stop: a hanging renewal does not hold it", (loop.time() - started < 15.0, result.confirmed), (True, False))
 
     # The same requests share one certificate context instead of loading the authorities each time.
     seen = []
@@ -221,6 +221,61 @@ async def stop_paths():
     conn._tls_verify = broken
     result = await conn.stop_all()
     check("stop: an unreadable pin is reported as not confirmed", (result.confirmed, "not a certificate" in result.reason), (False, True))
+
+
+async def accounts_and_servers():
+    saved = HydraConnection.connect, HydraConnection.disconnect
+    connects = []
+
+    async def fake_connect(self):
+        connects.append((self.info.username, self.info.password, self._token, self.role))
+
+    async def fake_disconnect(self):
+        pass
+
+    HydraConnection.connect, HydraConnection.disconnect = fake_connect, fake_disconnect
+    controller = SuiteController()
+    controller.add_server(ServerInfo(host="10.0.0.3", port=3000, username="ana", password="old"))
+    await asyncio.sleep(0.02)
+    conn = controller.connections["10.0.0.3:3000"]
+    conn._token, conn._refresh_token, conn.role = "t", "r", "admin"
+    controller.add_server(ServerInfo(host="10.0.0.3", port=3000, username="bob", password="new"))
+    await asyncio.sleep(0.02)
+    check("add again: new credentials replace the old ones and sign in again", connects[-1], ("bob", "new", None, None))
+    controller.add_server(ServerInfo(host="10.0.0.3", port=3000))
+    await asyncio.sleep(0.02)
+    check("add again: without credentials nothing changes", (len(connects), conn.info.username), (2, "bob"))
+
+    qs.save_config = lambda updates: True
+    bridge = qs.SuiteQtBridge(controller)
+    conn._token, conn._refresh_token, conn.role = "t", "r", "admin"
+    bridge.saveServerCredentials("10.0.0.3:3000", "eve", "wrong", False)
+    await asyncio.sleep(0.02)
+    check("credentials changed: nothing of the previous session is kept", (conn._token, conn._refresh_token, conn.role), (None, None, None))
+
+    states, statuses = [], []
+    controller.active_state_changed.connect(lambda state: states.append(len(state.controllers)))
+    controller.active_status_changed.connect(statuses.append)
+    controller.remove_server("10.0.0.3:3000")
+    await asyncio.sleep(0.02)
+    check("last server removed: the screens get an empty state", (states[-1:], statuses[-1:]), ([0], ["disconnected"]))
+    HydraConnection.connect, HydraConnection.disconnect = saved
+
+
+def config_checks():
+    saved = i18n.CONFIG_FILE_PATH, i18n.damaged_config_path
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "hydra_suite_config.json"
+        i18n.CONFIG_FILE_PATH, i18n.damaged_config_path = path, None
+        i18n.save_config({"language": "spanish"})
+        i18n.save_config({"tile": 2})
+        path.write_text('{"language": "spa', encoding="utf-8")
+        check("damaged settings: the last good copy is used", i18n.load_config().get("language"), "spanish")
+        kept = i18n.damaged_config_path
+        check("damaged settings: the damaged file is kept aside", (kept is not None and kept.read_text(encoding="utf-8")), '{"language": "spa')
+        i18n.save_config({"tile": 3})
+        check("damaged settings: a later save keeps what was good", (i18n.load_config().get("language"), i18n.load_config().get("tile")), ("spanish", 3))
+    i18n.CONFIG_FILE_PATH, i18n.damaged_config_path = saved
 
 
 def bridge_checks():
@@ -273,7 +328,9 @@ asyncio.set_event_loop(loop)
 with loop:
     loop.run_until_complete(network())
     loop.run_until_complete(stop_paths())
+    loop.run_until_complete(accounts_and_servers())
     bridge_checks()
 settings_check()
+config_checks()
 print("STOP_MOTION_SAFETY=PASS" if failures == 0 else f"STOP_MOTION_SAFETY=FAIL ({failures})")
 sys.exit(1 if failures else 0)

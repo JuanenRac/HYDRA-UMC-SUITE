@@ -3169,3 +3169,4 @@ MSG_STOP_RELEASED=Arresto globale rilasciato su {server}.
 MSG_STOP_RELEASE_FAILED=Impossibile rilasciare l'arresto di {server}: {detail}
 MSG_NET_REJ_LATCHED={what} rifiutato: l'arresto globale è attivo; deve rilasciarlo un amministratore.
 MSG_ACCESS_STOP_LATCHED={what} negato: l'arresto globale è attivo; deve rilasciarlo un amministratore. {detail}
+MSG_CONFIG_DAMAGED=Impossibile leggere il file delle impostazioni. È stato conservato come {file} e si usa l'ultima copia valida

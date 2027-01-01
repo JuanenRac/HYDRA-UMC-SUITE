@@ -3168,3 +3168,4 @@ MSG_STOP_RELEASED=Global stop released on {server}.
 MSG_STOP_RELEASE_FAILED=The stop of {server} could not be released: {detail}
 MSG_NET_REJ_LATCHED={what} rejected: the global stop is on; an administrator has to release it.
 MSG_ACCESS_STOP_LATCHED={what} refused: the global stop is on; an administrator has to release it. {detail}
+MSG_CONFIG_DAMAGED=The settings file could not be read. It was kept as {file} and the last good copy is used

@@ -3169,3 +3169,4 @@ MSG_STOP_RELEASED=Arrêt global libéré sur {server}.
 MSG_STOP_RELEASE_FAILED=Impossible de libérer l'arrêt de {server} : {detail}
 MSG_NET_REJ_LATCHED={what} rejeté : l'arrêt global est actif ; un administrateur doit le libérer.
 MSG_ACCESS_STOP_LATCHED={what} refusé : l'arrêt global est actif ; un administrateur doit le libérer. {detail}
+MSG_CONFIG_DAMAGED=Le fichier de réglages est illisible. Il a été conservé sous {file} et la dernière bonne copie est utilisée

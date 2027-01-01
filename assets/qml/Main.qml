@@ -7804,7 +7804,7 @@ ApplicationWindow {
                                 Text {
                                     text: suiteBackend.uiText("LBL_ALLOW_DOWNGRADE")
                                     color: window.muted
-                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_DOWNGRADE"); anchors.fill: parent; onClicked: allowDowngradeCheck.toggle() }
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_DOWNGRADE"); anchors.fill: parent; onClicked: suiteBackend.setFlasherAllowDowngrade(!suiteBackend.flasherAllowDowngrade) }
                                 }
                             }
                             RowLayout {
@@ -7813,7 +7813,7 @@ ApplicationWindow {
                                 Text {
                                     text: suiteBackend.uiText("LBL_ERASE_FRAM")
                                     color: window.muted
-                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_ERASEFRAM"); anchors.fill: parent; onClicked: eraseFramCheck.toggle() }
+                                    MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_ERASEFRAM"); anchors.fill: parent; onClicked: if (suiteBackend.flasherEraseFramEnabled) suiteBackend.setFlasherEraseFram(!suiteBackend.flasherEraseFram) }
                                 }
                             }
                             // The F-RAM of the kinematic brain: offered only when the version query said the server and the bridge have the operations on.

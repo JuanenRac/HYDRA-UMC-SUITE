@@ -3168,3 +3168,4 @@ MSG_STOP_RELEASED={server} の全体停止を解除しました。
 MSG_STOP_RELEASE_FAILED={server} の停止を解除できませんでした：{detail}
 MSG_NET_REJ_LATCHED={what}は拒否されました：全体停止中です。管理者が解除する必要があります。
 MSG_ACCESS_STOP_LATCHED={what}は拒否されました：全体停止中です。管理者が解除する必要があります。{detail}
+MSG_CONFIG_DAMAGED=設定ファイルを読み込めませんでした。{file} として保管し、直前の正常なコピーを使用します

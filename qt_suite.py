@@ -1635,8 +1635,7 @@ class SuiteQtBridge(QObject):
         conn = self._controller.connections.get(conn_id)
         if conn is None or not username or not password:
             return
-        conn.info.username = username
-        conn.info.password = password
+        conn.use_credentials(username, password)
         # The code of the second step is for this sign-in only: it is kept in memory until it is sent and never saved.
         conn.totp_code = totp_code
         if remember:
@@ -1760,6 +1759,11 @@ class SuiteQtBridge(QObject):
         if self._notice_text:
             self._notice_text = ""
             self.changed.emit()
+
+    def reportDamagedConfig(self) -> None:
+        """Says that the settings file could not be read, and where it was kept."""
+        if i18n_module.damaged_config_path is not None:
+            self._set_notice(_("MSG_CONFIG_DAMAGED", file=str(i18n_module.damaged_config_path)), "warn")
 
     def _on_connection_error(self, conn_id: str, message: str) -> None:
         prefix = f"[{conn_id}] " if len(self._controller.connections) > 1 else ""
@@ -10675,6 +10679,7 @@ def run_qtquick() -> int:
     )
     for remembered in credential_store.load_servers():
         controller.add_server(remembered)
+    bridge.reportDamagedConfig()
 
     engine = QQmlApplicationEngine()
     engine.addImageProvider("catalogFrame", catalog_frame_provider)
