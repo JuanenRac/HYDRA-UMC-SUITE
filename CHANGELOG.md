@@ -46,6 +46,7 @@
 ### Added
 
 - The robot screen moves in steps like HYDRA-UMC STUDIO: XYZ and base buttons with the shared step size, home pose and reset (both ask first). A step the arm cannot reach, above the limit of the model or swinging a joint more than 20 degrees is not sent.
+- The application menu saves a copy of the settings (the choices of this program and the settings of the server, without passwords or tokens) and loads the choices of this program back. The first-steps list marks the copy as done.
 
 ## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
 

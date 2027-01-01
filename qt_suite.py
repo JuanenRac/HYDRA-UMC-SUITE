@@ -70,6 +70,7 @@ from hydra_suite.can_ota import (
     slot_label,
 )
 from hydra_suite.credentials import CredentialStore, keyring_backend
+from hydra_suite import diagnostics
 from hydra_suite.diagnostics import build_bundle
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, CONFIG_FILE_PATH, _, current_language, load_config, save_config
 from hydra_suite import firmware_signature, kinematic_data, reach, trajectory_view
@@ -1741,6 +1742,53 @@ class SuiteQtBridge(QObject):
             self._set_notice(_("MSG_DIAGNOSTICS_FAILED", error=str(error)), "warn")
             return
         self._set_notice(_("MSG_DIAGNOSTICS_SAVED", path=path), "info")
+
+    # -- A copy of the settings ----------------------------------------------
+
+    @Slot(str)
+    def exportSettings(self, file_url: str) -> None:
+        if not file_url:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        state = self._controller.active_state
+        server = state.raw if state is not None else None
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(diagnostics.settings_copy(load_config(), server), handle, ensure_ascii=False, indent=2)
+        except (OSError, TypeError, ValueError) as error:
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=str(error)), "warn")
+            self.changed.emit()
+            return
+        save_config({next_steps.BACKUP_KEY: True})
+        key = "MSG_SETTINGS_COPY_SAVED" if server is not None else "MSG_SETTINGS_COPY_PROGRAM_ONLY"
+        self._set_notice(_(key, path=path), "info")
+        self.changed.emit()
+
+    @Slot(str)
+    def importSettings(self, file_url: str) -> None:
+        """Takes back the choices of this program from a copy. The settings of the server in it are not applied."""
+        if not file_url:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        try:
+            if os.path.getsize(path) > diagnostics.SETTINGS_MAX_BYTES:
+                raise ValueError(_("MSG_SETTINGS_COPY_NOT_ONE"))
+            with open(path, "r", encoding="utf-8-sig") as handle:
+                data = json.load(handle)
+            if not isinstance(data, dict) or data.get("format") != diagnostics.SETTINGS_FORMAT:
+                raise ValueError(_("MSG_SETTINGS_COPY_NOT_ONE"))
+        except (OSError, ValueError) as error:
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=str(error)), "warn")
+            self.changed.emit()
+            return
+        preferences_read = diagnostics.portable_preferences(data.get("program"))
+        if not preferences_read or not save_config(preferences_read):
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=_("MSG_SETTINGS_COPY_NOT_ONE")), "warn")
+        else:
+            self._set_notice(_("MSG_SETTINGS_COPY_LOADED", count=len(preferences_read)), "info")
+        self.changed.emit()
 
     @Property("QVariantMap", notify=changed)
     def aboutInfo(self) -> dict[str, str]:
@@ -4391,6 +4439,7 @@ class SuiteQtBridge(QObject):
             "cameras": sum(1 for camera in active.cameras if camera.assigned_robot_id is not None) if known else None,
             "robots_offline": sum(1 for robot in active.robots if not robot.online) if known else None,
             "hidden": self._next_steps_hidden,
+            "copy_saved": bool(load_config().get(next_steps.BACKUP_KEY)),
             "now": int(time.time()),
         }
 

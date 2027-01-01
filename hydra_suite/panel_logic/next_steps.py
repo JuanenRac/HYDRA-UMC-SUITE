@@ -22,18 +22,22 @@ KINDS = ("later", "na")
 HIDDEN_KEY = "next_steps_hidden"
 
 
-def extend_steps(base: list[dict], camera_count: int | None) -> list[dict]:
+#: Set in the configuration once this program has saved a copy of the settings.
+BACKUP_KEY = "settings_copy_saved"
+
+
+def extend_steps(base: list[dict], camera_count: int | None, copy_saved: bool = False) -> list[dict]:
     """The steps of the first-run checklist (server, controller, robot, second factor) plus the camera, the phone and the copy of the settings.
 
-    `camera_count` is the number of cameras assigned to a robot, None when the list is not known. The server reports nothing about a paired phone or a
-    copy of the settings yet, so those two are always "unknown"."""
+    `camera_count` is the number of cameras assigned to a robot, None when the list is not known. The server reports nothing about a paired phone, so
+    that one is always "unknown"; the copy of the settings is done once this program has saved one (`copy_saved`)."""
     steps = [dict(step) for step in base]
     if camera_count is None:
         steps.append({"id": "camera", "state": "unknown", "count": None})
     else:
         steps.append({"id": "camera", "state": "done" if camera_count > 0 else "todo", "count": camera_count})
     steps.append({"id": "phone", "state": "unknown", "count": None})
-    steps.append({"id": "backup", "state": "unknown", "count": None})
+    steps.append({"id": "backup", "state": "done" if copy_saved else "unknown", "count": None})
     return steps
 
 

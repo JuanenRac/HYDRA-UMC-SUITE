@@ -177,7 +177,7 @@ def _next_steps_view(view: dict, info: dict | None, second_factor: bool | None, 
     configuration file) and "now" (unix seconds)."""
     now = int(extra.get("now") or 0)
     hidden = next_steps.parse_hidden(extra.get("hidden"))
-    steps = next_steps.extend_steps(install_steps(info, second_factor), extra.get("cameras"))
+    steps = next_steps.extend_steps(install_steps(info, second_factor), extra.get("cameras"), bool(extra.get("copy_saved")))
     # before the first answer (no information and no failure yet) nothing is said about the server
     attention = next_steps.evaluate_attention(info, extra.get("robots_offline") if info is not None else None) if info is not None or failure else []
     shown = [step for step in steps if not next_steps.is_hidden(hidden, step["id"], now)]

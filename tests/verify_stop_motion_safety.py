@@ -620,6 +620,34 @@ def step_moves():
     check("home: nothing for a model with no known pose or kinematics", (sent, asked), ([], []))
 
 
+def settings_copies():
+    folder = Path(tempfile.mkdtemp())
+    written = {}
+    saved = qs.load_config, qs.save_config
+    qs.load_config = lambda: {"language": "spanish", "ui_scale": 125, "servers": [{"password": "pw"}], "tlsPinning": {"a": "b"}}
+    qs.save_config = lambda updates: written.update(updates) or True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = connection("10.0.0.11")
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    conn.state.raw["settings"] = {"cameras": [{"ipUsername": "u", "ipPassword": "cam-secret", "url": "rtsp://u:url-secret@cam/1"}], "apiKey": "key-secret"}
+    target = folder / "copy.json"
+    bridge.exportSettings(str(target))
+    text = target.read_text(encoding="utf-8") if target.exists() else ""
+    check("copy: holds the server settings and the choices", ('"ipUsername": "u"' in text, '"ui_scale": 125' in text), (True, True))
+    check("copy: no credential in it", [word for word in ("cam-secret", "url-secret", "key-secret", '"pw"', "tlsPinning") if word in text], [])
+    written.clear()
+    target.write_text(json.dumps({"format": "hydra-suite-settings", "program": {"ui_scale": 150, "language": 7, "servers": [], "tlsPinning": {}}}), encoding="utf-8")
+    bridge.importSettings(str(target))
+    check("copy: only the known choices with the right type come back", written, {"ui_scale": 150})
+    written.clear()
+    target.write_text('{"program": {"ui_scale": 150}}', encoding="utf-8")
+    bridge.importSettings(str(target))
+    check("copy: another file is refused", written, {})
+    qs.load_config, qs.save_config = saved
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -640,6 +668,7 @@ with loop:
     loop.run_until_complete(pinned_servers())
     bridge_checks()
     step_moves()
+    settings_copies()
 settings_check()
 config_checks()
 ages_and_pings()

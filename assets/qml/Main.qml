@@ -614,6 +614,8 @@ ApplicationWindow {
                         MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HM_TOUR"); objectName: "menuGuidedTour"; visible: suiteBackend.toursEnabled; height: visible ? implicitHeight : 0; text: suiteBackend.welcomeTourLabel; onTriggered: suiteBackend.startTour("welcome") }
                         MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_HELPSCREEN"); objectName: "menuHelpScreen"; text: suiteBackend.uiText("MENU_HELP_SCREEN"); onTriggered: suiteBackend.openHelp() }
                         MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_DIAG"); text: suiteBackend.uiText("BTN_EXPORT_DIAGNOSTICS"); onTriggered: diagnosticsDialog.open() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EXPORT_SETTINGS"); objectName: "menuExportSettings"; text: suiteBackend.uiText("BTN_EXPORT_SETTINGS"); onTriggered: settingsExportDialog.open() }
+                        MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_IMPORT_SETTINGS"); objectName: "menuImportSettings"; text: suiteBackend.uiText("BTN_IMPORT_SETTINGS"); onTriggered: settingsImportDialog.open() }
                         MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SHORTCUTS"); text: suiteBackend.uiText("MENU_SHORTCUTS").replace("&", ""); onTriggered: shortcutsDialog.open() }
                         MenuItem { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SH_ABOUT"); text: suiteBackend.uiText("MENU_ABOUT"); onTriggered: aboutDialog.open() }
                         MenuSeparator {}
@@ -694,6 +696,26 @@ ApplicationWindow {
         fileMode: FileDialog.SaveFile
         nameFilters: ["Zip (*.zip)"]
         onAccepted: suiteBackend.exportDiagnostics(selectedFile.toString())
+    }
+
+    FileDialog {
+        options: FileDialog.DontUseNativeDialog
+        popupType: Popup.Item
+        id: settingsExportDialog
+        title: suiteBackend.uiText("BTN_EXPORT_SETTINGS")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)"]
+        onAccepted: suiteBackend.exportSettings(selectedFile.toString())
+    }
+
+    FileDialog {
+        options: FileDialog.DontUseNativeDialog
+        popupType: Popup.Item
+        id: settingsImportDialog
+        title: suiteBackend.uiText("BTN_IMPORT_SETTINGS")
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["JSON (*.json)"]
+        onAccepted: suiteBackend.importSettings(selectedFile.toString())
     }
 
     Dialog {
