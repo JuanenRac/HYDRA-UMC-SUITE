@@ -210,13 +210,13 @@ class SuiteController(QObject):
         self._state_pending = None  # a change that waited belongs to the server that was active
         self._state_timer.stop()
         self.active_connection_changed.emit(conn_id)
+        self.active_metrics_changed.emit({})  # the processor and temperature of the previous server are not this one's
         conn = self.connections.get(conn_id)
         if conn is not None:
             self.active_state_changed.emit(conn.state)
             self.active_status_changed.emit("connected" if conn.is_connected else "connecting")
         else:
             self.active_state_changed.emit(HydraState())
-            self.active_metrics_changed.emit({})
             self.active_status_changed.emit("disconnected")
 
     @property

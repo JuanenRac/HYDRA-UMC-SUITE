@@ -413,6 +413,37 @@ async def cameras_and_panels():
     check("security panel: a change is told", len(told), 1)
 
 
+async def admin_of_one_server():
+    qs.save_config = lambda updates: True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    first, second = connection("10.0.0.6"), connection("10.0.0.7")
+    controller.connections = {"a": first, "b": second}
+    controller.set_active("a")
+    await asyncio.sleep(0.05)
+    bridge._totp_recovery, bridge._users_rows = ["code"], [{"name": "first"}]
+    bridge._admin_server_info = {"hostname": "first"}
+    metrics = []
+    controller.active_metrics_changed.connect(metrics.append)
+
+    async def late_logs(lines):
+        controller.set_active("b")
+        return 200, {"lines": ["secret of the first server"]}
+
+    async def late_clients():
+        return 200, {"clients": [{"ip": "first"}]}
+
+    controller.set_active("b")
+    check("admin: nothing of the previous server stays, recovery codes included", (bridge._totp_recovery, bridge._users_rows, bridge._admin_server_info), ([], [], {}))
+    check("server changed: the measurements of the previous one are emptied", metrics[-1:], [{}])
+    controller.set_active("a")
+    await asyncio.sleep(0.05)
+    first.fetch_admin_logs = late_logs
+    bridge._admin_logs_all_lines = []
+    await bridge._refresh_admin_logs()
+    check("admin: an answer that arrives after the change is dropped", bridge._admin_logs_all_lines, [])
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -466,6 +497,7 @@ with loop:
     loop.run_until_complete(accounts_and_servers())
     loop.run_until_complete(works_and_moves())
     loop.run_until_complete(cameras_and_panels())
+    loop.run_until_complete(admin_of_one_server())
     bridge_checks()
 settings_check()
 config_checks()

@@ -29,6 +29,7 @@
 - A camera that is moving is told to stop even if its button disappears or the press is cancelled; the stop goes where the move went and is tried again if it fails, and a camera message no longer rebuilds the cards.
 - The security panel is only refreshed when what it shows changed, so what is being typed is no longer put back with every reading.
 - The per-model safety limits keep their field while it is typed in, instead of losing it after the first key.
+- The administration screens are emptied when the server changes and drop the answers that arrive late, so one server's users, logs, security options or recovery codes are never shown as another's; the processor and temperature of the previous server are emptied too.
 
 ### Changed
 

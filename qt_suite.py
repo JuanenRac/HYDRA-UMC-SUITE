@@ -731,6 +731,7 @@ class SuiteQtBridge(QObject):
         self._security_error = ""
         self._planning: dict[str, object] = {}
         self._security_warning = ""
+        controller.active_connection_changed.connect(self._on_admin_connection_changed)
         controller.active_connection_changed.connect(lambda _cid: asyncio.ensure_future(self._refresh_admin_server()))
         controller.connection_login_changed.connect(lambda _cid, _ok, _detail: asyncio.ensure_future(self._refresh_admin_server()))
         asyncio.ensure_future(self._refresh_admin_server())
@@ -2288,6 +2289,8 @@ class SuiteQtBridge(QObject):
         try:
             query = self._audit_query()
             result, read = await conn.fetch_audit(verify=verify, **query)
+            if conn is not self._controller.active_connection:
+                return
             if read is None:
                 self._audit_rows = []
                 self._audit_chain = []
@@ -2468,6 +2471,8 @@ class SuiteQtBridge(QObject):
         self.securityChanged.emit()
         try:
             result = await conn.fetch_users()
+            if conn is not self._controller.active_connection:
+                return
             if not result.ok:
                 self._users_rows = []
                 self._users_error = users_panel.failure_text(result.status, result.code, result.detail)
@@ -2587,6 +2592,8 @@ class SuiteQtBridge(QObject):
         if self._totp_step in ("enrolling", "recovery"):
             return
         status, body, retry = await conn.totp_call("GET", "/api/totp/status")
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         parsed = totp_panel.parse_status(body) if status == 200 else None
         if parsed is None:
             self._totp_step = "unsupported" if status == 404 else "off"
@@ -2859,6 +2866,8 @@ class SuiteQtBridge(QObject):
             self._supervisorChanged.emit()
             return
         result = await conn.fetch_system_supervisor()
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None or result[0] != 200 or not isinstance(result[1], dict):
             self._supervisor_status = _("MSG_SUPERVISOR_UNREACHABLE")
             self._supervisor_live = _("LBL_SUPERVISOR_STALE")
@@ -2942,6 +2951,8 @@ class SuiteQtBridge(QObject):
             return
         try:
             result = await conn.fetch_ecosystem_health()
+            if conn is not self._controller.active_connection:
+                return
             problem = ecosystem_health.status_for(result)
             if not problem:
                 self._eco_health = ecosystem_health.parse_health(result[1])  # type: ignore[index]
@@ -5382,6 +5393,8 @@ class SuiteQtBridge(QObject):
             return
         clients = await conn.fetch_connection_clients()
         events = await conn.fetch_connection_events(30)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         problem = connection_history.status_for(clients) or connection_history.status_for(events)
         self._connection_status_text = problem
         if problem:
@@ -5411,6 +5424,8 @@ class SuiteQtBridge(QObject):
             self.changed.emit()
             return
         result = await conn.fetch_admin_clients()
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._admin_clients_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.changed.emit()
@@ -5508,6 +5523,8 @@ class SuiteQtBridge(QObject):
             self.adminLogsChanged.emit()
             return
         result = await conn.fetch_admin_logs(_ADMIN_LOGS_LINES)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._admin_logs_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.adminLogsChanged.emit()
@@ -5576,6 +5593,8 @@ class SuiteQtBridge(QObject):
             self.changed.emit()
             return
         result = await conn.fetch_admin_server_config()
+        if conn is not self._controller.active_connection:
+            return
         if result is None:
             self._admin_server_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.changed.emit()
@@ -5590,29 +5609,71 @@ class SuiteQtBridge(QObject):
         pending = body.get("pendingPort")
         self._admin_server_pending_port_text = str(pending if pending is not None else self._admin_server_current_port or "")
         self._security_state = server_security.parse_state(body)
-        await self._refresh_hub_gate(conn)
-        await self._refresh_planner_identity(conn)
-        await self._refresh_ops_proposals(conn)
-        await self._refresh_hil_bridge(conn)
-        await self._refresh_droid_estop(conn)
-        await self._refresh_ros2_security(conn)
-        await self._refresh_service_identity(conn)
+        for step in (
+            self._refresh_hub_gate, self._refresh_planner_identity, self._refresh_ops_proposals, self._refresh_hil_bridge,
+            self._refresh_droid_estop, self._refresh_ros2_security, self._refresh_service_identity,
+        ):
+            await step(conn)
+            if self._admin_server_changed(conn):
+                return
         try:
             self._watch_notices = watch_notice.parse_devices(await conn.fetch_watch_release_notice())
         except Exception:  # a server without the route, or a stand-in connection of a check
             self._watch_notices = None
+        if self._admin_server_changed(conn):
+            return
         self._detection_hef = detection_hef.parse_state(body)
         self._live_activity = live_activity.parse_state(body)
         await self._refresh_tool_arms(conn)
         await self._refresh_developer_nodes(conn, False)
+        if self._admin_server_changed(conn):
+            return
         if self._twin_watching and self._twin_task is None:
             self._restart_twin_feed()
 
         info_result = await conn.fetch_hydra_info()
+        if self._admin_server_changed(conn):
+            return
         if info_result is not None:
             info_status, info_body = info_result
             if info_status == 200 and isinstance(info_body, dict):
                 self._admin_server_info = info_body
+        self.changed.emit()
+
+    def _admin_server_changed(self, conn) -> bool:
+        """True when another server was chosen while this one was being read: what it left behind is cleared and the new one read again."""
+        if conn is self._controller.active_connection:
+            return False
+        self._clear_admin_data()
+        asyncio.ensure_future(self._refresh_admin_server())
+        return True
+
+    def _clear_admin_data(self) -> None:
+        """Everything the administration screens hold about one server, recovery codes included."""
+        self._admin_clients, self._admin_logs_all_lines = [], []
+        self._admin_logs_cleared_anchor, self._admin_logs_cleared_at_empty = None, False
+        self._connection_clients, self._connection_events, self._connection_status_text = [], [], ""
+        self._admin_server_info, self._admin_server_current_port, self._admin_server_pending_port_text = {}, None, ""
+        self._admin_server_status_text = ""
+        self._security_state = None
+        self._security_message = self._security_error = self._security_warning = ""
+        self._hub_gate = self._planner_identity = self._hil_bridge = self._droid_estop = None
+        self._ros2_security = self._ops_proposals = self._service_identity = None
+        self._watch_notices = self._detection_hef = self._live_activity = None
+        self._tool_arms = self._developer_nodes = None
+        self._hub_gate_message = self._planner_identity_message = self._hil_bridge_message = self._droid_estop_message = ""
+        self._ros2_security_message = self._ops_proposals_message = self._service_identity_message = ""
+        self._detection_hef_message = self._live_activity_message = ""
+        self._audit_rows, self._audit_chain, self._audit_message, self._audit_error = [], [], "", ""
+        self._users_rows, self._users_message, self._users_error = [], "", ""
+        self._totp_step, self._totp_key, self._totp_recovery, self._totp_error, self._totp_message = "none", "", [], "", ""
+        self._totp_qr = {"tooLong": False, "path": "", "size": 0, "modules": []}
+
+    def _on_admin_connection_changed(self, _conn_id: str) -> None:
+        self._clear_admin_data()
+        self.securityChanged.emit()
+        self.adminSwitchesChanged.emit()
+        self.adminLogsChanged.emit()
         self.changed.emit()
 
     # -- Switch of the connector hub gate (administrators) -----------------------------
@@ -6801,6 +6862,8 @@ class SuiteQtBridge(QObject):
         self._security_error = ""
         self._security_warning = ""
         result = await conn.put_admin_server_config(patch)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._security_error = _("MSG_ADMIN_LOAD_ERROR")
         else:
