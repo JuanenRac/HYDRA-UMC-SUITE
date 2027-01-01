@@ -45,6 +45,8 @@
 - A reservation made by this program is renewed on every screen, and putting a robot in safe mode no longer waits for a reservation on its way.
 - Every security warning of the server is shown, not just one.
 - An untouched audit line with very small numbers is no longer reported as changed.
+- A damaged telemetry point or robot group number no longer stops a screen, and the log kept while the program is open is bounded (`log_max_entries`, 5000 by default).
+- A tool changer file with wrong types is refused, and a file that cannot be read or written says so.
 
 ### Changed
 

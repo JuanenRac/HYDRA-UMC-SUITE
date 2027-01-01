@@ -782,6 +782,22 @@ async def reservations_and_audit():
           '{"small":0.00001,"tiny":1e-7,"whole":2,"big":1e+21,"list":[0.5,0,100]}')
 
 
+def damaged_data():
+    from hydra_suite import swarm
+    from hydra_suite.panel_logic import atc_tools
+
+    check("swarm: a number that is not one is left out", swarm.combined_ids({"id": 1, "combinedWith": ["--5", "2", None]}), [2])
+    check("telemetry: a damaged point is left out", [p["value"] for p in qs._telemetry_points([{"value": None}, "x", {"value": "3", "timestamp": 1}, {"value": float("nan")}], "timestamp")], [3.0])
+    bad = [{"type": "revolver", "tools": None}, {"type": "revolver", "revolverSlots": "abc"}, {"type": "x"}, {"type": "revolver", "tools": [{"slot": "1"}]}]
+    check("atc: a file with wrong types is refused", [atc_tools.valid_atc_config(data) for data in bad], [False] * 4)
+    check("atc: the default and a saved one are accepted", atc_tools.valid_atc_config(atc_tools._default_atc_config()), True)
+    bridge = qs.SuiteQtBridge(SuiteController())
+    bridge._log_max_entries = 100
+    for number in range(500):
+        bridge._on_log_record("INFO", "x", str(number))
+    check("log: the list is bounded and keeps the last line", (len(bridge._all_log_entries) <= 100, bridge._all_log_entries[-1].message), (True, "499"))
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -805,6 +821,7 @@ with loop:
     bridge_checks()
     step_moves()
     settings_copies()
+    damaged_data()
 settings_check()
 config_checks()
 ages_and_pings()

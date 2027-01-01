@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import math
 import json
 import os
 import random
@@ -118,6 +119,7 @@ from hydra_suite.panel_logic.atc_tools import (
     TABLE_FIELDS as _ATC_TABLE_FIELDS,
     TABLE_RANGE_MM as _ATC_TABLE_RANGE_MM,
     URTC_TOOLS,
+    valid_atc_config,
     _default_atc_config,
     _default_pos,
 )
@@ -331,6 +333,27 @@ JOG_STEP_OPTIONS = (0.1, 1.0, 5.0, 10.0, 22.5, 25.0, 45.0, 50.0, 90.0, 100.0)
 JOG_MAX_SWING_DEG = 20.0
 JOG_REACH_TOLERANCE_MM = 0.5
 
+def _log_limit(config: object) -> int:
+    """How many lines of the log are kept while the program is open (`log_max_entries` in the configuration file)."""
+    value = config.get("log_max_entries") if isinstance(config, dict) else None
+    return value if type(value) is int and 100 <= value <= 200_000 else 5000
+
+
+def _telemetry_points(body: list, time_key: str) -> list[dict]:
+    """The points of an answer that hold a finite value and time; one damaged point must not blank the screen."""
+    kept: list[dict] = []
+    for point in body:
+        if not isinstance(point, dict):
+            continue
+        try:
+            value, when = float(point.get("value")), float(point.get(time_key, 0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(value) and math.isfinite(when):
+            kept.append({**point, "value": value, time_key: when})
+    return kept
+
+
 class SuiteQtBridge(QObject):
     """Thin, UI-only bridge - real domain state stays on SuiteController
     (exposed to QML separately, unchanged, as context property
@@ -480,6 +503,7 @@ class SuiteQtBridge(QObject):
         self._log_level_filter: str | None = None
         self._log_search_filter = ""
         self._all_log_entries: list[_LogEntry] = []
+        self._log_max_entries = _log_limit(load_config())
         self._displayed_log_entries: list[_LogEntry] = []
         handler = logging_handler.install()
         handler.emitter.record_logged.connect(self._on_log_record)
@@ -1504,6 +1528,10 @@ class SuiteQtBridge(QObject):
     def _on_log_record(self, level: str, logger_name: str, message: str) -> None:
         entry = _LogEntry(level, logger_name, message)
         self._all_log_entries.append(entry)
+        if len(self._all_log_entries) > self._log_max_entries:
+            # Dropped in blocks, so a long run does not move the whole list at every line.
+            del self._all_log_entries[: len(self._all_log_entries) - self._log_max_entries * 9 // 10]
+            self._displayed_log_entries = [e for e in self._all_log_entries[:-1] if self._entry_matches_filters(e)]
         if self._entry_matches_filters(entry):
             self._displayed_log_entries.append(entry)
             self._logsChanged.emit()
@@ -7658,13 +7686,13 @@ class SuiteQtBridge(QObject):
             self.ecosystemChanged.emit()
             return
 
+        body = _telemetry_points(body, "bucketStart" if is_aggregate else "timestamp")
         self._tel_status_text = "" if body else _("MSG_TELEMETRY_NO_DATA")
         if is_aggregate:
             self._render_telemetry_bar_chart(body)
-            self._update_telemetry_stats([float(b.get("value", 0)) for b in body])
         else:
             self._render_telemetry_line_chart(body)
-            self._update_telemetry_stats([float(p.get("value", 0)) for p in body])
+        self._update_telemetry_stats([point["value"] for point in body])
         self.ecosystemChanged.emit()
 
     def _render_empty_telemetry_chart(self) -> None:
@@ -9100,8 +9128,14 @@ class SuiteQtBridge(QObject):
         local_path = QUrl(path).toLocalFile() or path
         if not local_path:
             return
-        with open(local_path, "w", encoding="utf-8") as f:
-            json.dump(self._atc_config(), f, indent=2)
+        try:
+            with open(local_path, "w", encoding="utf-8") as f:
+                json.dump(self._atc_config(), f, indent=2)
+        except OSError as exc:
+            self._atc_load_error = str(exc)
+        else:
+            self._atc_load_error = ""
+        self.changed.emit()
 
     @Property(str, notify=atcChanged)
     def atcLoadError(self) -> str:
@@ -9127,11 +9161,11 @@ class SuiteQtBridge(QObject):
         try:
             with open(local_path, encoding="utf-8") as f:
                 data = json.load(f)
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             self._atc_load_error = str(exc)
             self.changed.emit()
             return
-        if not isinstance(data, dict) or "type" not in data:
+        if not valid_atc_config(data):
             self._atc_load_error = _("MSG_ATC_INVALID_CONFIG")
             self.changed.emit()
             return

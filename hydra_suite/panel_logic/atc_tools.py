@@ -64,6 +64,34 @@ def _default_pos() -> dict[str, float]:
     return {f: 0.0 for f in JOINT_FIELDS + TABLE_FIELDS}
 
 
+def valid_atc_config(data: object) -> bool:
+    """Whether a file holds a tool changer this screen and the server can use: types and limits, not just a `type`."""
+
+    def number(value: object, low: float, high: float) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+    def position(value: object) -> bool:
+        if value is None:
+            return True
+        return isinstance(value, dict) and all(number(item, TABLE_RANGE_MM[0], TABLE_RANGE_MM[1]) for item in value.values())
+
+    if not isinstance(data, dict) or data.get("type") not in ("vertical_panel", "horizontal_panel", "revolver"):
+        return False
+    if "panelGrid" in data and data["panelGrid"] not in PANEL_GRIDS:
+        return False
+    if "revolverSlots" in data and not (type(data["revolverSlots"]) is int and 1 <= data["revolverSlots"] <= 64):
+        return False
+    tools = data.get("tools", [])
+    if not isinstance(tools, list) or len(tools) > 64:
+        return False
+    for entry in tools:
+        if not isinstance(entry, dict) or type(entry.get("slot")) is not int or not 0 <= entry["slot"] < 64:
+            return False
+        if entry.get("tool", "None") not in URTC_TOOLS or not position(entry.get("pos")):
+            return False
+    return position(data.get("revolverPos"))
+
+
 def _default_atc_config() -> dict[str, Any]:
     return {
         "type": "vertical_panel",
