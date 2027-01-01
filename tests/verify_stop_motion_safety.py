@@ -369,6 +369,50 @@ async def works_and_moves():
     check("latch: keeping it on is not", bridge.safetyConfirmation(False, "", True), {})
 
 
+async def cameras_and_panels():
+    qs.save_config = lambda updates: True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = connection("10.0.0.5")
+    controller.connections = {"a": conn}
+    controller.set_active("a")
+    moves, answers = [], []
+
+    async def send_ptz(camera_id, host, username, password, pan, tilt, zoom):
+        moves.append((host, pan))
+        await asyncio.sleep(0.01)
+        return answers.pop(0) if answers else (200, {"ok": True})
+
+    conn.send_ptz = send_ptz
+
+    class Camera:
+        ip_host, ip_username, ip_password = "cam", "u", "p"
+
+    bridge._current_camera = lambda camera_id: Camera()
+    qs.PTZ_STOP_RETRY_S = 0.01
+    bridge.sendCameraPtz(3, 60, 0, 0)
+    bridge._current_camera = lambda camera_id: None  # the list changed while the button was held
+    answers.extend([(200, {"ok": True}), (500, {"error": "busy"})])
+    bridge.stopCameraPtz(3)
+    await asyncio.sleep(0.2)
+    check("camera: the stop goes where the move went, in order, and is retried", moves, [("cam", 60), ("cam", 0), ("cam", 0)])
+    check("camera: and no error stays once it was accepted", bridge.cameraPtzErrors, {})
+    bridge.stopCameraPtz(3)
+    await asyncio.sleep(0.05)
+    check("camera: nothing is sent to a camera that was not moving", len(moves), 3)
+
+    told = []
+    bridge.securityChanged.connect(lambda: told.append(1))
+    bridge.changed.emit()
+    told.clear()
+    bridge.changed.emit()
+    bridge.changed.emit()
+    check("security panel: an unchanged state does not put back what is typed", len(told), 0)
+    bridge._security_error = "x"
+    bridge.changed.emit()
+    check("security panel: a change is told", len(told), 1)
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -421,6 +465,7 @@ with loop:
     loop.run_until_complete(stop_paths())
     loop.run_until_complete(accounts_and_servers())
     loop.run_until_complete(works_and_moves())
+    loop.run_until_complete(cameras_and_panels())
     bridge_checks()
 settings_check()
 config_checks()

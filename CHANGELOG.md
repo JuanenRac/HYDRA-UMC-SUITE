@@ -26,6 +26,9 @@
 - Going to a recorded point that turns a joint more than 30 degrees (`go_to_point_confirm_deg`) asks first and says how far and which robots move.
 - Confirming a preview only acts on the robot the preview was shown for.
 - Turning the latch of the global stop off asks first.
+- A camera that is moving is told to stop even if its button disappears or the press is cancelled; the stop goes where the move went and is tried again if it fails, and a camera message no longer rebuilds the cards.
+- The security panel is only refreshed when what it shows changed, so what is being typed is no longer put back with every reading.
+- The per-model safety limits keep their field while it is typed in, instead of losing it after the first key.
 
 ### Changed
 

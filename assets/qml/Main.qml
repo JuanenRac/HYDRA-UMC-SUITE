@@ -7256,14 +7256,19 @@ ApplicationWindow {
                             required property var modelData
                             text: modelData.label
                             Layout.fillWidth: true
-                            onPressed: suiteBackend.sendCameraPtz(camCard.modelData.id, modelData.pan, modelData.tilt, modelData.zoom)
-                            onReleased: suiteBackend.sendCameraPtz(camCard.modelData.id, 0, 0, 0)
+                            property int heldCamera: -1
+                            onPressed: { heldCamera = camCard.modelData.id; suiteBackend.sendCameraPtz(heldCamera, modelData.pan, modelData.tilt, modelData.zoom) }
+                            onReleased: suiteBackend.stopCameraPtz(heldCamera)
+                            onCanceled: suiteBackend.stopCameraPtz(heldCamera)
+                            onVisibleChanged: if (!visible && heldCamera >= 0) suiteBackend.stopCameraPtz(heldCamera)
+                            Component.onDestruction: if (heldCamera >= 0) suiteBackend.stopCameraPtz(heldCamera)
                         }
                     }
                 }
                 Text {
-                    visible: ptzToggleBtn.checked && camCard.modelData.ptzError.length > 0
-                    text: camCard.modelData.ptzError
+                    readonly property string message: suiteBackend.cameraPtzErrors[String(camCard.modelData.id)] || ""
+                    visible: ptzToggleBtn.checked && message.length > 0
+                    text: message
                     color: "#ef4444"
                     font.pixelSize: window.fs(8)
                     wrapMode: Text.WordWrap
@@ -9328,15 +9333,17 @@ ApplicationWindow {
                                 }
                             }
                             Repeater {
-                                model: safetyBody.form.rows ? safetyBody.form.rows : []
+                                // by index: a keystroke changes the data of a row, never the list of rows on screen
+                                model: safetyBody.form.rows ? safetyBody.form.rows.length : 0
                                 delegate: RowLayout {
                                     id: modelRow
-                                    required property var modelData
                                     required property int index
+                                    readonly property var modelData: safetyBody.form.rows[index] || ({ model: "", maxAmount: "", maxAbsolute: "", bedMaxC: "" })
                                     Layout.fillWidth: true
                                     spacing: 6
                                     Text { text: modelRow.modelData.model; color: window.textPrimary; font.family: "Cascadia Mono"; Layout.preferredWidth: 150; elide: Text.ElideRight }
                                     TextField { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_MSTEP");
+                                        objectName: "safetyRowAmount" + modelRow.index
                                         text: modelRow.modelData.maxAmount
                                         placeholderText: suiteBackend.uiText("LBL_SAFETY_INHERIT")
                                         onTextEdited: safetyBody.editRow(modelRow.index, { maxAmount: text })
@@ -9380,6 +9387,7 @@ ApplicationWindow {
                                     background: Rectangle { radius: 8; color: window.panelAlt; border.width: 1; border.color: window.panelBorder }
                                 }
                                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_ADDMODEL");
+                                    objectName: "safetyAddModelButton"
                                     text: suiteBackend.uiText("BTN_SAFETY_ADD_MODEL")
                                     onClicked: {
                                         var name = newModelField.text.trim()

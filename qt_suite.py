@@ -200,6 +200,8 @@ _SETTINGS_PANELS = frozenset({"xy_table", "rack", "pick_and_place", "kinematic_b
 _RELOAD_POLL_S = 2.0
 #: Going to a recorded point that turns a joint more than this is asked about first (key `go_to_point_confirm_deg`).
 GO_TO_POINT_CONFIRM_DEG = 30.0
+PTZ_STOP_ATTEMPTS = 3
+PTZ_STOP_RETRY_S = 0.5
 _RELOAD_POLL_TRIES = 8
 _ACCESS_POLL_MS = 10000
 #: A reservation of this program is renewed when it has less than this left.
@@ -399,6 +401,7 @@ class SuiteQtBridge(QObject):
     # firing it that often would re-evaluate all of them for no reason.
     _camerasChanged = Signal()
     # The camera cards (their configuration, discovery and state): a state tick of the server and every edit of a card announce this one, and `changed` forwards to it.
+    ptzErrorChanged = Signal()  # apart from the cards: a new message must not rebuild the button being held
     cameraCardsChanged = Signal()
     # Same real reasoning as _camerasChanged above - a live 3D render can
     # update every real joint tick.
@@ -432,7 +435,8 @@ class SuiteQtBridge(QObject):
         self.changed.connect(self.testerChanged)
         self.changed.connect(self.kbsChanged)
         self.changed.connect(self.overviewChanged)
-        self.changed.connect(self.securityChanged)
+        self._security_shown = ""
+        self.changed.connect(self._security_sync)
         self.changed.connect(self.ecosystemChanged)
         self.changed.connect(self.adminLogsChanged)
         self.changed.connect(self.catalogChanged)
@@ -831,6 +835,8 @@ class SuiteQtBridge(QObject):
         self._camera_usb_devices: dict[int, list[dict]] = {}
         self._camera_discovery_status: dict[int, tuple[str, str]] = {}
         self._camera_ptz_error: dict[int, str] = {}
+        self._ptz_moving: dict[int, tuple] = {}  # the cameras told to move: where the stop has to go
+        self._ptz_tasks: dict[int, asyncio.Task] = {}
         self._camera_recording_ids: set[int] = set()
         self._camera_capture_error: str = ""
         controller.active_state_changed.connect(self._on_cameras_state_changed)
@@ -1031,6 +1037,20 @@ class SuiteQtBridge(QObject):
 
     def _nav_signature(self) -> tuple:
         return (self._active_key, self.navIsAdmin, self._classic_menu, tuple(self._nav_closed or ()), self._last_settings_tab, current_language())
+
+    def _security_sync(self) -> None:
+        """A new state from the server tells the security panel only when something it shows is different, so that what
+        is being typed there is not put back with every reading."""
+        meta = self.metaObject()
+        names = []
+        for index in range(meta.propertyCount()):
+            prop = meta.property(index)
+            if prop.hasNotifySignal() and bytes(prop.notifySignal().name()) == b"securityChanged":
+                names.append(prop.name())
+        shown = repr([self.property(name) for name in names])
+        if shown != self._security_shown:
+            self._security_shown = shown
+            self.securityChanged.emit()
 
     def _nav_sync(self) -> None:
         signature = self._nav_signature()
@@ -8986,7 +9006,6 @@ class SuiteQtBridge(QObject):
                 "usbDevices": self._camera_usb_devices.get(camera.id, []),
                 "discoveryStatusText": disc_text,
                 "discoveryStatusColor": disc_color,
-                "ptzError": self._camera_ptz_error.get(camera.id, ""),
             })
         return result
 
@@ -9233,26 +9252,54 @@ class SuiteQtBridge(QObject):
 
     @Slot(int, int, int, int)
     def sendCameraPtz(self, camera_id: int, pan: int, tilt: int, zoom: int) -> None:
-        asyncio.ensure_future(self._run_ptz(camera_id, pan, tilt, zoom))
-
-    async def _run_ptz(self, camera_id: int, pan: int, tilt: int, zoom: int) -> None:
+        """A move (0, 0, 0 stops). The camera keeps moving until it is told to stop, so the program remembers which one it set moving."""
+        if not (pan or tilt or zoom):
+            self.stopCameraPtz(camera_id)
+            return
         camera = self._current_camera(camera_id)
         conn = self._controller.active_connection
         if camera is None or conn is None or not camera.ip_host:
             return
-        result = await conn.send_ptz(camera_id, camera.ip_host, camera.ip_username, camera.ip_password, pan, tilt, zoom)
-        if result is None:
-            self._camera_ptz_error[camera_id] = _("MSG_PTZ_FAILED")
-            self.cameraCardsChanged.emit()
-            return
-        status, body = result
-        if status == 200 and isinstance(body, dict) and body.get("ok") is True:
-            self._camera_ptz_error.pop(camera_id, None)
-            self.cameraCardsChanged.emit()
-            return
-        error = body.get("error") if isinstance(body, dict) else None
-        self._camera_ptz_error[camera_id] = str(error) if error else _("MSG_PTZ_FAILED")
-        self.cameraCardsChanged.emit()
+        target = (conn, camera.ip_host, camera.ip_username, camera.ip_password)
+        self._ptz_moving[camera_id] = target
+        self._queue_ptz(camera_id, target, pan, tilt, zoom, 1)
+
+    @Slot(int)
+    def stopCameraPtz(self, camera_id: int) -> None:
+        """Stops a camera this program set moving, on the server and address it was moved through, trying again if it fails."""
+        target = self._ptz_moving.pop(camera_id, None)
+        if target is not None:
+            self._queue_ptz(camera_id, target, 0, 0, 0, PTZ_STOP_ATTEMPTS)
+
+    def _queue_ptz(self, camera_id: int, target: tuple, pan: int, tilt: int, zoom: int, attempts: int) -> None:
+        previous = self._ptz_tasks.get(camera_id)
+        self._ptz_tasks[camera_id] = asyncio.ensure_future(self._run_ptz(previous, camera_id, target, pan, tilt, zoom, attempts))
+
+    async def _run_ptz(self, previous, camera_id: int, target: tuple, pan: int, tilt: int, zoom: int, attempts: int) -> None:
+        if previous is not None:
+            await asyncio.wait([previous])  # in order: a stop never overtakes the move it ends
+        conn, host, username, password = target
+        message = ""
+        for attempt in range(attempts):
+            result = await conn.send_ptz(camera_id, host, username, password, pan, tilt, zoom)
+            if result is not None and result[0] == 200 and isinstance(result[1], dict) and result[1].get("ok") is True:
+                message = ""
+                break
+            body = result[1] if result is not None else None
+            error = body.get("error") if isinstance(body, dict) else None
+            message = str(error) if error else _("MSG_PTZ_FAILED")
+            if attempt + 1 < attempts:
+                await asyncio.sleep(PTZ_STOP_RETRY_S)
+        if message != self._camera_ptz_error.get(camera_id, ""):
+            if message:
+                self._camera_ptz_error[camera_id] = message
+            else:
+                self._camera_ptz_error.pop(camera_id, None)
+            self.ptzErrorChanged.emit()
+
+    @Property("QVariantMap", notify=ptzErrorChanged)
+    def cameraPtzErrors(self) -> dict:
+        return {str(camera_id): message for camera_id, message in self._camera_ptz_error.items()}
 
     async def _poll_camera_status(self) -> None:
         conn = self._controller.active_connection
