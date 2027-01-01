@@ -58,7 +58,7 @@ check("TLS needs both paths and trims them", (sec.tls_patch(True, "", "/k"), sec
 check("the Bluetooth request", (sec.ble_patch("state", True), sec.ble_patch("nope", True)), ({"ble": {"mode": "state", "requireEncryption": True}}, None))
 check("only the warnings of the screen are said", (sec.known_warning(["something_new"]), sec.known_warning("info_auth_off"), sec.known_warning(None)), ("", "", ""))
 check("the sign-in warning", sec.known_warning(["info_auth_off"]), _("SECURITY_INFO_OFF_WARNING"))
-check("the Bluetooth warning wins when both come", sec.known_warning(["info_auth_off", "ble_commands_unencrypted"]), _("SECURITY_BLE_UNENCRYPTED_WARNING"))
+check("every warning is said, one per line", sec.known_warning(["info_auth_off", "ble_commands_unencrypted"]).split("\n"), [_("SECURITY_INFO_OFF_WARNING"), _("SECURITY_BLE_UNENCRYPTED_WARNING")])
 
 view = sec.view(state)
 check("the view for the screen", (view["available"], view["aiValue"], view["aiLocked"], view["infoLocked"], view["tlsFingerprint"], view["bleMode"], view["bleEncryptionLocked"]), (True, "admin", False, True, "AA:BB", "commands", True))

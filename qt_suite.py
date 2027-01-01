@@ -2021,7 +2021,7 @@ class SuiteQtBridge(QObject):
     def disableSelectedRobot(self) -> None:
         conn, robot_id = self._access_target()
         if conn is not None and robot_id is not None:
-            asyncio.ensure_future(self._run_access(_("ACCESS_WHAT_DISABLE"), lambda: conn.set_robot_enabled(robot_id, False)))
+            asyncio.ensure_future(self._run_access(_("ACCESS_WHAT_DISABLE"), lambda: conn.set_robot_enabled(robot_id, False), urgent=True))
 
     @Slot()
     def enableSelectedRobot(self) -> None:
@@ -2047,9 +2047,10 @@ class SuiteQtBridge(QObject):
             "canToggle": conn is not None and robot_id is not None and conn.login_ok is True and standing in ("free", "mine"),
         }
 
-    async def _run_access(self, label: str, action) -> None:
-        """Runs one reservation or arming request, says why when the server refused it, and refreshes."""
-        if self._access_busy:
+    async def _run_access(self, label: str, action, urgent: bool = False) -> None:
+        """Runs one reservation or arming request, says why when the server refused it, and refreshes. An `urgent`
+        one (putting a robot in safe mode) does not wait for the one before it."""
+        if self._access_busy and not urgent:
             return
         self._access_busy = True
         self.changed.emit()

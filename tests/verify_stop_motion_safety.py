@@ -11,6 +11,7 @@ import asyncio
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, ".")
@@ -744,6 +745,43 @@ async def reception_and_closing():
     check("twin: a twin that started again is followed", state["source"], "real")
 
 
+async def reservations_and_audit():
+    conn = connection("10.0.0.16")
+    now = time.time() * 1000
+
+    async def claim(method, path, **kwargs):
+        conn.sent.append((method, path, kwargs.get("json"), None))
+        return httpx.Response(200, json={"success": True, "expiresAt": now + (60_000 if len(conn.sent) == 1 else 600_000)})
+
+    conn._http = claim
+    await conn.claim_robot(1)
+    await conn.renew_held_claims()
+    await conn.renew_held_claims()
+    check("reservation: one about to end is renewed once, without any screen", [s[1] for s in conn.sent], ["/api/robot/1/claim"] * 2)
+    await conn.release_robot(1)
+    check("reservation: a released one is not kept", conn.held_claims, {})
+
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    ran = []
+
+    async def action():
+        ran.append(True)
+        return client_module.AccessResult(True, 200, "")
+
+    async def nothing(poll=False):
+        return None
+
+    bridge._refresh_access = nothing
+    bridge._access_busy = True
+    await bridge._run_access("x", action, urgent=True)
+    check("safe mode: it does not wait for a reservation on its way", ran, [True])
+
+    written = {"small": 0.00001, "tiny": 1e-7, "whole": 2.0, "big": 1e21, "list": [0.5, -0.0, 100.0]}
+    check("audit: numbers are written as the server writes them", access._server_json(written),
+          '{"small":0.00001,"tiny":1e-7,"whole":2,"big":1e+21,"list":[0.5,0,100]}')
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -763,6 +801,7 @@ with loop:
     loop.run_until_complete(flash_plan())
     loop.run_until_complete(pinned_servers())
     loop.run_until_complete(reception_and_closing())
+    loop.run_until_complete(reservations_and_audit())
     bridge_checks()
     step_moves()
     settings_copies()

@@ -1160,9 +1160,42 @@ class ChainCheck:
 def hash_of_line(raw: dict) -> str:
     """The SHA-256 the server wrote for a line: of the line without `hash`, as compact JSON in the order it was written."""
     import hashlib
+
+    return hashlib.sha256(_server_json(raw).encode("utf-8")).hexdigest()
+
+
+def _server_number(value: float) -> str:
+    """A number as the server (JavaScript) writes it: 0.00001 and not 1e-05, 1 and not 1.0, 1e-7 and not 1e-07."""
+    import decimal
+
+    if value != value or value in (float("inf"), float("-inf")):
+        return "null"
+    if value == 0:
+        return "0"
+    sign, digit_tuple, exponent = decimal.Decimal(repr(value)).as_tuple()
+    digits = "".join(map(str, digit_tuple)).rstrip("0")
+    point = len(digit_tuple) + exponent  # where the decimal point falls, counted from the first digit
+    minus = "-" if sign else ""
+    if len(digits) <= point <= 21:
+        return minus + digits + "0" * (point - len(digits))
+    if 0 < point <= 21:
+        return f"{minus}{digits[:point]}.{digits[point:]}"
+    if -6 < point <= 0:
+        return f"{minus}0.{'0' * -point}{digits}"
+    rest = f".{digits[1:]}" if len(digits) > 1 else ""
+    return f"{minus}{digits[0]}{rest}e{point - 1:+d}"
+
+
+def _server_json(value: object) -> str:
     import json
 
-    return hashlib.sha256(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    if isinstance(value, float):
+        return _server_number(value)
+    if isinstance(value, dict):
+        return "{" + ",".join(f"{json.dumps(str(k), ensure_ascii=False)}:{_server_json(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, (list, tuple)):
+        return "[" + ",".join(_server_json(v) for v in value) + "]"
+    return json.dumps(value, ensure_ascii=False)
 
 
 def check_chain(entries: list[AuditEntry]) -> ChainCheck:

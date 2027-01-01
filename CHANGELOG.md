@@ -42,6 +42,9 @@
 - Closing waits for a STOP on its way, asks first while robots are playing, and signs out on the server (also when a server is removed or its account changes).
 - The live state of the twin no longer stays frozen when the twin starts again.
 - The program no longer ends at start on a computer that also has PyQt5 installed.
+- A reservation made by this program is renewed on every screen, and putting a robot in safe mode no longer waits for a reservation on its way.
+- Every security warning of the server is shown, not just one.
+- An untouched audit line with very small numbers is no longer reported as changed.
 
 ### Changed
 

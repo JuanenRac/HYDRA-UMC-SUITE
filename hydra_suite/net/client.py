@@ -319,6 +319,8 @@ async def _read_json_body(resp: "httpx.Response") -> "httpx.Response":
     return resp
 
 
+#: A reservation of this program is renewed when it has less than this left.
+CLAIM_RENEW_BELOW_S = 90
 #: How long signing out may keep the closing of a connection waiting.
 LOGOUT_TIMEOUT_S = 2.0
 
@@ -406,6 +408,8 @@ class HydraConnection(QObject):
         # is armed - refreshed by refresh_access(), never guessed.
         self.safety = access.SafetyState()
         self.claims: list[access.ClaimEntry] = []
+        #: The reservations this program made and keeps: {robot: when it ends, in ms since the epoch}.
+        self.held_claims: dict[int, float] = {}
         self.jog_armed_until: dict[int, float | None] = {}
         # The revision last seen of each robot (If-Match on the writes) and when the server last pushed the
         # reservations (time.monotonic()), so the poll of GET /api/claims can rest while the pushes arrive.
@@ -1705,10 +1709,16 @@ class HydraConnection(QObject):
         if reason:
             body["reason"] = reason
         conditional = None if (unconditional or force) else (robot_id, "claim")
-        return await self._access_request("POST", f"/api/robot/{robot_id}/claim", body, conditional)
+        result = await self._access_request("POST", f"/api/robot/{robot_id}/claim", body, conditional)
+        if result.ok and result.expires_at is not None:
+            self.held_claims[robot_id] = result.expires_at
+        elif not result.ok and result.status:
+            self.held_claims.pop(robot_id, None)
+        return result
 
     async def release_robot(self, robot_id: int, reason: str = "") -> AccessResult:
         """POST /api/robot/:id/release."""
+        self.held_claims.pop(robot_id, None)
         return await self._access_request("POST", f"/api/robot/{robot_id}/release", {"reason": reason} if reason else {}, (robot_id, "release"))
 
     async def arm_jog(self, robot_id: int, armed: bool, ttl_ms: int | None = None) -> AccessResult:
@@ -2020,8 +2030,19 @@ class HydraConnection(QObject):
         except (httpx.HTTPError, ValueError):
             return None
 
+    async def renew_held_claims(self) -> None:
+        """Renews what this program reserved and is about to end, whatever screen is open."""
+        for robot_id, expires_at in list(self.held_claims.items()):
+            left = (expires_at - time.time() * 1000) / 1000
+            taken = any(c.robot_id == robot_id and c.controller_id not in (None, access.get_controller_id()) for c in self.claims)
+            if left <= 0 or taken:
+                self.held_claims.pop(robot_id, None)
+            elif left <= CLAIM_RENEW_BELOW_S:
+                await self.claim_robot(robot_id, unconditional=True)
+
     async def _metrics_loop(self) -> None:
         while not self._closing:
+            await self.renew_held_claims()
             data = await self.fetch_system_metrics()
             if data is not None:
                 self.metrics_changed.emit(data)
@@ -2326,6 +2347,7 @@ class HydraConnection(QObject):
 
     async def disconnect(self) -> None:
         self._closing = True
+        self.held_claims.clear()
         refresh_token, self._refresh_token = self._refresh_token, None
         await self.logout(refresh_token)
         if self._ws is not None:

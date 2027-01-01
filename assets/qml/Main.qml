@@ -1459,7 +1459,6 @@ ApplicationWindow {
                         Button {
                             objectName: "safeModeDisableButton"
                             visible: suiteBackend.selectedRobotSafeMode.canDisable === true
-                            enabled: !suiteBackend.accessBusy
                             text: suiteBackend.uiText("COMMON_DISABLE")
                             ToolTip.visible: hovered
                             ToolTip.text: suiteBackend.uiText("ACCESS_DISABLE_HINT")
