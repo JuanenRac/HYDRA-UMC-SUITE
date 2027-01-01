@@ -29,7 +29,7 @@ PLANES = ("top", "side", "front")
 ORBIT = "orbit"
 
 _FALLBACK: dict[str, Any] = {
-    "previewBeforePlayByDefault": False,
+    "previewBeforePlayByDefault": True,
     "maxJointStepDeg": 90,
     "jointLimitToleranceDeg": 0.5,
     "listedIssues": 12,

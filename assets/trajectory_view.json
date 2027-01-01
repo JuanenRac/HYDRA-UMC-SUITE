@@ -1,5 +1,5 @@
 {
-  "previewBeforePlayByDefault": false,
+  "previewBeforePlayByDefault": true,
   "maxJointStepDeg": 90,
   "jointLimitToleranceDeg": 0.5,
   "listedIssues": 12,

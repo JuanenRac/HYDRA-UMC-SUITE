@@ -131,7 +131,7 @@ far = trajectory_view.move_point(parol, start, (9000.0, 9000.0, 9000.0), 5.0)
 check("a position out of reach is refused and says how far it stays", (far[0], far[1], far[2] > 5.0), (None, "unreachable", True))
 check("a model with no kinematics here is refused", trajectory_view.move_point("Generic (6-DOF)", start, (1.0, 2.0, 3.0), 5.0)[1], "no_kinematics")
 check("a position that is not a number is refused", trajectory_view.move_point(parol, start, (float("nan"), 0.0, 0.0), 5.0)[1], "invalid")
-check("the preview before Play is off by default", trajectory_view.SETTINGS["previewBeforePlayByDefault"], False)
+check("the preview before Play is on by default", trajectory_view.SETTINGS["previewBeforePlayByDefault"], True)
 
 # ---- update_check.py ----------------------------------------------------------------------------------------
 
@@ -228,7 +228,10 @@ def bridge_checks() -> None:
         timer.stop()
     extras = bridge.extras
 
-    check("the switches are off until switched on", (extras.swarmEnabled, extras.combinedModeEnabled, extras.previewEnabled, extras.updatesEnabled), (False, False, False, False))
+    check("the switches are off until switched on", (extras.swarmEnabled, extras.combinedModeEnabled, extras.updatesEnabled), (False, False, False))
+    check("the check before Play is on with no saved choice", extras.previewEnabled, True)
+    extras.setPreviewEnabled(False)
+    check("a saved choice to turn it off is respected at the next start", qs.SuiteQtBridge(controller).extras.previewEnabled, False)
     check("nothing is listed while the swarm view is off", (extras.swarmRows, extras.swarmSummary), ([], ""))
     extras.setSwarmEnabled(True)
     extras.setPreviewEnabled(True)
