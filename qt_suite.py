@@ -5303,7 +5303,7 @@ class SuiteQtBridge(QObject):
     def importWork(self, name: str) -> None:
         asyncio.ensure_future(self._import_work(name))
 
-    async def _import_work(self, name: str, scale: float | None = None, accept_jumps: bool = False) -> None:
+    async def _import_work(self, name: str, scale: float | None = None, accept_jumps: bool = False, accept_wrist: bool = False) -> None:
         conn, robot = self._controller.active_connection, self._selected_robot()
         if conn is None or robot is None or not name:
             return
@@ -5362,11 +5362,23 @@ class SuiteQtBridge(QObject):
                 self.workScaleOffered.emit(_("TITLE_WORK_SCALE"), _(key, file=name, model=model, percent=f"{fit.scale * 100:.0f}", remaining=fit.remaining), _("BTN_WORK_SCALE"))
             return
         imported = solved["points"]
+        # A point whose wrist had to be cut short turns the tool another way than the Work says: asked about first.
+        turned = solved["turned"]
+        if turned and not accept_wrist:
+            listed = ", ".join(str(n) for n, _deg in turned[:12]) + (f" (+{len(turned) - 12})" if len(turned) > 12 else "")
+            self._drop_loaded_work()
+            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "wrist": True}
+            self.workScaleOffered.emit(
+                _("TITLE_WORK_WRIST"),
+                _("MSG_WORK_WRIST", file=name, model=model, count=len(turned), worst=f"{max(d for _n, d in turned):.0f}", points=listed),
+                _("BTN_WORK_JUMP"),
+            )
+            return
         # A step that swings a joint a long way is asked about whether or not the preview before Play is on.
         swinging = reach.jumps(imported, solved["solved"], here if len(here) == len(JOINT_NAMES) else None, trajectory_view.MAX_STEP_DEG)
         if swinging and not accept_jumps:
             listed = ", ".join(str(n) for n in swinging[:12]) + (f" (+{len(swinging) - 12})" if len(swinging) > 12 else "")
-            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "jumps": True}
+            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "jumps": True, "wrist": accept_wrist}
             self.workScaleOffered.emit(
                 _("TITLE_WORK_JUMP"),
                 _("MSG_WORK_JUMP", file=name, model=model, count=len(swinging), limit=f"{trajectory_view.MAX_STEP_DEG:g}", points=listed),
@@ -5407,6 +5419,7 @@ class SuiteQtBridge(QObject):
         points: list[dict[str, object]] = []
         residuals: list[tuple[dict[str, object], float]] = []
         solved_at: set[int] = set()
+        turned: list[tuple[object, float]] = []
         # Each point is solved from the one before it, the first one from where the arm is.
         seed = (here["j1"], here["j2"], here["j3"]) if here and all(j in here for j in ("j1", "j2", "j3")) else None
         for entry in entries:
@@ -5418,8 +5431,11 @@ class SuiteQtBridge(QObject):
             seed = (joints["j1"], joints["j2"], joints["j3"])
             residuals.append((entry, residual))
             solved_at.add(len(points))
+            twist = reach.wrist_error(entry["pose"], joints)  # type: ignore[arg-type]
+            if twist > reach.WRIST_TOLERANCE_DEG:
+                turned.append((entry["number"], twist))
             points.append({name: float(value) for name, value in joints.items()})
-        return {"points": points, "residuals": residuals, "solved": solved_at}
+        return {"points": points, "residuals": residuals, "solved": solved_at, "turned": turned}
 
     @Slot()
     def applyWorkScale(self) -> None:
@@ -5427,7 +5443,7 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         if pending is None or robot is None or robot.id != pending["robot"]:
             return
-        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"]), bool(pending.get("jumps"))))
+        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"]), bool(pending.get("jumps")), bool(pending.get("wrist"))))
 
     # -- Trajectory --------------------------------------------------------
 

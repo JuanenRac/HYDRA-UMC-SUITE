@@ -361,6 +361,25 @@ async def works_and_moves():
     await bridge._import_work("broken.json")
     check("work: points recorded by hand stay", len(bridge._trajectory_points), 1)
 
+    # A point whose wrist does not fit the model is said and asked about before it is loaded.
+    offers = []
+    bridge.workScaleOffered.connect(lambda title, body, label: offers.append(title))
+    conn.state.active_controller.robot_by_id("1").raw["model"] = "Parol6 (6-DOF)"
+    x, y, z = reach.forward("Parol6 (6-DOF)", 0.0, -20.0, 20.0)
+
+    async def turned_wrist(folder, name):
+        return (200, [{"x": x, "y": y, "z": z, "a": 170, "b": 0, "c": 0}])
+
+    conn.fetch_work_file = turned_wrist
+    bridge._drop_loaded_work()
+    await bridge._import_work("wrist.json")
+    check("work: a wrist cut short is asked about, not loaded", (offers, bridge._work_loaded), ([i18n._("TITLE_WORK_WRIST")], ""))
+    await bridge._import_work("wrist.json", 1.0, True, True)
+    check("work: and loaded once accepted", bridge._work_loaded, "wrist.json")
+    conn.state.active_controller.robot_by_id("1").raw.pop("model", None)
+    bridge._drop_loaded_work()
+    conn.fetch_work_file = fetch
+
     # Going to a point that is far is asked about first, with the size of the move.
     bridge._trajectory_points = [{**{f"j{i}": 0.0 for i in range(1, 7)}, "j2": 90.0, "_time": ""}]
     sent.clear()

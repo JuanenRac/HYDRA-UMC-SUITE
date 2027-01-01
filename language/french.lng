@@ -3220,3 +3220,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE n'a pas pu démarrer
 MSG_LOAD_FAILURE=L'interface n'a pas pu être chargée. Le détail est dans {path}
 BTN_SAVE_CSV=Enregistrer en CSV
 TIP_UI_TE_CSV=Enregistre dans un fichier les points de la dernière requête.
+TITLE_WORK_WRIST=Orientation de l'outil tronquée
+MSG_WORK_WRIST={file} : {count} points demandent au poignet de {model} des angles hors plage (jusqu'à {worst}°) : {points}. Le charger avec les angles tronqués ?

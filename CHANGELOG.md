@@ -57,6 +57,7 @@
 - The telemetry on screen can be saved as CSV, and the audit filter knows the types the server writes today.
 - Texts no longer speak of a browser, and in Chinese the stop of the droids no longer reads as the stop of the robot arms.
 - Documentation matches the program again (window size, mesh source default, languages, bench plan of the tester).
+- Loading a work whose wrist angles do not fit the model says which points would turn the tool another way and asks first.
 
 ### Changed
 

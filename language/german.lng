@@ -3220,3 +3220,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE konnte nicht starten
 MSG_LOAD_FAILURE=Die Oberfläche konnte nicht geladen werden. Einzelheiten in {path}
 BTN_SAVE_CSV=Als CSV speichern
 TIP_UI_TE_CSV=Speichert die Punkte der letzten Abfrage in eine Datei.
+TITLE_WORK_WRIST=Werkzeugausrichtung beschnitten
+MSG_WORK_WRIST={file}: {count} Punkte verlangen vom Handgelenk des {model} Winkel außerhalb seines Bereichs (bis {worst}°): {points}. Mit beschnittenen Winkeln laden?

@@ -3219,3 +3219,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE 无法启动
 MSG_LOAD_FAILURE=无法加载界面。详细信息见 {path}
 BTN_SAVE_CSV=保存为 CSV
 TIP_UI_TE_CSV=将上次查询的数据点保存到文件。
+TITLE_WORK_WRIST=工具姿态被截断
+MSG_WORK_WRIST={file}: {count} 个点要求 {model} 的手腕超出范围的角度（最大 {worst}°）: {points}。按截断后的角度加载？

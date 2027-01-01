@@ -3219,3 +3219,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE could not start
 MSG_LOAD_FAILURE=The interface could not be loaded. The details are in {path}
 BTN_SAVE_CSV=Save as CSV
 TIP_UI_TE_CSV=Saves the points of the last query to a file.
+TITLE_WORK_WRIST=Tool orientation cut short
+MSG_WORK_WRIST={file}: {count} points ask the wrist of {model} for angles outside its range (up to {worst}°): {points}. Load it with the angles cut short?

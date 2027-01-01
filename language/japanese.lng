@@ -3219,3 +3219,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE を起動できませんでした
 MSG_LOAD_FAILURE=画面を読み込めませんでした。詳細は {path} にあります
 BTN_SAVE_CSV=CSV で保存
 TIP_UI_TE_CSV=直近の問い合わせの点をファイルに保存します。
+TITLE_WORK_WRIST=ツールの向きが制限されます
+MSG_WORK_WRIST={file}: {count} 個の点が {model} の手首に可動範囲外の角度を求めています（最大 {worst}°）: {points}。角度を制限して読み込みますか？

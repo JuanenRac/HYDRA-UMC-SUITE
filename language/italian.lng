@@ -3220,3 +3220,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE non è riuscita ad avviarsi
 MSG_LOAD_FAILURE=Impossibile caricare l'interfaccia. I dettagli sono in {path}
 BTN_SAVE_CSV=Salva in CSV
 TIP_UI_TE_CSV=Salva in un file i punti dell'ultima interrogazione.
+TITLE_WORK_WRIST=Orientamento dell'utensile limitato
+MSG_WORK_WRIST={file}: {count} punti chiedono al polso di {model} angoli fuori intervallo (fino a {worst}°): {points}. Caricarlo con gli angoli limitati?

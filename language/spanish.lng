@@ -3220,3 +3220,5 @@ TITLE_LOAD_FAILURE=HYDRA-UMC SUITE no ha podido arrancar
 MSG_LOAD_FAILURE=No se ha podido cargar la interfaz. El detalle está en {path}
 BTN_SAVE_CSV=Guardar en CSV
 TIP_UI_TE_CSV=Guarda en un fichero los puntos de la última consulta.
+TITLE_WORK_WRIST=Orientación de la herramienta recortada
+MSG_WORK_WRIST={file}: {count} puntos piden a la muñeca de {model} ángulos fuera de su rango (hasta {worst}°): {points}. ¿Cargarlo con los ángulos recortados?
