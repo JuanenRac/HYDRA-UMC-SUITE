@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **The position of a 6-axis arm is the one of its 3D model** (the sign of Y was mirrored), and a point is solved with the same rule as HYDRA-UMC-STUDIO, starting from the posture the arm is in.
+- **A jog sends where the tool ends up,** so the stored position follows the joints (a server that reads it is needed for that).
+- **Importing a Work asks first when a solved point would swing a joint far from the one before.**
+- **Adding a safety row that raises a limit asks for confirmation** like raising an existing one.
+
+### Changed
+
+- **Check imported Works and recorded points of 6-axis arms made before this version:** their Y now means the side the 3D model shows. Try them at low speed with the robot clear.
+
 ## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
 
 ### Fixed

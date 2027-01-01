@@ -72,7 +72,7 @@ from hydra_suite.can_ota import (
 from hydra_suite.credentials import CredentialStore, keyring_backend
 from hydra_suite.diagnostics import build_bundle
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, CONFIG_FILE_PATH, _, current_language, load_config, save_config
-from hydra_suite import firmware_signature, reach
+from hydra_suite import firmware_signature, reach, trajectory_view
 from hydra_suite.net import tls_pin
 from hydra_suite import i18n as i18n_module
 from hydra_suite.joint_limits import joint_range_deg
@@ -4854,7 +4854,7 @@ class SuiteQtBridge(QObject):
         # override, debounced, is safe here.
         self._controller.send_robot_command(
             robot.id, "jog",
-            {"axis": "x", "amount": 0, "target": "robot", "joints": new_joints},
+            reach.jog_params(robot.model, new_joints),
             local_mutate,
             debounce_ms=50,
         )
@@ -5032,7 +5032,7 @@ class SuiteQtBridge(QObject):
     def importWork(self, name: str) -> None:
         asyncio.ensure_future(self._import_work(name))
 
-    async def _import_work(self, name: str, scale: float | None = None) -> None:
+    async def _import_work(self, name: str, scale: float | None = None, accept_jumps: bool = False) -> None:
         conn, robot = self._controller.active_connection, self._selected_robot()
         if conn is None or robot is None or not name:
             return
@@ -5056,7 +5056,8 @@ class SuiteQtBridge(QObject):
         loop = asyncio.get_running_loop()
         tolerance = reach.tolerance_from_config(load_config())  # 5 mm unless hydra_suite_config.json says otherwise
         factor = 1.0 if scale is None else scale
-        solved = await loop.run_in_executor(None, self._solve_work_entries, model, entries, factor, tolerance)
+        here = {joint: float(value) for joint, value in (robot.joints or {}).items() if joint in JOINT_NAMES}
+        solved = await loop.run_in_executor(None, self._solve_work_entries, model, entries, factor, tolerance, here)
         over = [(e["number"], mm) for e, mm in solved["residuals"] if mm > tolerance]
         if over and scale is None:
             # Points the arm cannot reach: the Work is refused as a whole, with those points and how far they are, and
@@ -5072,12 +5073,23 @@ class SuiteQtBridge(QObject):
                 self.workScaleOffered.emit(_("TITLE_WORK_SCALE"), _(key, file=name, model=model, percent=f"{fit.scale * 100:.0f}", remaining=fit.remaining), _("BTN_WORK_SCALE"))
             return
         imported = solved["points"]
+        # A step that swings a joint a long way is asked about whether or not the preview before Play is on.
+        swinging = reach.jumps(imported, solved["solved"], here if len(here) == len(JOINT_NAMES) else None, trajectory_view.MAX_STEP_DEG)
+        if swinging and not accept_jumps:
+            listed = ", ".join(str(n) for n in swinging[:12]) + (f" (+{len(swinging) - 12})" if len(swinging) > 12 else "")
+            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "jumps": True}
+            self.workScaleOffered.emit(
+                _("TITLE_WORK_JUMP"),
+                _("MSG_WORK_JUMP", file=name, model=model, count=len(swinging), limit=f"{trajectory_view.MAX_STEP_DEG:g}", points=listed),
+                _("BTN_WORK_JUMP"),
+            )
+            return
         migrated = reading.migrated  # portable points (no motionType) solved into joints of this model
         for point in imported:
             point["_time"] = time.strftime("%H:%M:%S")
         self._trajectory_points = imported
         self._trajectoryChanged.emit()
-        if scale is not None:
+        if factor != 1.0:
             self._set_notice(_("MSG_WORK_SCALED", file=name, percent=f"{scale * 100:.0f}", imported=len(imported)), "info")
         elif skipped:
             self._set_notice(_("MSG_WORK_IMPORT_PARTIAL", imported=len(imported), skipped=skipped), "info")
@@ -5086,20 +5098,24 @@ class SuiteQtBridge(QObject):
             self._set_notice(_("MSG_WORK_MIGRATED", file=name, model=model, count=migrated), "info")
 
     @staticmethod
-    def _solve_work_entries(model: str, entries: list[dict[str, object]], factor: float, tolerance: float) -> dict:
+    def _solve_work_entries(model: str, entries: list[dict[str, object]], factor: float, tolerance: float, here: dict[str, float] | None = None) -> dict:
         """Turns the entries of a Work into points of this robot (runs off the interface thread)."""
         points: list[dict[str, object]] = []
         residuals: list[tuple[dict[str, object], float]] = []
-        seed = None
+        solved_at: set[int] = set()
+        # Each point is solved from the one before it, the first one from where the arm is.
+        seed = (here["j1"], here["j2"], here["j3"]) if here and all(j in here for j in ("j1", "j2", "j3")) else None
         for entry in entries:
             if "joints" in entry:
                 points.append(dict(entry["joints"]))  # type: ignore[arg-type]
+                seed = (float(points[-1]["j1"]), float(points[-1]["j2"]), float(points[-1]["j3"]))  # type: ignore[arg-type]
                 continue
             joints, residual = reach.solve_pose(model, reach.scaled(entry["pose"], factor), seed)  # type: ignore[arg-type]
             seed = (joints["j1"], joints["j2"], joints["j3"])
             residuals.append((entry, residual))
+            solved_at.add(len(points))
             points.append({name: float(value) for name, value in joints.items()})
-        return {"points": points, "residuals": residuals}
+        return {"points": points, "residuals": residuals, "solved": solved_at}
 
     @Slot()
     def applyWorkScale(self) -> None:
@@ -5107,7 +5123,7 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         if pending is None or robot is None or robot.id != pending["robot"]:
             return
-        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"])))
+        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"]), bool(pending.get("jumps"))))
 
     # -- Trajectory --------------------------------------------------------
 
@@ -5147,7 +5163,7 @@ class SuiteQtBridge(QObject):
                 r.set_joint(name, value)
 
         self._controller.send_robot_command(
-            robot.id, "jog", {"axis": "x", "amount": 0, "target": "robot", "joints": joints}, local_mutate
+            robot.id, "jog", reach.jog_params(robot.model, joints), local_mutate
         )
         self.changed.emit()
 

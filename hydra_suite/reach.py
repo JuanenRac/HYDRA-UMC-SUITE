@@ -5,8 +5,10 @@
 #
 # Where the tool of each model can be, and what a Work asks of it, with no Qt and no network:
 #   - the position of the tool of a model from its first three joints, in the frame HYDRA-UMC STUDIO uses for the
-#     points of a Work (millimetres, Z up, the origin on the base at the height STUDIO calibrates for the model)
-#   - the inverse of that: the joints closest to a position, and how far from it (in millimetres) they leave the tool
+#     points of a Work (millimetres, Z up, x = scene x and y = minus scene z, the origin on the base at the height
+#     STUDIO calibrates for the model), read from the chain itself
+#   - the inverse of that: among the postures that reach a position, the one that moves the joints least from the
+#     posture given, and how far from the position (in millimetres) it leaves the tool
 #   - a portable Work point (joints of the generic two-link arm, or a Cartesian pose) read as a pose
 #   - the largest factor, about the base, at which every point of a Work fits within a tolerance
 # The chains are the ones of render/kinematics.py (the same as STUDIO's, which a test of each program pins to the official
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Iterable
 
 import numpy as np
 
@@ -33,8 +36,8 @@ SCALE_STEP = 0.05
 
 #: Calibrated by STUDIO for these models (the height of the tool at its own home pose, in mm).
 _Z_OFFSET_MM = {"Parol6 (6-DOF)": 334.0, "AR3 (6-DOF)": 541.0, "AR4 (6-DOF)": 177.0, "Faze4 (6-DOF)": 597.0}
-#: Models whose position in STUDIO is a radius and a height (the base angle is j1 itself).
-_CYLINDRICAL = {
+#: Models whose height is measured from their home pose (the others: from the pose with every joint at zero).
+_HOME_HEIGHT = {
     "Parol6 (6-DOF)", "UR3e (6-DOF)", "UR5e (6-DOF)", "UR10e (6-DOF)", "UR16e (6-DOF)", "UR20 (6-DOF)",
     "xArm6 (6-DOF)", "Lite 6 (6-DOF)", "Gen3 Lite (6-DOF)", "Gen2 (6-DOF)", "PiPER (6-DOF)",
 }
@@ -87,7 +90,6 @@ class _Rig:
     fixed: list[np.ndarray]  # translation @ rpy of each of the first three joints
     axes: list[tuple[float, float, float]]
     tail: np.ndarray  # the rest of the chain with every joint at zero (4x4)
-    cylindrical: bool
     z_offset_mm: float
     ranges: list[tuple[float, float]]
 
@@ -124,12 +126,12 @@ def _build(model: str) -> _Rig | None:
         tail = np.eye(4)
         for s in chain[3:]:
             tail = tail @ K.translation(s.pos) @ K.rpy_matrix(s.rpy)
-        rig = _Rig(root, fixed, axes, tail, model in _CYLINDRICAL, 0.0, [joint_range_deg(model, j) for j in ("j1", "j2", "j3")])
+        rig = _Rig(root, fixed, axes, tail, 0.0, [joint_range_deg(model, j) for j in ("j1", "j2", "j3")])
         if model in _Z_OFFSET_MM:
             rig.z_offset_mm = _Z_OFFSET_MM[model]
         else:
             home = K.ROBOT_REGISTRY[model].home_pose_deg
-            at = (home.get("j1", 0.0), home.get("j2", 0.0), home.get("j3", 0.0)) if rig.cylindrical else (0.0, 0.0, 0.0)
+            at = (home.get("j1", 0.0), home.get("j2", 0.0), home.get("j3", 0.0)) if model in _HOME_HEIGHT else (0.0, 0.0, 0.0)
             rig.z_offset_mm = float(_world_position(rig, np.array([at]))[0][1] * 1000.0)
         return rig
     except Exception:
@@ -153,11 +155,7 @@ def _world_position(rig: _Rig, joints_deg: np.ndarray) -> np.ndarray:
 
 def _cartesian_batch(rig: _Rig, joints_deg: np.ndarray) -> np.ndarray:
     p = _world_position(rig, joints_deg)
-    if rig.cylindrical:
-        radius = np.hypot(p[:, 0], p[:, 2]) * 1000.0
-        angle = np.radians(joints_deg[:, 0])
-        return np.stack([radius * np.cos(angle), radius * np.sin(angle), p[:, 1] * 1000.0 - rig.z_offset_mm], axis=1)
-    return np.stack([p[:, 0] * 1000.0, p[:, 2] * 1000.0, p[:, 1] * 1000.0 - rig.z_offset_mm], axis=1)
+    return np.stack([p[:, 0] * 1000.0, -p[:, 2] * 1000.0, p[:, 1] * 1000.0 - rig.z_offset_mm], axis=1)
 
 
 #: The models whose reach can be worked out here (every model of the registry but the generic one).
@@ -167,6 +165,37 @@ def supported_models() -> list[str]:
 
 def is_supported(model: str | None) -> bool:
     return bool(model) and _rig(model) is not None
+
+
+def position_param(model: str | None, joints: dict) -> dict[str, float] | None:
+    """`position` of a jog that carries joints: where the tool is with them, so the server does not keep the old one.
+    None for a model with no kinematics here."""
+    if not model or not is_supported(model):
+        return None
+    x, y, z = forward(model, float(joints["j1"]), float(joints["j2"]), float(joints["j3"]))
+    return {"x": round(x, 3), "y": round(y, 3), "z": round(z, 3)}
+
+
+def jog_params(model: str | None, joints: dict) -> dict:
+    """The parameters of a move of the joints alone (an amount of 0), with the position that goes with them."""
+    params: dict = {"axis": "x", "amount": 0, "target": "robot", "joints": joints}
+    position = position_param(model, joints)
+    if position is not None:
+        params["position"] = position
+    return params
+
+
+def jumps(points: list[dict], solved: set[int], before: dict | None, max_step_deg: float) -> list[int]:
+    """The numbers (from 1) of the solved points that swing a joint more than `max_step_deg` from the point before them
+    (the first one from `before`, where the arm is). Points made of the robot's own joints are not judged."""
+    found: list[int] = []
+    previous = before
+    for index, point in enumerate(points):
+        if index in solved and previous is not None:
+            if any(abs(float(point[name]) - float(previous.get(name, point[name]))) > max_step_deg for name in ("j1", "j2", "j3", "j4", "j5", "j6")):
+                found.append(index + 1)
+        previous = point
+    return found
 
 
 def forward(model: str, j1: float, j2: float, j3: float) -> tuple[float, float, float]:
@@ -181,7 +210,7 @@ def _grid(model: str, rig: _Rig) -> tuple[np.ndarray, np.ndarray]:
     if model not in _GRIDS:
         axes = []
         for lo, hi in rig.ranges:
-            count = max(5, min(48, int(round((hi - lo) / 9.0)) + 1))
+            count = max(5, min(19, int(round((hi - lo) / 20.0)) + 1))
             axes.append(np.linspace(lo, hi, count))
         mesh = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
         _GRIDS[model] = (mesh, _cartesian_batch(rig, mesh))
@@ -194,56 +223,103 @@ class Solution:
     residual_mm: float
 
 
+#: A posture this close to the target (mm) reaches it.
+_REACHED_MM = 0.01
+
+
+def _fit_angle(value: float, lo: float, hi: float) -> float:
+    """The angle a whole number of turns from `value` inside [lo, hi], or `value` clamped when none fits."""
+    if lo <= value <= hi:
+        return value
+    shifted = value - 360.0 * math.floor((value - (lo + hi) / 2.0) / 360.0 + 0.5)
+    return shifted if lo <= shifted <= hi else min(hi, max(lo, value))
+
+
+def _descend(rig: _Rig, start: np.ndarray, goal: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, float]:
+    """Damped least squares from one posture; every step stays inside the limits."""
+    q = np.clip(start, lo, hi)
+    error = goal - _cartesian_batch(rig, q[None, :])[0]
+    miss = float(np.linalg.norm(error))
+    damping = 1.0
+    stalled = 0
+    for _ in range(60):
+        if miss <= 1e-4:
+            break
+        probes = np.repeat(q[None, :], 4, axis=0)
+        for k in range(3):
+            probes[k + 1, k] += 0.01
+        at = _cartesian_batch(rig, probes)
+        jac = ((at[1:] - at[0]) / 0.01).T  # d position / d joint, per degree
+        delta = np.linalg.solve(jac.T @ jac + (damping**2) * np.eye(3), jac.T @ error)
+        biggest = float(np.max(np.abs(delta)))
+        if biggest > 10.0:
+            delta *= 10.0 / biggest
+        moved = np.clip(q + delta, lo, hi)
+        moved_error = goal - _cartesian_batch(rig, moved[None, :])[0]
+        moved_miss = float(np.linalg.norm(moved_error))
+        if moved_miss < miss:
+            gain = miss - moved_miss
+            q, error, miss = moved, moved_error, moved_miss
+            damping = max(0.01, damping / 3.0)
+            stalled = stalled + 1 if gain < 1e-3 else 0
+            if gain < 1e-6 or stalled >= 3:
+                break
+        else:
+            damping *= 4.0
+            if damping > 1e4:
+                break
+    return q, miss
+
+
+def _swing(q: np.ndarray, seed: np.ndarray) -> float:
+    return float(np.max(np.abs(q - seed)))
+
+
 def inverse(model: str, target: tuple[float, float, float], seed: tuple[float, float, float] | None = None) -> Solution:
-    """The joints j1..j3 closest to a position (inside the range of the model) and how far the tool stays from it."""
+    """The joints j1..j3 that put the tool at a position moving least from `seed` (the home pose when there is none),
+    inside the range of the model, and how far the tool stays from it. Out of reach: the closest posture."""
     rig = _rig(model)
     if rig is None:
         raise ValueError(f"no kinematics for {model}")
     goal = np.array(target, dtype=np.float64)
     lo = np.array([r[0] for r in rig.ranges])
     hi = np.array([r[1] for r in rig.ranges])
+    if seed is None:
+        home = K.ROBOT_REGISTRY[model].home_pose_deg
+        seed = (home.get("j1", 0.0), home.get("j2", 0.0), home.get("j3", 0.0))
+    origin = np.array([_fit_angle(float(v), *rig.ranges[i]) for i, v in enumerate(seed)])
+
+    def solution(q: np.ndarray, miss: float) -> Solution:
+        return Solution((float(q[0]), float(q[1]), float(q[2])), float(miss))
+
+    first = _descend(rig, origin, goal, lo, hi)
+    if first[1] < _REACHED_MM and _swing(first[0], origin) <= 20.0:
+        return solution(*first)
+
     mesh, positions = _grid(model, rig)
+    order = np.argsort(np.linalg.norm(positions - goal, axis=1), kind="stable")
     starts: list[np.ndarray] = []
-    if seed is not None:
-        starts.append(np.clip(np.array(seed, dtype=np.float64), lo, hi))
-    distance = np.linalg.norm(positions - goal, axis=1)
-    for index in np.argsort(distance)[:5]:
-        starts.append(mesh[index].copy())
-    best = (math.inf, starts[0])
-    for start in starts:
-        q = start.copy()
-        previous = math.inf
-        stalled = 0
-        for _ in range(30):
-            probes = np.repeat(q[None, :], 4, axis=0)
-            for k in range(3):
-                probes[k + 1, k] += 0.5
-            at = _cartesian_batch(rig, probes)
-            p = at[0]
-            error = goal - p
-            norm = float(np.linalg.norm(error))
-            if norm < 1e-3:
-                break
-            stalled = stalled + 1 if previous - norm < 1e-3 else 0
-            if stalled >= 3:
-                break
-            previous = norm
-            jac = ((at[1:] - p) / 0.5).T  # d position / d joint, per degree
-            lam = 1e-2 * max(1.0, float(np.linalg.norm(jac)))
-            delta = np.linalg.solve(jac.T @ jac + (lam**2) * np.eye(3), jac.T @ error)
-            biggest = float(np.max(np.abs(delta)))
-            if biggest > 20.0:
-                delta *= 20.0 / biggest
-            moved = np.clip(q + delta, lo, hi)
-            if np.allclose(moved, q, atol=1e-6):
-                break
-            q = moved
-        residual = float(np.linalg.norm(goal - _cartesian_batch(rig, q[None, :])[0]))
-        if residual < best[0]:
-            best = (residual, q)
-        if residual < 1e-2:
-            break
-    return Solution((float(best[1][0]), float(best[1][1]), float(best[1][2])), float(best[0]))
+
+    def take(indices: Iterable[int], count: int) -> None:
+        added = 0
+        for index in indices:
+            if added >= count:
+                return
+            if all(_swing(s, mesh[index]) > 45.0 for s in starts):
+                starts.append(mesh[index])
+                added += 1
+
+    # The postures that land closest to the target, and among those that land near it the ones closest to the seed.
+    take(order, 6)
+    near = order[:400]
+    take(near[np.argsort(np.max(np.abs(mesh[near] - origin), axis=1), kind="stable")], 6)
+    found = [first] + [_descend(rig, s, goal, lo, hi) for s in starts]
+
+    reaching = [f for f in found if f[1] < _REACHED_MM]
+    if reaching:
+        return solution(*min(reaching, key=lambda f: _swing(f[0], origin)))
+    closest = min(f[1] for f in found)
+    return solution(*min((f for f in found if f[1] <= closest + 0.5), key=lambda f: _swing(f[0], origin)))
 
 
 # --- Works ---------------------------------------------------------------------------------------------------------
@@ -335,8 +411,7 @@ def solve_pose(model: str, pose: PortablePoint, seed: tuple[float, float, float]
     solution = inverse(model, (pose.x, pose.y, pose.z), seed)
     joints = {"j1": solution.joints[0], "j2": solution.joints[1], "j3": solution.joints[2]}
     for name, wanted in (("j4", pose.a), ("j5", pose.b), ("j6", pose.c)):
-        lo, hi = joint_range_deg(model, name)
-        joints[name] = min(hi, max(lo, wanted))
+        joints[name] = _fit_angle(wanted, *joint_range_deg(model, name))
     return joints, solution.residual_mm
 
 

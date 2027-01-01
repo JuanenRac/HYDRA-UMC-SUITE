@@ -595,17 +595,17 @@ def lowers_protection(before: dict, after: dict) -> bool:
     for name in ("armTtlSeconds", "auditMotionSeconds", "defaultMaxAmount", "defaultMaxAbsolute", "defaultBedMaxC"):
         if _raised_text(before.get(name, ""), after.get(name, "")):
             return True
+    # Model by model, the limit that applied (its own, or the default when it has none) against the one that will apply:
+    # a new row, or an empty field filled in, can raise a limit as much as editing an old one.
+    was_rows = {model_key(r.get("model", "")): r for r in before.get("rows", []) or []}
     now_rows = {model_key(r.get("model", "")): r for r in after.get("rows", []) or []}
-    for row in before.get("rows", []) or []:
-        key = model_key(row.get("model", ""))
-        fields = ("maxAmount", "maxAbsolute", "bedMaxC")
-        now = now_rows.get(key)
-        if now is None:
-            if any(str(row.get(f, "")).strip() != "" for f in fields):
+    columns = (("maxAmount", "defaultMaxAmount"), ("maxAbsolute", "defaultMaxAbsolute"), ("bedMaxC", "defaultBedMaxC"))
+    for key in {**was_rows, **now_rows}:
+        for column, fallback in columns:
+            had = str(was_rows.get(key, {}).get(column, "")).strip() or before.get(fallback, "")
+            will = str(now_rows.get(key, {}).get(column, "")).strip() or after.get(fallback, "")
+            if _raised_text(had, will):
                 return True
-            continue
-        if any(_raised_text(row.get(f, ""), now.get(f, "")) for f in fields):
-            return True
     return motion_lowers_protection(before.get("motion"), after.get("motion"))
 
 
