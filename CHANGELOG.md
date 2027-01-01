@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **A check of the Qt shell no longer carries a camera password that was really in use:** it is replaced by a made-up one. The old value stays in the history of the repository, so the password must be changed on the camera.
+
 ### Fixed
 
 - **The position of a 6-axis arm is the one of its 3D model** (the sign of Y was mirrored), and a point is solved with the same rule as HYDRA-UMC-STUDIO, starting from the posture the arm is in.

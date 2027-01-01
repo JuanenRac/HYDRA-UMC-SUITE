@@ -839,7 +839,7 @@ def _run() -> None:
     bridge.pickUsbDevice(1, 0)
     assert {c["id"]: c for c in bridge.camerasData}[1]["hardwareSource"] == ("0" if sys.platform == "win32" else "/dev/video0")
 
-    loop.run_until_complete(bridge._run_discover_rtsp(2, cam_conn, "192.168.0.211", 554, "admin", "admin123456"))
+    loop.run_until_complete(bridge._run_discover_rtsp(2, cam_conn, "192.168.0.211", 554, "admin", "ExamplePw12"))
     cam2 = {c["id"]: c for c in bridge.camerasData}[2]
     assert cam2["rtspPath"] == "/21" and cam2["cameraType"] == "IP Vision Camera Main Stream", "a fresh discovery resets to real Main"
 
