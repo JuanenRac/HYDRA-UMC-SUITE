@@ -204,8 +204,13 @@ with tempfile.TemporaryDirectory() as folder:
     bridge._flasher_is_hardware = True
     bridge._flasher_board_state = lambda key: {"firmwareVersion": "0.0.1"}  # a version that can be read: an unreadable one needs the downgrade choice
 
+    from hydra_suite.models import ServerInfo
+    from hydra_suite.net.client import HydraConnection
+
     class _Controller:
-        active_connection = object()
+        # a connection that is never opened: the screens read it after every change
+        active_state = None
+        active_connection = HydraConnection(ServerInfo(host="10.0.0.9", port=3000, username="", password=""))
 
     bridge._controller = _Controller()
 
