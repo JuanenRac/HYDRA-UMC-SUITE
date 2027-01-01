@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import csv
 import logging
 import math
 import json
@@ -791,6 +792,7 @@ class SuiteQtBridge(QObject):
         self._tel_line_points: list[dict[str, float]] = []
         self._tel_bars: list[dict[str, object]] = []
         self._tel_stats: dict[str, str] = {}
+        self._tel_rows: tuple[str, list[dict]] | None = None  # the points on screen, for the CSV
 
         # -- Tier plan of the data lake (administrators) --
         self._plan_state: dict | None = None
@@ -7687,6 +7689,7 @@ class SuiteQtBridge(QObject):
             return
 
         body = _telemetry_points(body, "bucketStart" if is_aggregate else "timestamp")
+        self._tel_rows = ("bucketStart" if is_aggregate else "timestamp", body) if body else None
         self._tel_status_text = "" if body else _("MSG_TELEMETRY_NO_DATA")
         if is_aggregate:
             self._render_telemetry_bar_chart(body)
@@ -7694,6 +7697,28 @@ class SuiteQtBridge(QObject):
             self._render_telemetry_line_chart(body)
         self._update_telemetry_stats([point["value"] for point in body])
         self.ecosystemChanged.emit()
+
+    @Slot(str)
+    def exportTelemetryCsv(self, file_url: str) -> None:
+        """Saves the points of the last answer, as read, to a CSV file."""
+        if not file_url or not self._tel_rows:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        time_key, rows = self._tel_rows
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([time_key, "value"])
+                writer.writerows([f"{row[time_key]:.0f}", row["value"]] for row in rows)
+        except OSError as error:
+            self._tel_status_text = str(error)
+        self.ecosystemChanged.emit()
+
+    @Property(bool, notify=ecosystemChanged)
+    def telemetryCanExport(self) -> bool:
+        return bool(self._tel_rows)
 
     def _render_empty_telemetry_chart(self) -> None:
         self._tel_chart_mode = "empty"

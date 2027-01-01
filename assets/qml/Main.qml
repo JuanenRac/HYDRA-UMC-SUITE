@@ -143,8 +143,15 @@ ApplicationWindow {
         Layout.preferredHeight: 32
         radius: 8
         color: navBtn.active ? "#1a4967" : (area.containsMouse ? window.panelAlt : "transparent")
-        border.width: navBtn.active ? 1 : 0
-        border.color: window.green
+        border.width: navBtn.activeFocus ? 2 : (navBtn.active ? 1 : 0)
+        border.color: navBtn.activeFocus ? window.cyan : window.green
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: navBtn.label
+        Accessible.onPressAction: navBtn.activated()
+        Keys.onReturnPressed: navBtn.activated()
+        Keys.onEnterPressed: navBtn.activated()
+        Keys.onSpacePressed: navBtn.activated()
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 12
@@ -1285,7 +1292,7 @@ ApplicationWindow {
                         Text { text: modelData.hostPort; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.preferredWidth: 172 }
                         Text { text: modelData.robotCount; color: window.muted; font.pixelSize: window.fs(10); Layout.preferredWidth: 72 }
                         Text {
-                            text: modelData.statusText
+                            text: (modelData.statusText === suiteBackend.uiText("STATUS_CONNECTED") ? "● " : (modelData.loginDetail !== "" ? "✕ " : "▲ ")) + modelData.statusText
                             color: modelData.statusText === suiteBackend.uiText("STATUS_CONNECTED") ? window.green
                                 : (modelData.loginDetail !== "" ? "#ee6b80" : window.amber)
                             font.pixelSize: window.fs(10)
@@ -4454,6 +4461,16 @@ ApplicationWindow {
                     text: suiteBackend.telemetryRunning ? "..." : suiteBackend.uiText("BTN_RUN_QUERY")
                     enabled: !suiteBackend.telemetryRunning
                     onClicked: telemetryRoot.runQuery()
+                }
+                Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_TE_CSV"); objectName: "telemetryCsvButton"; text: suiteBackend.uiText("BTN_SAVE_CSV"); enabled: suiteBackend.telemetryCanExport; onClicked: telemetryCsvDialog.open() }
+                FileDialog {
+                    options: FileDialog.DontUseNativeDialog
+                    popupType: Popup.Item
+                    id: telemetryCsvDialog
+                    title: suiteBackend.uiText("BTN_SAVE_CSV")
+                    fileMode: FileDialog.SaveFile
+                    nameFilters: ["CSV (*.csv)"]
+                    onAccepted: suiteBackend.exportTelemetryCsv(selectedFile.toString())
                 }
             }
             Text { text: suiteBackend.telemetryStatusText; color: window.muted; font.pixelSize: window.fs(11) }

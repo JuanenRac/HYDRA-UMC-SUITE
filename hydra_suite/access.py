@@ -1075,6 +1075,11 @@ def table_as_jogs(params: dict) -> list[dict]:
 AUDIT_TYPES = (
     "claim", "force-claim", "release", "force-release", "jog-arm", "safety-limits", "stop-all", "stop-all-release", "robot-enable",
     "robot-motion", "model-submit", "robot-disable", "bridge-command", "job-dispatcher-options", "job-dispatcher-reload", "push-device-registered", "push-device-removed", "remote-policy",
+    "app-update", "assistant-tool-call", "atc-reset", "bridge-options", "connector-hub-gate-settings", "device-token-issued", "device-token-revoked", "droid-estop-switch",
+    "fleet-update", "global-stop-signing-options", "hil-bridge-twin-pass", "human-confirmation", "ingest-scenario", "live-activity-registered", "live-activity-removed",
+    "maintenance-run", "node-hold", "node-release", "operator-pin-reset", "ops-agent-proposal-decision", "orchestrator-options", "proposal-verify", "rate-limits-options",
+    "read-only", "robot-command", "robot-motion-v2", "ros2-bridge-sros2", "self-update", "semantic-planner-settings", "server-restart", "service-identity-options",
+    "settings-motion-held", "update-bundle", "update-guard",
 )
 
 

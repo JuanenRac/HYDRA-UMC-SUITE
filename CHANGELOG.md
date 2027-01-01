@@ -53,6 +53,9 @@
 - If the interface cannot be loaded, a window says so and the reason is written to `hydra_suite_error.log` instead of the program closing without a word.
 - The local build scripts remove only their own output from `dist`, use the same PyInstaller version as the release build, and the `.spec` file includes the images.
 - The Windows installer also speaks Portuguese and Japanese, and a passing build no longer closes the failure notice of another one.
+- The main menu works with the keyboard and screen readers, and each server state has its own sign besides the colour.
+- The telemetry on screen can be saved as CSV, and the audit filter knows the types the server writes today.
+- Texts no longer speak of a browser, and in Chinese the stop of the droids no longer reads as the stop of the robot arms.
 
 ### Changed
 

@@ -807,6 +807,18 @@ def load_failure():
         item.close()
 
 
+def menu_and_csv():
+    folder = Path(tempfile.mkdtemp())
+    bridge = qs.SuiteQtBridge(SuiteController())
+    bridge._tel_rows = ("timestamp", [{"timestamp": 1000.0, "value": 2.5}])
+    bridge.exportTelemetryCsv(str(folder / "t.csv"))
+    check("telemetry: the points on screen are saved as CSV", (folder / "t.csv").read_text(encoding="utf-8").split(), ["timestamp,value", "1000,2.5"])
+    check("audit: the filter knows the types the server writes", {"fleet-update", "robot-command", "node-hold"} <= set(access.AUDIT_TYPES), True)
+    source = (Path(qs.__file__).parent / "assets" / "qml" / "Main.qml").read_text(encoding="utf-8")
+    entry = source[source.index("component NavButton"):source.index("id: stopGuard")]
+    check("menu: every entry takes the keyboard and has a name", all(word in entry for word in ("activeFocusOnTab: true", "Accessible.name", "Keys.onReturnPressed", "Keys.onSpacePressed")), True)
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -832,6 +844,7 @@ with loop:
     settings_copies()
     damaged_data()
     load_failure()
+    menu_and_csv()
 settings_check()
 config_checks()
 ages_and_pings()
