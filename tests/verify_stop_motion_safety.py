@@ -9,6 +9,8 @@
 # =============================================================================
 import asyncio
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -819,6 +821,28 @@ def menu_and_csv():
     check("menu: every entry takes the keyboard and has a name", all(word in entry for word in ("activeFocusOnTab: true", "Accessible.name", "Keys.onReturnPressed", "Keys.onSpacePressed")), True)
 
 
+def sources_check():
+    """What only lives in a script, a workflow or the screen file: read there."""
+    top = Path(qs.__file__).parent
+    read = lambda name: (top / name).read_text(encoding="utf-8")
+    told = subprocess.run([sys.executable, "-c", "import hydra_suite, os; print(os.environ['QT_API'])"], cwd=top,
+                          env={**os.environ, "QT_API": "pyqt5"}, capture_output=True, text=True, timeout=60)
+    check("start: qasync is told to use PySide6", told.stdout.strip(), "pyside6")
+    shell, batch = read("build_exe.sh"), read("build_exe.bat")
+    check("build: dist is not wiped", ("rm -rf build dist" in shell, "rmdir /s /q dist" in batch), (False, False))
+    check("build: one version of the packer", ["pyinstaller==6.22.3" in text for text in (shell, batch)], [True, True])
+    check("build: the spec carries the images", "('images', 'images')" in read("HYDRA-UMC_SUITE.spec"), True)
+    flows = [read(f".github/workflows/{name}.yml") for name in ("exe-build", "package-build")]
+    check("notice: each build closes only its own", ["Build failed: $GITHUB_WORKFLOW" in text for text in flows], [True, True])
+    qml = read("assets/qml/Main.qml")
+    direct = ["onClicked: suiteBackend." + name for name in ("resetXyTable", "resetRackSystem", "resetModuleConfig", "resetAtc", "disableRackSystem",
+              "disableModuleConfig", "disableAtc", "removeServer", "saveAdminServerPort", "removeAppUpdate")]
+    check("confirm: none of these runs on one click", [call for call in direct if call in qml], [])
+    check("reception: the pending changes are dropped only when sent", "var send = function() { ingestSection.ingestWanted = ({})" in qml, True)
+    check("accounts: the chosen one is kept", "property string chosen" in qml, True)
+    check("texts: no key shown and no fixed English state", ('uiText("BTN_SAVE")' in qml, "● CONNECTED" in qml), (False, False))
+
+
 def settings_check():
     folder = Path(tempfile.mkdtemp())
     i18n.CONFIG_FILE_PATH = folder / "not-there-yet" / "hydra_suite_config.json"
@@ -845,6 +869,7 @@ with loop:
     damaged_data()
     load_failure()
     menu_and_csv()
+    sources_check()
 settings_check()
 config_checks()
 ages_and_pings()
