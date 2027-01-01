@@ -849,16 +849,18 @@ def _run() -> None:
 
     cam2_model = cam_conn.state.active_controller.cameras[1]
     cam2_model.set_ip_host("192.168.0.211")
-    loop.run_until_complete(bridge._run_ptz(2, 60, 0, 0))
+    bridge.sendCameraPtz(2, 60, 0, 0)
+    loop.run_until_complete(bridge._ptz_tasks[2])
     assert ptz_calls == [(2, "192.168.0.211", "", "", 60, 0, 0)], "PTZ must forward THIS camera's own real host/credentials"
-    assert {c["id"]: c for c in bridge.camerasData}[2]["ptzError"] == ""
+    assert bridge.cameraPtzErrors.get("2", "") == ""
 
     async def _fake_send_ptz_fail(camera_id, host, username, password, pan, tilt, zoom):
         return 200, {"ok": False, "error": "no motorized PTZ hardware"}
 
     cam_conn.send_ptz = _fake_send_ptz_fail
-    loop.run_until_complete(bridge._run_ptz(2, 0, 60, 0))
-    assert {c["id"]: c for c in bridge.camerasData}[2]["ptzError"] == "no motorized PTZ hardware"
+    bridge.sendCameraPtz(2, 0, 60, 0)
+    loop.run_until_complete(bridge._ptz_tasks[2])
+    assert bridge.cameraPtzErrors.get("2") == "no motorized PTZ hardware"
 
     bridge.removeServer(cam_conn_id)
 

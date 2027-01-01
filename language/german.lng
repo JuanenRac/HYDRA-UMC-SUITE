@@ -3176,3 +3176,6 @@ TITLE_POINT_JUMP=Weite Bewegung
 MSG_POINT_JUMP=Zu diesem Punkt dreht {joint} um {degrees}°. Es bewegt sich: {robots}. Prüfen Sie, ob der Weg frei ist
 TITLE_SECURITY_LATCH_OFF=Verriegelten Stopp abschalten
 MSG_SECURITY_LATCH_OFF_CONFIRM=Ohne Verriegelung hält ein globaler STOPP nicht mehr, bis ein Administrator ihn aufhebt: Bewegungen können sofort wieder gestartet werden. Um einen aktiven Stopp zu beenden, nutzen Sie Stopp aufheben. Verriegelung abschalten?
+SECURITY_NOT_APPLIED=Der Server hat geantwortet, aber nicht gespeichert: {items}
+MSG_FLASH_RUNNING=Es läuft bereits ein Flashvorgang
+MSG_FLASH_ROBOTS_MOVING=Halten Sie vor dem Flashen die Roboter an: einer fährt gerade eine Bahn

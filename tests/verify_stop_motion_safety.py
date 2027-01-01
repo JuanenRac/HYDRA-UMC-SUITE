@@ -26,7 +26,7 @@ from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
 from hydra_suite.net import tls_pin
-from hydra_suite.panel_logic import tool_arms
+from hydra_suite.panel_logic import server_security, tool_arms
 from hydra_suite.net.client import HydraConnection, describe_rejection
 
 failures = 0
@@ -460,6 +460,42 @@ def ages_and_pings():
     check("websocket: a dead link is noticed in seconds", (seen.get("ping_interval"), seen.get("ping_timeout")), (2.0, 5.0))
 
 
+def saved_options():
+    state = {"production": {"rdpLevel": {"value": 0, "source": "default"}}, "orchestrator": {"retry": True, "editable": True}}
+    check("saved: an option the server did not keep is named", server_security.not_applied({"production": {"rdpLevel": 1}}, state), ["production.rdpLevel"])
+    check("saved: one it kept is not", server_security.not_applied({"orchestrator": {"retryServer": True}}, state), [])
+
+
+async def flash_plan():
+    qs.save_config = lambda updates: True
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    key = next(iter(qs._FLASHER_TIERS))
+    bridge._active_key = key
+    bridge._flasher_tier[key] = "kinematicBrain"
+    bridge._flasher_controller[key] = HydraState(tree()).active_controller
+    bridge._flasher_file[key] = {"name": "a.bin", "bytes": b"", "hardware_id": None, "version_tag": None}
+    runs = []
+
+    async def record(k, target, file, plan=None):
+        runs.append(plan)
+
+    bridge._run_flash = record
+    bridge._flasher_erase_fram[key] = False
+    bridge.startFlasherFlash()
+    bridge.setFlasherEraseFram(True)
+    await asyncio.sleep(0.02)
+    check("flash: what is ticked afterwards is not part of it", [p["erase_fram"] for p in runs], [False])
+    bridge.startFlasherFlash()
+    await asyncio.sleep(0.02)
+    check("flash: a second one does not start", len(runs), 1)
+    bridge.selectFlasherTier("urtcHead")
+    check("flash: the board cannot be changed while it runs", bridge._flasher_tier[key], "kinematicBrain")
+    bridge._flasher_flashing[key] = False
+    bridge.selectFlasherTier("urtcHead")
+    check("flash: a new board asks for its own file", bridge._flasher_file[key], None)
+
+
 def bridge_checks():
     access.MODES.modes.clear()
     qs.save_config = lambda updates: True
@@ -514,9 +550,11 @@ with loop:
     loop.run_until_complete(works_and_moves())
     loop.run_until_complete(cameras_and_panels())
     loop.run_until_complete(admin_of_one_server())
+    loop.run_until_complete(flash_plan())
     bridge_checks()
 settings_check()
 config_checks()
 ages_and_pings()
+saved_options()
 print("STOP_MOTION_SAFETY=PASS" if failures == 0 else f"STOP_MOTION_SAFETY=FAIL ({failures})")
 sys.exit(1 if failures else 0)

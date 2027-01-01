@@ -3175,3 +3175,6 @@ TITLE_POINT_JUMP=大きな移動
 MSG_POINT_JUMP=この点へ移動すると {joint} が {degrees}° 回転します。動くロボット: {robots}。周囲の安全を確認してください
 TITLE_SECURITY_LATCH_OFF=停止の保持を無効にする
 MSG_SECURITY_LATCH_OFF_CONFIRM=保持を無効にすると、全体停止は管理者が解除するまで維持されず、すぐに再び動かせます。作動中の停止を終えるには「停止を解除」を使ってください。保持を無効にしますか？
+SECURITY_NOT_APPLIED=サーバーは応答しましたが、次の項目は保存されていません: {items}
+MSG_FLASH_RUNNING=すでに書き込みを実行中です
+MSG_FLASH_ROBOTS_MOVING=書き込みの前にロボットを停止してください。軌道を実行中のロボットがあります

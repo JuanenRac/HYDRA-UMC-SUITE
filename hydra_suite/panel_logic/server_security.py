@@ -195,6 +195,28 @@ def _orchestrator(raw: object) -> dict | None:
     return None if retry is None else {"retry": retry, "editable": raw.get("editable") is True}
 
 
+def not_applied(patch: dict, state: dict) -> list[str]:
+    """The options of `patch` ("section.option") whose value in the state the server answered with is not the one asked for.
+    An option that state does not report cannot be compared and is not listed."""
+    missing = []
+    for section, wanted in patch.items():
+        saved = state.get(section)
+        if not isinstance(wanted, dict) or not isinstance(saved, dict):
+            continue
+        for key, value in wanted.items():
+            if section == "orchestrator" and key == "retryServer":
+                current = saved.get("retry")
+            elif section == "ingest":
+                entry = saved.get("keysFile") if key == "proposalKeysFile" else saved.get("switches", {}).get(key)
+                current = entry.get("value") if isinstance(entry, dict) else None
+            else:
+                entry = saved.get(key)
+                current = entry.get("value") if isinstance(entry, dict) else None
+            if isinstance(value, (bool, int, str)) and current is not None and current != value:
+                missing.append(f"{section}.{key}")
+    return missing
+
+
 def orchestrator_patch(retry: bool) -> dict:
     """The request body for the global stop retry of the orchestrator (on by default; the orchestrator reads it when it starts)."""
     return {"orchestrator": {"retryServer": bool(retry)}}

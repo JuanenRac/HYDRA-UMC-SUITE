@@ -32,6 +32,9 @@
 - The administration screens are emptied when the server changes and drop the answers that arrive late, so one server's users, logs, security options or recovery codes are never shown as another's; the processor and temperature of the previous server are emptied too.
 - A cut network link is noticed in about ten seconds instead of nearly a minute (`ws_ping_interval_s`, `ws_ping_timeout_s`).
 - The age of each tool arm report keeps counting on screen, and an old report turns to unknown instead of staying "disarmed".
+- The Server Admin screen no longer says "Saved" when the server answered without saving an option; it names the option.
+- A firmware flash uses the options, board and robot that were confirmed, cannot be started twice or while a robot is running, and a board change asks for its own file.
+- The Linux package script works when it is called from the root of the repository.
 
 ### Changed
 

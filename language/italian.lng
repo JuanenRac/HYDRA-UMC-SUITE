@@ -3176,3 +3176,6 @@ TITLE_POINT_JUMP=Movimento ampio
 MSG_POINT_JUMP=Andare a questo punto ruota {joint} di {degrees}°. Si muove: {robots}. Controlla che il percorso sia libero
 TITLE_SECURITY_LATCH_OFF=Disattivare l'arresto bloccato
 MSG_SECURITY_LATCH_OFF_CONFIRM=Senza il blocco un STOP globale non resta fino al rilascio di un amministratore: il movimento può ripartire subito. Per terminare un arresto attivo usa Rilascia arresto. Disattivare il blocco?
+SECURITY_NOT_APPLIED=Il server ha risposto ma non ha salvato: {items}
+MSG_FLASH_RUNNING=Un aggiornamento del firmware è già in corso
+MSG_FLASH_ROBOTS_MOVING=Ferma i robot prima di aggiornare il firmware: uno sta eseguendo una traiettoria

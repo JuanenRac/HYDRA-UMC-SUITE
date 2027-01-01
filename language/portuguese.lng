@@ -3176,3 +3176,6 @@ TITLE_POINT_JUMP=Movimento longo
 MSG_POINT_JUMP=Ir para este ponto roda {joint} {degrees}°. Move-se: {robots}. Verifique se o caminho está livre
 TITLE_SECURITY_LATCH_OFF=Desativar a paragem retida
 MSG_SECURITY_LATCH_OFF_CONFIRM=Sem a retenção, um STOP global deixa de se manter até um administrador o libertar: o movimento pode ser retomado de imediato. Para terminar uma paragem ativa use Libertar paragem. Desativar a retenção?
+SECURITY_NOT_APPLIED=O servidor respondeu mas não guardou: {items}
+MSG_FLASH_RUNNING=Já há uma gravação de firmware em curso
+MSG_FLASH_ROBOTS_MOVING=Pare os robôs antes de gravar: há um a executar uma trajetória

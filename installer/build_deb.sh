@@ -22,11 +22,13 @@
 # Output: installer/output/hydra-umc-suite_<version>_amd64.deb
 # =============================================================================
 set -euo pipefail
-cd "$(dirname "$0")"
+# The folder of this script, kept as a full path: "$0" is relative to where it was called from, not to where we are now.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
 echo "[1/4] Building HYDRA-UMC_SUITE (../build_exe.sh)..."
 ( cd .. && bash build_exe.sh )
-python3 "$(dirname "$0")/../bump_manifest_version.py" --sync || exit 1
+python3 "$SCRIPT_DIR/../bump_manifest_version.py" --sync || exit 1
 if [ ! -f ../dist/HYDRA-UMC_SUITE ]; then
     echo "ERROR: ../dist/HYDRA-UMC_SUITE not found - build_exe.sh's own output above should say why." >&2
     exit 1

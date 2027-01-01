@@ -3176,3 +3176,6 @@ TITLE_POINT_JUMP=Grand déplacement
 MSG_POINT_JUMP=Aller à ce point fait tourner {joint} de {degrees}°. Se déplace : {robots}. Vérifiez que la voie est libre
 TITLE_SECURITY_LATCH_OFF=Désactiver l'arrêt maintenu
 MSG_SECURITY_LATCH_OFF_CONFIRM=Sans le maintien, un STOP global ne tient plus jusqu'à ce qu'un administrateur le lève : le mouvement peut reprendre aussitôt. Pour mettre fin à un arrêt actif, utilisez Libérer l'arrêt. Désactiver le maintien ?
+SECURITY_NOT_APPLIED=Le serveur a répondu mais n'a pas enregistré : {items}
+MSG_FLASH_RUNNING=Un flashage est déjà en cours
+MSG_FLASH_ROBOTS_MOVING=Arrêtez les robots avant de flasher : l'un d'eux exécute une trajectoire

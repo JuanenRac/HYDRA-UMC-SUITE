@@ -3175,3 +3175,6 @@ TITLE_POINT_JUMP=大幅移动
 MSG_POINT_JUMP=前往该点时 {joint} 将转动 {degrees}°。移动的机器人：{robots}。请确认路径畅通
 TITLE_SECURITY_LATCH_OFF=关闭停止保持
 MSG_SECURITY_LATCH_OFF_CONFIRM=关闭保持后，全局停止不再持续到管理员解除为止：可以立即重新启动运动。要结束当前的停止，请使用“解除停止”。确定关闭保持吗？
+SECURITY_NOT_APPLIED=服务器已应答，但未保存：{items}
+MSG_FLASH_RUNNING=已有固件刷写正在进行
+MSG_FLASH_ROBOTS_MOVING=刷写前请先停止机器人：有机器人正在执行轨迹

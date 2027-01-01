@@ -6884,7 +6884,11 @@ class SuiteQtBridge(QObject):
                 if state is not None:
                     self._security_state = state
                 self._security_warning = server_security.known_warning(body.get("warnings"))
-                self._security_message = _("COMMON_SAVED")
+                missing = server_security.not_applied(patch, state) if state is not None else []
+                if missing:
+                    self._security_error = _("SECURITY_NOT_APPLIED", items=", ".join(missing))
+                else:
+                    self._security_message = _("COMMON_SAVED")
                 if self._dispatcher_reload_pending():
                     asyncio.ensure_future(self._follow_dispatcher_reload())
         self.changed.emit()
@@ -9720,15 +9724,16 @@ class SuiteQtBridge(QObject):
         if len(log) > 300:
             del log[: len(log) - 300]
 
-    def _flasher_apply_patch(self, key: str, patch: dict) -> None:
+    def _flasher_apply_patch(self, key: str, patch: dict, plan: dict | None = None) -> None:
         ctrl = self._flasher_controller.get(key)
         if ctrl is None:
             return
-        tier = self._flasher_tier[key]
+        tier = plan["tier"] if plan else self._flasher_tier[key]
         if tier == "kinematicBrain":
             ctrl.set_kinematic_brain(patch)
         else:
-            robot = self._flasher_current_robot(key)
+            # the board that was flashed, whatever is chosen on screen by now
+            robot = next((r for r in ctrl.robots if r.id == plan["robot_id"]), None) if plan else self._flasher_current_robot(key)
             if robot is None:
                 return
             if tier == "urtcHead":
@@ -9764,7 +9769,9 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def selectFlasherTier(self, tier: str) -> None:
         key = self._flasher_active_key()
-        if key is not None:
+        if key is not None and not self._flasher_flashing.get(key):
+            if tier != self._flasher_tier[key]:
+                self._flasher_file[key] = None  # a file chosen for one board is not for another
             self._flasher_tier[key] = tier
             self._flasher_fram_supported[key] = None
             self._flasher_fram_result[key] = ""
@@ -9796,7 +9803,9 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def selectFlasherRobot(self, robot_id: str) -> None:
         key = self._flasher_active_key()
-        if key is not None:
+        if key is not None and not self._flasher_flashing.get(key):
+            if (robot_id or None) != self._flasher_robot_id[key]:
+                self._flasher_file[key] = None
             self._flasher_robot_id[key] = robot_id or None
             self.changed.emit()
 
@@ -10140,7 +10149,29 @@ class SuiteQtBridge(QObject):
         file = self._flasher_file.get(key)
         if target is None or not file:
             return
-        asyncio.ensure_future(self._run_flash(key, target, file))
+        if any(self._flasher_flashing.values()):
+            self._set_notice(_("MSG_FLASH_RUNNING"), "warn")
+            return
+        if any(robot.is_playing for robot in self._active_robots()):
+            self._set_notice(_("MSG_FLASH_ROBOTS_MOVING"), "warn")
+            return
+        # What was confirmed is fixed here: nothing ticked or chosen while the flash runs changes it.
+        plan = self._flasher_plan(key)
+        self._flasher_flashing[key] = True
+        asyncio.ensure_future(self._run_flash(key, target, file, plan))
+
+    def _flasher_plan(self, key: str) -> dict:
+        """The options, the board and the robot of a flash, as they are now."""
+        robot = self._flasher_current_robot(key)
+        return {
+            "hardware": self._flasher_is_hardware,
+            "allow_downgrade": self._flasher_allow_downgrade.get(key, False),
+            "erase_fram": self._flasher_erase_fram.get(key, False),
+            "fram_supported": self._flasher_fram_supported.get(key) is True,
+            "tier": self._flasher_tier.get(key),
+            "robot_id": robot.id if robot is not None else None,
+            "firmware_version": self._flasher_board_state(key).get("firmwareVersion"),
+        }
 
     def _flasher_on_progress(self, key: str, payload: object) -> None:
         """One live line of a real flash cycle: only while this panel's own hardware flash runs, so another session's flash never shows here."""
@@ -10157,12 +10188,13 @@ class SuiteQtBridge(QObject):
             self._flasher_push_log(key, label, "info")
         self.flasherChanged.emit()
 
-    async def _run_flash(self, key: str, target: CanOtaTarget, file: dict) -> None:
+    async def _run_flash(self, key: str, target: CanOtaTarget, file: dict, plan: dict | None = None) -> None:
+        plan = plan or self._flasher_plan(key)
         self._flasher_flashing[key] = True
         self._flasher_push_log(key, f"{_('LBL_FLASH_START')}: {file['name']} - {hop_description(target)}")
         self.flasherChanged.emit()
         try:
-            if self._flasher_is_hardware:
+            if plan["hardware"]:
                 resolved = resolve_hardware_target(target)
                 if not resolved:
                     self._flasher_push_log(key, _("LBL_HARDWARE_TARGET_UNREACHABLE"), "error")
@@ -10170,16 +10202,16 @@ class SuiteQtBridge(QObject):
                 self._flasher_progress[key] = {"label": _("FLASHER_PROGRESS_CONNECTING"), "percent": 0}
                 self.flasherChanged.emit()
                 refusal = flash_preflight(
-                    file.get("hardware_id"), file.get("version_tag"), self._flasher_board_state(key).get("firmwareVersion"),
-                    self._flasher_allow_downgrade.get(key, False), self._flasher_erase_fram.get(key, False),
-                    self._flasher_fram_supported.get(key) is True, self._flasher_tier.get(key),
+                    file.get("hardware_id"), file.get("version_tag"), plan["firmware_version"],
+                    plan["allow_downgrade"], plan["erase_fram"],
+                    plan["fram_supported"], plan["tier"],
                 )
                 if refusal:
                     self._flasher_push_log(key, _("FLASHER_PREFLIGHT_" + refusal.upper()), "error")
                     self._flasher_progress[key] = {"label": "", "percent": 0}
                     return
                 # The installed version could not be read and the downgrade choice is ticked: the flash goes on and the log says it was not compared.
-                if self._flasher_allow_downgrade.get(key, False) and parse_version_full(self._flasher_board_state(key).get("firmwareVersion")) is None:
+                if plan["allow_downgrade"] and parse_version_full(plan["firmware_version"]) is None:
                     self._flasher_push_log(key, _("FLASHER_INSTALLED_UNKNOWN_ALLOWED"), "info")
                 version_major, version_minor = parse_version_tag(file.get("version_tag"))
                 hardware_id_number = int(file["hardware_id"], 0) if file.get("hardware_id") else 0
@@ -10212,7 +10244,7 @@ class SuiteQtBridge(QObject):
                         version_major,
                         version_minor,
                         hardware_id_number,
-                        flash_signing_options(file.get("version_tag"), self._flasher_board_state(key).get("firmwareVersion"), file.get("signature"), {"target": file.get("target"), "min_bootloader": file.get("min_bootloader")}, file.get("header")),
+                        flash_signing_options(file.get("version_tag"), plan["firmware_version"], file.get("signature"), {"target": file.get("target"), "min_bootloader": file.get("min_bootloader")}, file.get("header")),
                     )
                 finally:
                     if progress_signal is not None:
@@ -10220,8 +10252,8 @@ class SuiteQtBridge(QObject):
                 if result.success:
                     self._flasher_progress[key] = {"label": _("FLASHER_PROGRESS_DONE"), "percent": 100}
                     self._flasher_push_log(key, _("LBL_FLASH_DONE"), "ok")
-                    self._flasher_apply_patch(key, {"firmwareVersion": file.get("version_tag") or file["name"].removesuffix(".bin")})
-                    if self._flasher_erase_fram.get(key, False):
+                    self._flasher_apply_patch(key, {"firmwareVersion": file.get("version_tag") or file["name"].removesuffix(".bin")}, plan)
+                    if plan["erase_fram"]:
                         # the person ticked the erase and confirmed the flash, whose dialog says it: the word is the one the server and the bridge ask for
                         self._flasher_push_log(key, _("LOG_FRAMOP_AFTER_FLASH"))
                         erased = await hardware_fram_operation(conn, "erase", FRAM_ERASE_WORD)
@@ -10230,7 +10262,7 @@ class SuiteQtBridge(QObject):
                     self._flasher_push_log(key, f"{_('LBL_FLASH_HARDWARE_FAILED')}: {result.reason}", "error")
                 return
 
-            opts = FlashOptions(allow_downgrade=self._flasher_allow_downgrade.get(key, False), erase_fram=self._flasher_erase_fram.get(key, False))
+            opts = FlashOptions(allow_downgrade=plan["allow_downgrade"], erase_fram=plan["erase_fram"])
             last_phase = None
             async for progress in mock_flash(target, file["bytes"], opts):
                 last_phase = progress.phase
@@ -10242,7 +10274,7 @@ class SuiteQtBridge(QObject):
                 self._flasher_push_log(key, f"{_(f'FLASHER_PROGRESS_{progress.phase.upper()}')} ({progress.pages_sent}/{progress.pages_total})", "error" if progress.phase == "error" else "info")
             if last_phase != "error":
                 self._flasher_push_log(key, _("LBL_FLASH_DONE"), "ok")
-                self._flasher_apply_patch(key, {"firmwareVersion": file["name"].removesuffix(".bin")})
+                self._flasher_apply_patch(key, {"firmwareVersion": file["name"].removesuffix(".bin")}, plan)
         finally:
             self._flasher_flashing[key] = False
             self.flasherChanged.emit()

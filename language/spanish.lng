@@ -3176,3 +3176,6 @@ TITLE_POINT_JUMP=Movimiento largo
 MSG_POINT_JUMP=Ir a este punto gira {joint} {degrees}°. Se mueve: {robots}. Comprueba que el camino está libre
 TITLE_SECURITY_LATCH_OFF=Quitar la parada enclavada
 MSG_SECURITY_LATCH_OFF_CONFIRM=Sin el enclavamiento, un STOP global ya no se mantiene hasta que un administrador lo libere: se puede volver a mover al momento. Para terminar una parada activa usa Liberar parada. ¿Quitar el enclavamiento?
+SECURITY_NOT_APPLIED=El servidor respondió pero no guardó: {items}
+MSG_FLASH_RUNNING=Ya hay un flasheo en marcha
+MSG_FLASH_ROBOTS_MOVING=Para los robots antes de flashear: hay uno ejecutando una trayectoria
