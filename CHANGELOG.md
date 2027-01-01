@@ -12,10 +12,62 @@
 - **A jog sends where the tool ends up,** so the stored position follows the joints (a server that reads it is needed for that).
 - **Importing a Work asks first when a solved point would swing a joint far from the one before.**
 - **Adding a safety row that raises a limit asks for confirmation** like raising an existing one.
+- A speed change and an acceleration change made close together are both sent; the second no longer replaces the first.
+- The robot-by-robot stop sends every stop at once and the outputs after them, and it is no longer reported as a clean or saved stop: the server's global stop is not engaged by it.
+- A STOP no longer waits for a slow session renewal, and an unreadable pinned certificate is reported as a server that cannot be reached.
+- Only a success answer counts as a stop, a switched-off output or an accepted command.
+- The certificate authorities are loaded once instead of for every request, which held the window.
+- New credentials forget the session of the previous ones (token and role), also when a server that is already listed is added again with other credentials.
+- A damaged settings file is no longer overwritten: it is kept aside, the last good copy is used and the program says so.
+- Removing the last server empties the screens instead of leaving its data and a "connected" state.
+- The label of the F-RAM erase box does nothing while the box is disabled.
+- A saved work that arrives after the robot, the server or the chosen file changed is discarded.
+- The trajectory screen names the work it holds, a work that cannot be loaded no longer leaves the previous one in the list, and Play says when the list was never sent to the robot. The help of the import button now says that it loads into the list.
+- Going to a recorded point that turns a joint more than 30 degrees (`go_to_point_confirm_deg`) asks first and says how far and which robots move.
+- Confirming a preview only acts on the robot the preview was shown for.
+- Turning the latch of the global stop off asks first.
+- A camera that is moving is told to stop even if its button disappears or the press is cancelled; the stop goes where the move went and is tried again if it fails, and a camera message no longer rebuilds the cards.
+- The security panel is only refreshed when what it shows changed, so what is being typed is no longer put back with every reading.
+- The per-model safety limits keep their field while it is typed in, instead of losing it after the first key.
+- The administration screens are emptied when the server changes and drop the answers that arrive late, so one server's users, logs, security options or recovery codes are never shown as another's; the processor and temperature of the previous server are emptied too.
+- A cut network link is noticed in about ten seconds instead of nearly a minute (`ws_ping_interval_s`, `ws_ping_timeout_s`).
+- The age of each tool arm report keeps counting on screen, and an old report turns to unknown instead of staying "disarmed".
+- The Server Admin screen no longer says "Saved" when the server answered without saving an option; it names the option.
+- A firmware flash uses the options, board and robot that were confirmed, cannot be started twice or while a robot is running, and a board change asks for its own file.
+- The Linux package script works when it is called from the root of the repository.
+- A server with a pinned certificate is found over HTTPS and shows its camera pictures, and HTTPS can be chosen when a server is added by hand.
+- The heated bed, vacuum table, Pick & Place and kinematic brain screens say that they only store settings; switching a module off leaves no output on, and stepping the tool changer no longer marks it as referenced.
+- One message from the server that cannot be handled no longer ends the reception while the screen still says "connected".
+- A missing or unreadable joint reading is shown as "?" and the robot is not moved until all six are known.
+- Closing waits for a STOP on its way, asks first while robots are playing, and signs out on the server (also when a server is removed or its account changes).
+- The live state of the twin no longer stays frozen when the twin starts again.
+- The program no longer ends at start on a computer that also has PyQt5 installed.
+- A reservation made by this program is renewed on every screen, and putting a robot in safe mode no longer waits for a reservation on its way.
+- Every security warning of the server is shown, not just one.
+- An untouched audit line with very small numbers is no longer reported as changed.
+- A damaged telemetry point or robot group number no longer stops a screen, and the log kept while the program is open is bounded (`log_max_entries`, 5000 by default).
+- A tool changer file with wrong types is refused, and a file that cannot be read or written says so.
+- Removing a server, an uploaded app or a module, resetting a module and changing the port of the server ask first; the password typed to remove an app is cleared.
+- The account chosen to be changed stays chosen when the list is read again, and cancelling the warning of the data reception no longer loses the pending changes.
+- The connection state in the header, a few messages and labels that were in English only are translated, and a button that showed its key says Save.
+- If the interface cannot be loaded, a window says so and the reason is written to `hydra_suite_error.log` instead of the program closing without a word.
+- The local build scripts remove only their own output from `dist`, use the same PyInstaller version as the release build, and the `.spec` file includes the images.
+- The Windows installer also speaks Portuguese and Japanese, and a passing build no longer closes the failure notice of another one.
+- The main menu works with the keyboard and screen readers, and each server state has its own sign besides the colour.
+- The telemetry on screen can be saved as CSV, and the audit filter knows the types the server writes today.
+- Texts no longer speak of a browser, and in Chinese the stop of the droids no longer reads as the stop of the robot arms.
+- Documentation matches the program again (window size, mesh source default, languages, bench plan of the tester).
+- Loading a work whose wrist angles do not fit the model says which points would turn the tool another way and asks first.
 
 ### Changed
 
 - **Check imported Works and recorded points of 6-axis arms made before this version:** their Y now means the side the 3D model shows. Try them at low speed with the robot clear.
+- The safety checks now press F12 with a real key, require the XY table reset to send its command, check which way the base of every arm turns and that the F-RAM is only erased when ticked.
+
+### Added
+
+- The robot screen moves in steps like HYDRA-UMC STUDIO: XYZ and base buttons with the shared step size, home pose and reset (both ask first). A step the arm cannot reach, above the limit of the model or swinging a joint more than 20 degrees is not sent.
+- The application menu saves a copy of the settings (the choices of this program and the settings of the server, without passwords or tokens) and loads the choices of this program back. The first-steps list marks the copy as done.
 
 ## [0.8.1.6] - Safer STOP, playback and jog, and release of the global stop
 

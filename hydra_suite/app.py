@@ -82,7 +82,7 @@ def describe_stop_all(summary: StopAllSummary) -> tuple[str, list[str], str]:
         if not result.confirmed:
             details.append(_("STOP_ALL_SERVER_FAILED", server=conn_id, reason=result.reason or "-"))
             continue
-        if not result.persisted:
+        if not result.persisted and not result.via_fallback:  # the robot-by-robot line below says what that one left undone
             details.append(_("STOP_ALL_NOT_SAVED", server=conn_id))
         if result.via_fallback:
             details.append(_("STOP_ALL_ONE_BY_ONE", server=conn_id))
@@ -106,6 +106,10 @@ def describe_stop_all(summary: StopAllSummary) -> tuple[str, list[str], str]:
     if summary.is_clean:
         return _("STOP_ALL_DONE", stopped=summary.stopped), details, "ok"
     return _("STOP_ALL_INCOMPLETE", stopped=summary.stopped, failed=summary.failed), details, "error"
+
+
+#: How long closing waits for a STOP that is still on its way.
+STOP_WAIT_ON_CLOSE_S = 3.0
 
 
 class SuiteController(QObject):
@@ -146,6 +150,7 @@ class SuiteController(QObject):
         self.connections: dict[str, HydraConnection] = {}
         self._active_id: str = ""
         self.stop_all_summary: StopAllSummary | None = None
+        self._stops_on_the_way: set[asyncio.Future] = set()
         # Writes of the settings tree are rate limited: the first one goes out
         # at once, the ones that follow inside the window are merged into a
         # single write of the latest state when the window ends.
@@ -165,7 +170,13 @@ class SuiteController(QObject):
 
     def add_server(self, info: ServerInfo) -> str:
         conn_id = f"{info.host}:{info.port}"
-        if conn_id in self.connections:
+        existing = self.connections.get(conn_id)
+        if existing is not None:
+            given = (info.username, info.password, info.use_tls)
+            if info.username and info.password and given != (existing.info.username, existing.info.password, existing.info.use_tls):
+                existing.info.use_tls = info.use_tls
+                existing.use_credentials(info.username, info.password)
+                spawn(self._reconnect(existing))
             return conn_id
         conn = HydraConnection(info, parent=self)
         conn.state_changed.connect(lambda state, cid=conn_id: self._on_state_changed(cid, state))
@@ -181,6 +192,11 @@ class SuiteController(QObject):
         if not self._active_id:
             self.set_active(conn_id)
         return conn_id
+
+    @staticmethod
+    async def _reconnect(conn: HydraConnection) -> None:
+        await conn.disconnect()
+        await conn.connect()
 
     def remove_server(self, conn_id: str) -> None:
         conn = self.connections.pop(conn_id, None)
@@ -199,10 +215,14 @@ class SuiteController(QObject):
         self._state_pending = None  # a change that waited belongs to the server that was active
         self._state_timer.stop()
         self.active_connection_changed.emit(conn_id)
+        self.active_metrics_changed.emit({})  # the processor and temperature of the previous server are not this one's
         conn = self.connections.get(conn_id)
         if conn is not None:
             self.active_state_changed.emit(conn.state)
             self.active_status_changed.emit("connected" if conn.is_connected else "connecting")
+        else:
+            self.active_state_changed.emit(HydraState())
+            self.active_status_changed.emit("disconnected")
 
     @property
     def active_connection(self) -> HydraConnection | None:
@@ -292,7 +312,14 @@ class SuiteController(QObject):
         optimistic local mutation)."""
         conn = self.active_connection
         if conn is not None:
-            asyncio.ensure_future(conn.send_command(robot_id, command, params, local_mutate, debounce_ms))
+            task = asyncio.ensure_future(conn.send_command(robot_id, command, params, local_mutate, debounce_ms))
+            if command == "stop":
+                self._keep_stop(task)
+
+    def _keep_stop(self, task: asyncio.Future) -> None:
+        """A STOP on its way: closing waits for it."""
+        self._stops_on_the_way.add(task)
+        task.add_done_callback(self._stops_on_the_way.discard)
 
     # --- global STOP ----------------------------------------------------------
 
@@ -300,7 +327,7 @@ class SuiteController(QObject):
         """The global STOP: stops every robot on every server of the swarm,
         whichever is active, at once (nothing is awaited first). The result
         is published through `stop_all_changed`."""
-        asyncio.ensure_future(self._stop_all())
+        self._keep_stop(asyncio.ensure_future(self._stop_all()))
 
     async def _stop_all(self) -> None:
         connections = dict(self.connections)
@@ -322,7 +349,20 @@ class SuiteController(QObject):
         self.stop_all_summary = summary
         self.stop_all_changed.emit(summary)
 
+    def moving_robots(self) -> list[str]:
+        """The names of the robots that, as last known, are playing on any server."""
+        names: list[str] = []
+        for conn in self.connections.values():
+            state = getattr(conn, "state", None)
+            active = state.active_controller if state is not None else None
+            for robot in active.robots if active is not None else []:
+                if robot.is_playing:
+                    names.append(str(robot.raw.get("name") or f"#{robot.id}"))
+        return names
+
     async def shutdown(self) -> None:
+        if self._stops_on_the_way:
+            await asyncio.wait(list(self._stops_on_the_way), timeout=STOP_WAIT_ON_CLOSE_S)
         pending, self._push_pending = list(self._push_pending), []
         self._push_timer.stop()
         for conn in pending:

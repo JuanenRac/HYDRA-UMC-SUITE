@@ -60,6 +60,17 @@ def find(root, name):
     return root.findChild(QObject, name)
 
 
+def shown(item, name):
+    """An item of the screen by name: the rows of a repeater hang from the visual tree only."""
+    if item.objectName() == name:
+        return item
+    for child in item.childItems():
+        found = shown(child, name)
+        if found is not None:
+            return found
+    return None
+
+
 def main():
     qInstallMessageHandler(handler)
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
@@ -272,6 +283,20 @@ def main():
     QMetaObject.invokeMethod(find(root, "safetySaveButton"), "click")
     settle(loop, 6)
     check("safety: Save sends the form", (len(puts), puts[0]["jog"]["armRequired"]) if puts else None, (1, True))
+
+    # A row of a model stays the same field while it is typed in, so every key lands in it.
+    find(root, "newModelField").setProperty("text", "Z1 (6-DOF)")
+    QMetaObject.invokeMethod(find(root, "safetyAddModelButton"), "click")
+    settle(loop)
+    field = shown(root.contentItem(), "safetyRowAmount0")
+    typed = []
+    for text in ("3", "30", "300"):
+        field = shown(root.contentItem(), "safetyRowAmount0")
+        typed.append(field)
+        field.setProperty("text", text)
+        QMetaObject.invokeMethod(field, "textEdited")
+        settle(loop, 2)
+    check("safety: a model row keeps its field while typing", (typed[0] is not None, shown(root.contentItem(), "safetyRowAmount0") == typed[0]), (True, True))
 
     # --- the audit record screen ---
     conn.role = "operator"

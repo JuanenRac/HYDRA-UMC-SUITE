@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -65,14 +66,48 @@ AVAILABLE_LANGUAGES: list[tuple[str, str]] = [
 ]
 
 
+#: Where a settings file that could not be read was set aside in this run; None when none was.
+damaged_config_path: Path | None = None
+
+
+def _read_config(path: Path) -> dict | None:
+    """The settings in `path`, or None when its content is not a settings object."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _set_aside_damaged_config() -> None:
+    global damaged_config_path
+    number = 1
+    while True:
+        target = CONFIG_FILE_PATH.with_name(f"{CONFIG_FILE_PATH.name}.damaged-{number}")
+        if not target.exists():
+            break
+        number += 1
+    os.replace(CONFIG_FILE_PATH, target)
+    damaged_config_path = target
+    logging.getLogger(__name__).warning("The settings file could not be read and was kept as %s", target)
+
+
 def load_config() -> dict:
     if not CONFIG_FILE_PATH.is_file():
         return {}
     try:
-        with open(CONFIG_FILE_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        data = _read_config(CONFIG_FILE_PATH)
+        if data is not None:
+            return data
+        _set_aside_damaged_config()
+        backup = CONFIG_FILE_PATH.with_suffix(".json.bak")
+        data = _read_config(backup) if backup.is_file() else None
+        if data is None:
+            return {}
+        shutil.copyfile(backup, CONFIG_FILE_PATH)
+        return data
+    except OSError:
         return {}
 
 
@@ -88,6 +123,8 @@ def save_config(updates: dict) -> bool:
         CONFIG_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(current, f, indent=2)
+        if CONFIG_FILE_PATH.is_file():  # read just above, so it is a good one: kept as the last good copy
+            shutil.copyfile(CONFIG_FILE_PATH, CONFIG_FILE_PATH.with_suffix(".json.bak"))
         os.replace(tmp_path, CONFIG_FILE_PATH)
         return True
     except OSError as error:

@@ -9,8 +9,8 @@
 # holds is trusted until its hash matches the manifest; nothing is written
 # outside the mesh folder; a failed check installs nothing.
 #
-#   source = local     (default) never touches the network; the meshes of the tree are used.
-#   source = auto      the local meshes are used when all are present; only the missing or
+#   source = local     never touches the network; the meshes of the tree are used.
+#   source = auto      (default) the local meshes are used when all are present; only the missing or
 #                      changed ones are fetched from the package.
 #   source = download  every mesh is verified by its hash and the wrong ones are replaced.
 #

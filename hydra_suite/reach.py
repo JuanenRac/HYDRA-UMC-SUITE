@@ -415,6 +415,16 @@ def solve_pose(model: str, pose: PortablePoint, seed: tuple[float, float, float]
     return joints, solution.residual_mm
 
 
+#: A wrist angle further than this (degrees) from the one asked for is not the same orientation of the tool.
+WRIST_TOLERANCE_DEG = 0.5
+
+
+def wrist_error(pose: PortablePoint, joints: dict[str, float]) -> float:
+    """How far, in degrees, the tool is turned from what the point asks: the wrist angles that did not fit the ranges
+    of the model were cut short, which the distance in mm does not show."""
+    return max(abs((wanted - joints[name] + 180.0) % 360.0 - 180.0) for name, wanted in (("j4", pose.a), ("j5", pose.b), ("j6", pose.c)))
+
+
 def scaled(pose: PortablePoint, factor: float) -> PortablePoint:
     return PortablePoint(pose.x * factor, pose.y * factor, pose.z * factor, pose.a, pose.b, pose.c)
 

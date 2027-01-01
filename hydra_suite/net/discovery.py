@@ -40,6 +40,8 @@ import httpx
 from zeroconf import IPVersion, ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
 
+from hydra_suite.i18n import load_config
+from hydra_suite.net import tls_pin
 from hydra_suite.models import ServerInfo
 from hydra_suite.net.client import HYDRA_CLIENT_HEADERS
 
@@ -172,7 +174,12 @@ async def probe_host(client: httpx.AsyncClient, host: str, port: int = DEFAULT_P
     data = await _get_hydra_info(client, f"http://{host}:{port}")
     if data is not None:
         return ServerInfo.from_hydra_info(host, port, data, use_tls=False)
-    data = await _get_hydra_info(client, f"https://{host}:{port}")
+    verify = tls_pin.verify_for(load_config(), host, port)
+    if verify is True:
+        data = await _get_hydra_info(client, f"https://{host}:{port}")
+    else:  # this address has a pinned certificate: it is the one to trust here too
+        async with httpx.AsyncClient(headers=HYDRA_CLIENT_HEADERS, verify=verify) as pinned:
+            data = await _get_hydra_info(pinned, f"https://{host}:{port}")
     if data is not None:
         return ServerInfo.from_hydra_info(host, port, data, use_tls=True)
     return None

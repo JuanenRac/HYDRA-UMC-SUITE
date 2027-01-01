@@ -287,7 +287,7 @@ def status_answer(kind: str, data: dict | None) -> tuple[str, str]:
         lines = [_("SETUP_NEXT_ATT_" + item["id"].upper(), count=item["count"] or 0) for item in items]
         unknown = 0
     else:
-        steps = next_steps.extend_steps(setup_screens.install_steps(info, data.get("second_factor")), extra.get("cameras"))
+        steps = next_steps.extend_steps(setup_screens.install_steps(info, data.get("second_factor")), extra.get("cameras"), bool(extra.get("copy_saved")))
         hidden = next_steps.parse_hidden(extra.get("hidden"))
         steps = [s for s in steps if not next_steps.is_hidden(hidden, s["id"], int(extra.get("now") or 0))]
         items = [s for s in steps if s["state"] == "todo"]

@@ -70,6 +70,7 @@ class SuiteExtras(QObject):
         self._update_result: dict[str, Any] | None = None
         self._update_busy = False
         self._pending_kind = ""
+        self._pending_target: tuple | None = None
         self._pending_report: dict[str, Any] | None = None
         self._orbit_yaw = trajectory_view.ORBIT_SETTINGS["yawDeg"]
         self._orbit_pitch = trajectory_view.ORBIT_SETTINGS["pitchDeg"]
@@ -503,7 +504,12 @@ class SuiteExtras(QObject):
             return
         self._ask("send", self._report_for(self._local_points(), robot.model))
 
+    def _target(self) -> tuple:
+        robot = self._bridge._selected_robot()
+        return (self._bridge._robot_owner(), robot.id if robot is not None else None)
+
     def _ask(self, kind: str, report: dict[str, Any]) -> None:
+        self._pending_target = self._target()  # the confirmation is about this robot and no other
         self._pending_kind = kind
         self._pending_report = self._describe(report)
         self.changed.emit()
@@ -512,6 +518,8 @@ class SuiteExtras(QObject):
     @Slot()
     def confirmPreview(self) -> None:
         kind, self._pending_kind, self._pending_report = self._pending_kind, "", None
+        if self._target() != self._pending_target:
+            kind = ""
         if kind == "play":
             self._bridge.playSelectedRobot()
         elif kind == "send":
@@ -540,6 +548,7 @@ class SuiteExtras(QObject):
             r.raw["recordedPoints"] = [dict(p) for p in value]
 
         self._bridge._edit_robot(robot, {"recordedPoints": points}, mutate)
+        self._bridge._note_work_sent(robot.id)
         self._bridge._set_notice(_("TRJ_SENT", count=len(points)), "info")
         self.changed.emit()
 

@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import csv
 import logging
+import math
 import json
 import os
 import random
@@ -70,9 +72,10 @@ from hydra_suite.can_ota import (
     slot_label,
 )
 from hydra_suite.credentials import CredentialStore, keyring_backend
+from hydra_suite import diagnostics
 from hydra_suite.diagnostics import build_bundle
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, CONFIG_FILE_PATH, _, current_language, load_config, save_config
-from hydra_suite import firmware_signature, reach, trajectory_view
+from hydra_suite import firmware_signature, kinematic_data, reach, trajectory_view
 from hydra_suite.net import tls_pin
 from hydra_suite import i18n as i18n_module
 from hydra_suite.joint_limits import joint_range_deg
@@ -117,6 +120,7 @@ from hydra_suite.panel_logic.atc_tools import (
     TABLE_FIELDS as _ATC_TABLE_FIELDS,
     TABLE_RANGE_MM as _ATC_TABLE_RANGE_MM,
     URTC_TOOLS,
+    valid_atc_config,
     _default_atc_config,
     _default_pos,
 )
@@ -198,6 +202,10 @@ _ADMIN_CLIENTS_POLL_MS = 5000
 _SETTINGS_PANELS = frozenset({"xy_table", "rack", "pick_and_place", "kinematic_brain_stage", "cnc", "laser", "heated_bed", "vacuum_table", "atc", "cameras", "robots_catalog", "setup_remote"})
 # While the dispatcher has not answered the request to read its file again: seconds between two questions to the server, and how many times at most.
 _RELOAD_POLL_S = 2.0
+#: Going to a recorded point that turns a joint more than this is asked about first (key `go_to_point_confirm_deg`).
+GO_TO_POINT_CONFIRM_DEG = 30.0
+PTZ_STOP_ATTEMPTS = 3
+PTZ_STOP_RETRY_S = 0.5
 _RELOAD_POLL_TRIES = 8
 _ACCESS_POLL_MS = 10000
 #: A reservation of this program is renewed when it has less than this left.
@@ -320,6 +328,33 @@ class ViewportFrameProvider(QQuickImageProvider):
         return image
 
 
+#: The step sizes of the move buttons (mm for XYZ, degrees for the base), the ones HYDRA-UMC STUDIO offers.
+JOG_STEP_OPTIONS = (0.1, 1.0, 5.0, 10.0, 22.5, 25.0, 45.0, 50.0, 90.0, 100.0)
+#: The largest change of any joint one XYZ step may ask for, and how far from the asked point still counts as there.
+JOG_MAX_SWING_DEG = 20.0
+JOG_REACH_TOLERANCE_MM = 0.5
+
+def _log_limit(config: object) -> int:
+    """How many lines of the log are kept while the program is open (`log_max_entries` in the configuration file)."""
+    value = config.get("log_max_entries") if isinstance(config, dict) else None
+    return value if type(value) is int and 100 <= value <= 200_000 else 5000
+
+
+def _telemetry_points(body: list, time_key: str) -> list[dict]:
+    """The points of an answer that hold a finite value and time; one damaged point must not blank the screen."""
+    kept: list[dict] = []
+    for point in body:
+        if not isinstance(point, dict):
+            continue
+        try:
+            value, when = float(point.get("value")), float(point.get(time_key, 0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(value) and math.isfinite(when):
+            kept.append({**point, "value": value, time_key: when})
+    return kept
+
+
 class SuiteQtBridge(QObject):
     """Thin, UI-only bridge - real domain state stays on SuiteController
     (exposed to QML separately, unchanged, as context property
@@ -340,6 +375,7 @@ class SuiteQtBridge(QObject):
     _accessChanged = Signal()
     _ecoHealthChanged = Signal()
     tourChanged = Signal()
+    quitConfirmRequested = Signal(str, str, str)  # title, body, label of the yes button
     assistantChanged = Signal()
     assistantSpeechChanged = Signal()  # whether the voice is reading what the assistant says
     # The grouped menu (which groups are folded, the entries offered to this account, the tabs of the configuration).
@@ -397,6 +433,7 @@ class SuiteQtBridge(QObject):
     # firing it that often would re-evaluate all of them for no reason.
     _camerasChanged = Signal()
     # The camera cards (their configuration, discovery and state): a state tick of the server and every edit of a card announce this one, and `changed` forwards to it.
+    ptzErrorChanged = Signal()  # apart from the cards: a new message must not rebuild the button being held
     cameraCardsChanged = Signal()
     # Same real reasoning as _camerasChanged above - a live 3D render can
     # update every real joint tick.
@@ -430,7 +467,8 @@ class SuiteQtBridge(QObject):
         self.changed.connect(self.testerChanged)
         self.changed.connect(self.kbsChanged)
         self.changed.connect(self.overviewChanged)
-        self.changed.connect(self.securityChanged)
+        self._security_shown = ""
+        self.changed.connect(self._security_sync)
         self.changed.connect(self.ecosystemChanged)
         self.changed.connect(self.adminLogsChanged)
         self.changed.connect(self.catalogChanged)
@@ -466,6 +504,7 @@ class SuiteQtBridge(QObject):
         self._log_level_filter: str | None = None
         self._log_search_filter = ""
         self._all_log_entries: list[_LogEntry] = []
+        self._log_max_entries = _log_limit(load_config())
         self._displayed_log_entries: list[_LogEntry] = []
         handler = logging_handler.install()
         handler.emitter.record_logged.connect(self._on_log_record)
@@ -525,6 +564,9 @@ class SuiteQtBridge(QObject):
         self._trajectory_points: list[dict[str, object]] = []
         self._work_files: list[str] = []
         self._pending_work_scale: dict[str, object] | None = None
+        self._work_request = 0  # only the answer of the last work asked for is used
+        self._work_loaded = ""  # the saved work whose points are in the list ("" when they are not from one)
+        self._work_sent: dict[tuple, str] = {}  # the work last sent to each robot
         controller.active_state_changed.connect(self._on_robot_state_changed)
 
         # -- AI Family Status: AI_FAMILIES is imported from panel_logic/ai_family_status.py, never duplicated. --
@@ -607,9 +649,11 @@ class SuiteQtBridge(QObject):
         self._twin_watching = twin_feed.watching_from_config(load_config())  # whether this computer watches the live state of the twin (off by default, kept in the configuration file)
         self._twin_link = "off"  # connecting, live, or the way the last connection ended (twin_feed.END_*)
         self._twin_state = twin_feed.empty_state()
+        self._quit_confirmed = False  # closing with robots playing was accepted
         self._twin_task: asyncio.Task | None = None
         self._tool_arms: dict | None = None  # the arm state of the URTC tools (None: not read or not available)
         self._tool_arms_error = ""
+        self._tool_arms_read_at = time.monotonic()
         self._help_level = help_levels.level_from_config(load_config())  # the level of the Help, kept in the configuration file
         self._help_search = ""
         self._help_from = ""  # the screen the Help was asked from ("": from nowhere in particular) and what it shows: its own chapter ("this") or all of them
@@ -722,6 +766,7 @@ class SuiteQtBridge(QObject):
         self._security_error = ""
         self._planning: dict[str, object] = {}
         self._security_warning = ""
+        controller.active_connection_changed.connect(self._on_admin_connection_changed)
         controller.active_connection_changed.connect(lambda _cid: asyncio.ensure_future(self._refresh_admin_server()))
         controller.connection_login_changed.connect(lambda _cid, _ok, _detail: asyncio.ensure_future(self._refresh_admin_server()))
         asyncio.ensure_future(self._refresh_admin_server())
@@ -747,6 +792,7 @@ class SuiteQtBridge(QObject):
         self._tel_line_points: list[dict[str, float]] = []
         self._tel_bars: list[dict[str, object]] = []
         self._tel_stats: dict[str, str] = {}
+        self._tel_rows: tuple[str, list[dict]] | None = None  # the points on screen, for the CSV
 
         # -- Tier plan of the data lake (administrators) --
         self._plan_state: dict | None = None
@@ -826,6 +872,8 @@ class SuiteQtBridge(QObject):
         self._camera_usb_devices: dict[int, list[dict]] = {}
         self._camera_discovery_status: dict[int, tuple[str, str]] = {}
         self._camera_ptz_error: dict[int, str] = {}
+        self._ptz_moving: dict[int, tuple] = {}  # the cameras told to move: where the stop has to go
+        self._ptz_tasks: dict[int, asyncio.Task] = {}
         self._camera_recording_ids: set[int] = set()
         self._camera_capture_error: str = ""
         controller.active_state_changed.connect(self._on_cameras_state_changed)
@@ -991,6 +1039,7 @@ class SuiteQtBridge(QObject):
         self._map_filter = "all"
         self._map_search = ""
         self._map_evidence = load_config().get("mapShowEvidence") is True
+        self._tool_arms_clock = self._scheduler.add("tool_arms_clock", 1000, self._tool_arms_tick)
         self._map_timer = self._scheduler.add("ecosystem_map", ecosystem_map.POLL_MS, lambda: asyncio.ensure_future(self._refresh_map()))
         controller.active_connection_changed.connect(self._on_map_connection_changed)
         # -- Setup screens (installed versions, first-run checklist, sign-in security, remote access, push notifications, history). --
@@ -1026,6 +1075,20 @@ class SuiteQtBridge(QObject):
 
     def _nav_signature(self) -> tuple:
         return (self._active_key, self.navIsAdmin, self._classic_menu, tuple(self._nav_closed or ()), self._last_settings_tab, current_language())
+
+    def _security_sync(self) -> None:
+        """A new state from the server tells the security panel only when something it shows is different, so that what
+        is being typed there is not put back with every reading."""
+        meta = self.metaObject()
+        names = []
+        for index in range(meta.propertyCount()):
+            prop = meta.property(index)
+            if prop.hasNotifySignal() and bytes(prop.notifySignal().name()) == b"securityChanged":
+                names.append(prop.name())
+        shown = repr([self.property(name) for name in names])
+        if shown != self._security_shown:
+            self._security_shown = shown
+            self.securityChanged.emit()
 
     def _nav_sync(self) -> None:
         signature = self._nav_signature()
@@ -1264,7 +1327,12 @@ class SuiteQtBridge(QObject):
             "system_supervisor": [self._supervisor_timer],
             "ecosystem_health": [self._eco_health_timer, self._eco_health_tick],
             "ecosystem_map": [self._map_timer],
+            "admin_server": [self._tool_arms_clock],
         }
+
+    def _tool_arms_tick(self) -> None:
+        if self._tool_arms is not None:
+            self.adminSwitchesChanged.emit()  # the ages on screen move on
 
     def _apply_poller_gates(self) -> None:
         for panel_key, timers in self._poller_gates().items():
@@ -1462,6 +1530,10 @@ class SuiteQtBridge(QObject):
     def _on_log_record(self, level: str, logger_name: str, message: str) -> None:
         entry = _LogEntry(level, logger_name, message)
         self._all_log_entries.append(entry)
+        if len(self._all_log_entries) > self._log_max_entries:
+            # Dropped in blocks, so a long run does not move the whole list at every line.
+            del self._all_log_entries[: len(self._all_log_entries) - self._log_max_entries * 9 // 10]
+            self._displayed_log_entries = [e for e in self._all_log_entries[:-1] if self._entry_matches_filters(e)]
         if self._entry_matches_filters(entry):
             self._displayed_log_entries.append(entry)
             self._logsChanged.emit()
@@ -1574,13 +1646,14 @@ class SuiteQtBridge(QObject):
             self._scan_status_text = _("STATUS_SCAN_COMPLETE", found=found) if found else _("STATUS_SCAN_COMPLETE_NONE")
             self.serversChanged.emit()
 
+    @Slot(str, int, str, str, bool, bool)
     @Slot(str, int, str, str, bool)
-    def addManualServer(self, host: str, port: int, username: str, password: str, remember: bool) -> None:
+    def addManualServer(self, host: str, port: int, username: str, password: str, remember: bool, use_tls: bool = False) -> None:
         host = host.strip()
         username = username.strip()
         if not host or not username or not password:
             return
-        info = ServerInfo(host=host, port=port, hostname=host, username=username, password=password)
+        info = ServerInfo(host=host, port=port, hostname=host, username=username, password=password, use_tls=use_tls)
         self._controller.add_server(info)
         if remember:
             self._remember_server(f"{host}:{port}")
@@ -1635,8 +1708,7 @@ class SuiteQtBridge(QObject):
         conn = self._controller.connections.get(conn_id)
         if conn is None or not username or not password:
             return
-        conn.info.username = username
-        conn.info.password = password
+        conn.use_credentials(username, password)
         # The code of the second step is for this sign-in only: it is kept in memory until it is sent and never saved.
         conn.totp_code = totp_code
         if remember:
@@ -1703,6 +1775,53 @@ class SuiteQtBridge(QObject):
             return
         self._set_notice(_("MSG_DIAGNOSTICS_SAVED", path=path), "info")
 
+    # -- A copy of the settings ----------------------------------------------
+
+    @Slot(str)
+    def exportSettings(self, file_url: str) -> None:
+        if not file_url:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        state = self._controller.active_state
+        server = state.raw if state is not None else None
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(diagnostics.settings_copy(load_config(), server), handle, ensure_ascii=False, indent=2)
+        except (OSError, TypeError, ValueError) as error:
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=str(error)), "warn")
+            self.changed.emit()
+            return
+        save_config({next_steps.BACKUP_KEY: True})
+        key = "MSG_SETTINGS_COPY_SAVED" if server is not None else "MSG_SETTINGS_COPY_PROGRAM_ONLY"
+        self._set_notice(_(key, path=path), "info")
+        self.changed.emit()
+
+    @Slot(str)
+    def importSettings(self, file_url: str) -> None:
+        """Takes back the choices of this program from a copy. The settings of the server in it are not applied."""
+        if not file_url:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        try:
+            if os.path.getsize(path) > diagnostics.SETTINGS_MAX_BYTES:
+                raise ValueError(_("MSG_SETTINGS_COPY_NOT_ONE"))
+            with open(path, "r", encoding="utf-8-sig") as handle:
+                data = json.load(handle)
+            if not isinstance(data, dict) or data.get("format") != diagnostics.SETTINGS_FORMAT:
+                raise ValueError(_("MSG_SETTINGS_COPY_NOT_ONE"))
+        except (OSError, ValueError) as error:
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=str(error)), "warn")
+            self.changed.emit()
+            return
+        preferences_read = diagnostics.portable_preferences(data.get("program"))
+        if not preferences_read or not save_config(preferences_read):
+            self._set_notice(_("MSG_SETTINGS_COPY_FAILED", error=_("MSG_SETTINGS_COPY_NOT_ONE")), "warn")
+        else:
+            self._set_notice(_("MSG_SETTINGS_COPY_LOADED", count=len(preferences_read)), "info")
+        self.changed.emit()
+
     @Property("QVariantMap", notify=changed)
     def aboutInfo(self) -> dict[str, str]:
         conn = self._controller.active_connection
@@ -1724,7 +1843,16 @@ class SuiteQtBridge(QObject):
     def shutdownAndQuit(self) -> None:
         """Called by the window when it is asked to close: the writes that are still waiting are sent and every
         connection is closed first, then the program quits (the window stays open until then)."""
+        moving = self._controller.moving_robots() if not self._quit_confirmed else []
+        if moving:
+            self.quitConfirmRequested.emit(_("TITLE_QUIT_MOVING"), _("MSG_QUIT_MOVING", robots=", ".join(moving)), _("MENU_QUIT"))
+            return
         asyncio.ensure_future(self._shutdown_and_quit())
+
+    @Slot()
+    def confirmQuit(self) -> None:
+        self._quit_confirmed = True
+        self.shutdownAndQuit()
 
     async def _shutdown_and_quit(self) -> None:
         if self._shutting_down:
@@ -1760,6 +1888,11 @@ class SuiteQtBridge(QObject):
         if self._notice_text:
             self._notice_text = ""
             self.changed.emit()
+
+    def reportDamagedConfig(self) -> None:
+        """Says that the settings file could not be read, and where it was kept."""
+        if i18n_module.damaged_config_path is not None:
+            self._set_notice(_("MSG_CONFIG_DAMAGED", file=str(i18n_module.damaged_config_path)), "warn")
 
     def _on_connection_error(self, conn_id: str, message: str) -> None:
         prefix = f"[{conn_id}] " if len(self._controller.connections) > 1 else ""
@@ -1918,7 +2051,7 @@ class SuiteQtBridge(QObject):
     def disableSelectedRobot(self) -> None:
         conn, robot_id = self._access_target()
         if conn is not None and robot_id is not None:
-            asyncio.ensure_future(self._run_access(_("ACCESS_WHAT_DISABLE"), lambda: conn.set_robot_enabled(robot_id, False)))
+            asyncio.ensure_future(self._run_access(_("ACCESS_WHAT_DISABLE"), lambda: conn.set_robot_enabled(robot_id, False), urgent=True))
 
     @Slot()
     def enableSelectedRobot(self) -> None:
@@ -1944,9 +2077,10 @@ class SuiteQtBridge(QObject):
             "canToggle": conn is not None and robot_id is not None and conn.login_ok is True and standing in ("free", "mine"),
         }
 
-    async def _run_access(self, label: str, action) -> None:
-        """Runs one reservation or arming request, says why when the server refused it, and refreshes."""
-        if self._access_busy:
+    async def _run_access(self, label: str, action, urgent: bool = False) -> None:
+        """Runs one reservation or arming request, says why when the server refused it, and refreshes. An `urgent`
+        one (putting a robot in safe mode) does not wait for the one before it."""
+        if self._access_busy and not urgent:
             return
         self._access_busy = True
         self.changed.emit()
@@ -2259,6 +2393,8 @@ class SuiteQtBridge(QObject):
         try:
             query = self._audit_query()
             result, read = await conn.fetch_audit(verify=verify, **query)
+            if conn is not self._controller.active_connection:
+                return
             if read is None:
                 self._audit_rows = []
                 self._audit_chain = []
@@ -2439,6 +2575,8 @@ class SuiteQtBridge(QObject):
         self.securityChanged.emit()
         try:
             result = await conn.fetch_users()
+            if conn is not self._controller.active_connection:
+                return
             if not result.ok:
                 self._users_rows = []
                 self._users_error = users_panel.failure_text(result.status, result.code, result.detail)
@@ -2558,6 +2696,8 @@ class SuiteQtBridge(QObject):
         if self._totp_step in ("enrolling", "recovery"):
             return
         status, body, retry = await conn.totp_call("GET", "/api/totp/status")
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         parsed = totp_panel.parse_status(body) if status == 200 else None
         if parsed is None:
             self._totp_step = "unsupported" if status == 404 else "off"
@@ -2830,6 +2970,8 @@ class SuiteQtBridge(QObject):
             self._supervisorChanged.emit()
             return
         result = await conn.fetch_system_supervisor()
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None or result[0] != 200 or not isinstance(result[1], dict):
             self._supervisor_status = _("MSG_SUPERVISOR_UNREACHABLE")
             self._supervisor_live = _("LBL_SUPERVISOR_STALE")
@@ -2913,6 +3055,8 @@ class SuiteQtBridge(QObject):
             return
         try:
             result = await conn.fetch_ecosystem_health()
+            if conn is not self._controller.active_connection:
+                return
             problem = ecosystem_health.status_for(result)
             if not problem:
                 self._eco_health = ecosystem_health.parse_health(result[1])  # type: ignore[index]
@@ -4337,6 +4481,7 @@ class SuiteQtBridge(QObject):
             "cameras": sum(1 for camera in active.cameras if camera.assigned_robot_id is not None) if known else None,
             "robots_offline": sum(1 for robot in active.robots if not robot.online) if known else None,
             "hidden": self._next_steps_hidden,
+            "copy_saved": bool(load_config().get(next_steps.BACKUP_KEY)),
             "now": int(time.time()),
         }
 
@@ -4703,7 +4848,8 @@ class SuiteQtBridge(QObject):
     def canJogRobot(self) -> bool:
         """A joint is only moved with a live connection: what is on the screen is then what the robot does."""
         conn = self._controller.active_connection
-        return self._selected_robot() is not None and conn is not None and conn.is_connected
+        robot = self._selected_robot()
+        return robot is not None and conn is not None and conn.is_connected and not robot.unknown_joints
 
     def _robot_owner(self) -> tuple[str, str]:
         conn = self._controller.active_connection
@@ -4771,7 +4917,8 @@ class SuiteQtBridge(QObject):
         rows = []
         for name in JOINT_NAMES:
             low, high = joint_range_deg(model, name)
-            rows.append({"name": name, "value": joints.get(name, 0.0), "min": low, "max": high})
+            known = robot is None or name not in robot.unknown_joints
+            rows.append({"name": name, "value": joints.get(name, 0.0), "min": low, "max": high, "known": known})
         return rows
 
     @Property(int, notify=changed)
@@ -4824,6 +4971,8 @@ class SuiteQtBridge(QObject):
         self._combined_pending = None
         self._combined_accepted = None
         self._trajectory_points = []
+        self._work_loaded = ""
+        self._pending_work_scale = None
         self._trajectoryChanged.emit()
         self._render_viewport_frame()
 
@@ -4858,6 +5007,126 @@ class SuiteQtBridge(QObject):
             local_mutate,
             debounce_ms=50,
         )
+        self.changed.emit()
+
+    # -- Moves in steps: XYZ, the base, the home pose and reset (the same ones HYDRA-UMC STUDIO has) ---------------
+
+    @Property("QVariantList", constant=True)
+    def jogStepOptions(self) -> list[float]:
+        return list(JOG_STEP_OPTIONS)
+
+    @Property(float, notify=changed)
+    def selectedRobotJogStep(self) -> float:
+        """The step is a setting of the robot that the server shares with every client; 1 until one is chosen."""
+        robot = self._selected_robot()
+        value = robot.raw.get("jogStep") if robot is not None else None
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value <= max(JOG_STEP_OPTIONS) else 1.0
+
+    @Slot(float)
+    def setJogStep(self, value: float) -> None:
+        robot = self._selected_robot()
+        if robot is None or value not in JOG_STEP_OPTIONS:
+            return
+        self._controller.send_robot_command(robot.id, "jogStep", {"value": value}, lambda r, v=value: r.raw.__setitem__("jogStep", v))
+        self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def canJogCartesian(self) -> bool:
+        robot = self._selected_robot()
+        return self.canJogRobot and robot is not None and reach.is_supported(robot.model)
+
+    @Property(bool, notify=changed)
+    def canHomeRobot(self) -> bool:
+        """Only a model whose home pose is known: a guessed pose is not sent to a real arm."""
+        robot = self._selected_robot()
+        return self.canJogRobot and robot is not None and robot.model in kinematic_data.home_poses()
+
+    def _step_allowed(self, model: str | None, step: float) -> bool:
+        check = access.check_jog(self._controller.active_connection.safety.limits, model, {"amount": step})
+        if not check.ok:
+            self._set_notice(_("MSG_NET_JOG_LIMIT", limit=f"{check.limit:g}"), "warn")
+        return check.ok
+
+    def _send_joints(self, robot: RobotView, joints: dict) -> None:
+        def local_mutate(r: RobotView, values=joints) -> None:
+            for name, value in values.items():
+                r.set_joint(name, value)
+
+        self._controller.send_robot_command(robot.id, "jog", reach.jog_params(robot.model, joints), local_mutate)
+        self.changed.emit()
+
+    @Slot(str, int)
+    def jogCartesian(self, axis: str, direction: int) -> None:
+        """One step of the tool along an axis. Refused when the arm cannot reach the point or would have to swing a
+        joint a long way to get there."""
+        robot = self._selected_robot()
+        if robot is None or axis not in ("x", "y", "z") or direction not in (-1, 1) or not self.canJogCartesian:
+            return
+        step = self.selectedRobotJogStep
+        if not self._step_allowed(robot.model, step):
+            return
+        current = tuple(float(robot.joints.get(name, 0.0)) for name in ("j1", "j2", "j3"))
+        target = list(reach.forward(robot.model, *current))
+        target["xyz".index(axis)] += direction * step
+        solution = reach.inverse(robot.model, tuple(target), current)
+        if solution.residual_mm > JOG_REACH_TOLERANCE_MM:
+            self._set_notice(_("MSG_JOG_OUT_OF_REACH"), "warn")
+            return
+        swings = {name: abs(new - old) for name, new, old in zip(("j1", "j2", "j3"), solution.joints, current)}
+        far = max(swings, key=swings.get)
+        if swings[far] > JOG_MAX_SWING_DEG:
+            self._set_notice(_("MSG_JOG_JUMP", joint=far.upper(), degrees=f"{swings[far]:.0f}"), "warn")
+            return
+        if not self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: None, remember=True):
+            return
+        self._send_joints(robot, {**robot.joints, **dict(zip(("j1", "j2", "j3"), solution.joints))})
+
+    @Slot(int)
+    def jogBase(self, direction: int) -> None:
+        """One step of the base joint, inside the range of the model. At the limit nothing is sent."""
+        robot = self._selected_robot()
+        if robot is None or direction not in (-1, 1) or not self.canJogRobot:
+            return
+        step = self.selectedRobotJogStep
+        if not self._step_allowed(robot.model, step):
+            return
+        low, high = joint_range_deg(robot.model, "j1")
+        current = float(robot.joints.get("j1", 0.0))
+        value = min(high, max(low, current + direction * step))
+        if value == current or not self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: None, remember=True):
+            return
+        self._send_joints(robot, {**robot.joints, "j1": value})
+
+    @Slot(bool)
+    def requestHomePose(self, stop_first: bool) -> None:
+        """HOME, or with `stop_first` the reset that ends the playback before it. Both always ask."""
+        robot = self._selected_robot()
+        if robot is None or not self.canHomeRobot:
+            return
+        names = {r.id: str(r.raw.get("name") or f"#{r.id}") for r in self._active_robots()}
+        combined = robot.raw.get("combinedWith")
+        moved = [robot.id] + [str(n) for n in (combined if isinstance(combined, list) else []) if str(n) != robot.id]
+        listed = ", ".join(names.get(n, f"#{n}") for n in moved)
+        self._combined_pending = (lambda: self._home_pose(stop_first), (self._robot_owner(), robot.id, ()))
+        self.combinedConfirmRequested.emit(
+            _("TITLE_HOME_POSE"), _("MSG_RESET_POSE" if stop_first else "MSG_HOME_POSE", robots=listed),
+            _("BTN_RESET_POSE" if stop_first else "BTN_HOME_POSE"),
+        )
+
+    def _home_pose(self, stop_first: bool) -> None:
+        robot = self._selected_robot()
+        if robot is None or not self.canHomeRobot:
+            return
+        if stop_first:
+            self.stopSelectedRobot()
+        home = kinematic_data.home_poses()[robot.model]
+        joints = {name: float(home.get(name, 0.0)) for name in JOINT_NAMES}
+
+        def local_mutate(r: RobotView, values=joints) -> None:
+            for name, value in values.items():
+                r.set_joint(name, value)
+
+        self._controller.send_robot_command(robot.id, "reset", {"target": "robot", "joints": joints}, local_mutate)
         self.changed.emit()
 
     @Slot(int)
@@ -4907,6 +5176,8 @@ class SuiteQtBridge(QObject):
     def _play_now(self) -> None:
         robot = self._selected_robot()
         if robot is not None:
+            if self._work_loaded and self._work_sent.get((self._robot_owner(), robot.id)) != self._work_loaded:
+                self._set_notice(_("MSG_WORK_NOT_SENT", file=self._work_loaded), "warn")
             self._controller.send_robot_command(robot.id, "play", None, lambda r: r.start_playing())
 
     @Slot()
@@ -5032,12 +5303,23 @@ class SuiteQtBridge(QObject):
     def importWork(self, name: str) -> None:
         asyncio.ensure_future(self._import_work(name))
 
-    async def _import_work(self, name: str, scale: float | None = None, accept_jumps: bool = False) -> None:
+    async def _import_work(self, name: str, scale: float | None = None, accept_jumps: bool = False, accept_wrist: bool = False) -> None:
         conn, robot = self._controller.active_connection, self._selected_robot()
         if conn is None or robot is None or not name:
             return
+        self._work_request += 1
+        asked = (self._work_request, self._robot_owner(), robot.id)
+
+        def stale() -> bool:
+            """Another work, robot or server was chosen while this one was loading."""
+            current = self._selected_robot()
+            return current is None or asked != (self._work_request, self._robot_owner(), current.id)
+
         result = await conn.fetch_work_file(self._works_folder_path(robot), name)
+        if stale():
+            return
         if result is None or result[0] != 200 or not isinstance(result[1], list):
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_IMPORT_FAILED", error=_("MSG_WORK_ERR_READ", file=name)), "warn")
             return
         model = robot.model
@@ -5048,9 +5330,11 @@ class SuiteQtBridge(QObject):
         if outside:
             # A Work made for another robot: refused as a whole, with the list of the points this model cannot reach.
             listed = ", ".join(str(n) for n in outside[:12]) + (f" (+{len(outside) - 12})" if len(outside) > 12 else "")
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_OUT_OF_RANGE", file=name, model=model, count=len(outside), points=listed), "warn")
             return
         if not entries:
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_IMPORT_FAILED", error=_("MSG_WORK_ERR_NO_JOINTS", file=name)), "warn")
             return
         loop = asyncio.get_running_loop()
@@ -5058,26 +5342,43 @@ class SuiteQtBridge(QObject):
         factor = 1.0 if scale is None else scale
         here = {joint: float(value) for joint, value in (robot.joints or {}).items() if joint in JOINT_NAMES}
         solved = await loop.run_in_executor(None, self._solve_work_entries, model, entries, factor, tolerance, here)
+        if stale():
+            return
         over = [(e["number"], mm) for e, mm in solved["residuals"] if mm > tolerance]
         if over and scale is None:
             # Points the arm cannot reach: the Work is refused as a whole, with those points and how far they are, and
             # the operator is offered the same Work scaled about the base to the reach of the model.
             listed = ", ".join(str(n) for n, _mm in over[:12]) + (f" (+{len(over) - 12})" if len(over) > 12 else "")
             worst = max(mm for _n, mm in over)
+            self._drop_loaded_work()
             self._set_notice(_("MSG_WORK_OUT_OF_REACH", file=name, model=model, count=len(over), tolerance=f"{tolerance:g}", worst=f"{worst:.0f}", points=listed), "warn")
             poses = [e["pose"] for e in entries if "pose" in e]
             fit = await loop.run_in_executor(None, reach.find_scale, model, poses, tolerance)
+            if stale():
+                return
             if fit.scale < 1.0 and fit.remaining < len(over):
                 self._pending_work_scale = {"robot": robot.id, "file": name, "scale": fit.scale}
                 key = "MSG_WORK_SCALE_OFFER" if fit.fits else "MSG_WORK_SCALE_OFFER_PARTIAL"
                 self.workScaleOffered.emit(_("TITLE_WORK_SCALE"), _(key, file=name, model=model, percent=f"{fit.scale * 100:.0f}", remaining=fit.remaining), _("BTN_WORK_SCALE"))
             return
         imported = solved["points"]
+        # A point whose wrist had to be cut short turns the tool another way than the Work says: asked about first.
+        turned = solved["turned"]
+        if turned and not accept_wrist:
+            listed = ", ".join(str(n) for n, _deg in turned[:12]) + (f" (+{len(turned) - 12})" if len(turned) > 12 else "")
+            self._drop_loaded_work()
+            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "wrist": True}
+            self.workScaleOffered.emit(
+                _("TITLE_WORK_WRIST"),
+                _("MSG_WORK_WRIST", file=name, model=model, count=len(turned), worst=f"{max(d for _n, d in turned):.0f}", points=listed),
+                _("BTN_WORK_JUMP"),
+            )
+            return
         # A step that swings a joint a long way is asked about whether or not the preview before Play is on.
         swinging = reach.jumps(imported, solved["solved"], here if len(here) == len(JOINT_NAMES) else None, trajectory_view.MAX_STEP_DEG)
         if swinging and not accept_jumps:
             listed = ", ".join(str(n) for n in swinging[:12]) + (f" (+{len(swinging) - 12})" if len(swinging) > 12 else "")
-            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "jumps": True}
+            self._pending_work_scale = {"robot": robot.id, "file": name, "scale": factor, "jumps": True, "wrist": accept_wrist}
             self.workScaleOffered.emit(
                 _("TITLE_WORK_JUMP"),
                 _("MSG_WORK_JUMP", file=name, model=model, count=len(swinging), limit=f"{trajectory_view.MAX_STEP_DEG:g}", points=listed),
@@ -5088,6 +5389,7 @@ class SuiteQtBridge(QObject):
         for point in imported:
             point["_time"] = time.strftime("%H:%M:%S")
         self._trajectory_points = imported
+        self._work_loaded = name
         self._trajectoryChanged.emit()
         if factor != 1.0:
             self._set_notice(_("MSG_WORK_SCALED", file=name, percent=f"{scale * 100:.0f}", imported=len(imported)), "info")
@@ -5097,12 +5399,27 @@ class SuiteQtBridge(QObject):
             # a Work with no motionType is portable authoring data: its points were turned into joints of this robot, which is what is kept and exported
             self._set_notice(_("MSG_WORK_MIGRATED", file=name, model=model, count=migrated), "info")
 
+    def _drop_loaded_work(self) -> None:
+        """A work that could not be loaded leaves no points of the previous one behind (points recorded by hand stay)."""
+        if self._work_loaded:
+            self._work_loaded = ""
+            self._trajectory_points = []
+            self._trajectoryChanged.emit()
+
+    def _note_work_sent(self, robot_id: str) -> None:
+        self._work_sent[(self._robot_owner(), robot_id)] = self._work_loaded
+
+    @Property(str, notify=_trajectoryChanged)
+    def loadedWorkText(self) -> str:
+        return _("LBL_WORK_IN_LIST", file=self._work_loaded) if self._work_loaded else ""
+
     @staticmethod
     def _solve_work_entries(model: str, entries: list[dict[str, object]], factor: float, tolerance: float, here: dict[str, float] | None = None) -> dict:
         """Turns the entries of a Work into points of this robot (runs off the interface thread)."""
         points: list[dict[str, object]] = []
         residuals: list[tuple[dict[str, object], float]] = []
         solved_at: set[int] = set()
+        turned: list[tuple[object, float]] = []
         # Each point is solved from the one before it, the first one from where the arm is.
         seed = (here["j1"], here["j2"], here["j3"]) if here and all(j in here for j in ("j1", "j2", "j3")) else None
         for entry in entries:
@@ -5114,8 +5431,11 @@ class SuiteQtBridge(QObject):
             seed = (joints["j1"], joints["j2"], joints["j3"])
             residuals.append((entry, residual))
             solved_at.add(len(points))
+            twist = reach.wrist_error(entry["pose"], joints)  # type: ignore[arg-type]
+            if twist > reach.WRIST_TOLERANCE_DEG:
+                turned.append((entry["number"], twist))
             points.append({name: float(value) for name, value in joints.items()})
-        return {"points": points, "residuals": residuals, "solved": solved_at}
+        return {"points": points, "residuals": residuals, "solved": solved_at, "turned": turned}
 
     @Slot()
     def applyWorkScale(self) -> None:
@@ -5123,7 +5443,7 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         if pending is None or robot is None or robot.id != pending["robot"]:
             return
-        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"]), bool(pending.get("jumps"))))
+        asyncio.ensure_future(self._import_work(str(pending["file"]), float(pending["scale"]), bool(pending.get("jumps")), bool(pending.get("wrist"))))
 
     # -- Trajectory --------------------------------------------------------
 
@@ -5139,6 +5459,10 @@ class SuiteQtBridge(QObject):
         robot = self._selected_robot()
         if robot is None:
             return
+        if robot.unknown_joints:
+            self._set_notice(_("MSG_JOG_JOINTS_UNKNOWN", joints=", ".join(n.upper() for n in robot.unknown_joints)), "warn")
+            self.changed.emit()
+            return
         point: dict[str, object] = dict(robot.joints)
         point["_time"] = time.strftime("%H:%M:%S")
         self._trajectory_points.append(point)
@@ -5148,6 +5472,25 @@ class SuiteQtBridge(QObject):
     def applyTrajectoryPoint(self, index: int) -> None:
         """Moves the robot to a recorded point as a jog command (so Sim, the limits and the arming apply, and the
         joints stay inside the range of the model), not as a write of the whole settings tree."""
+        robot = self._selected_robot()
+        if robot is None or not 0 <= index < len(self._trajectory_points):
+            return
+        limit = load_config().get("go_to_point_confirm_deg")
+        if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not 0 <= limit <= 360:
+            limit = GO_TO_POINT_CONFIRM_DEG
+        point = self._trajectory_points[index]
+        travel = {name: abs(float(point[name]) - float(robot.joints.get(name, 0.0))) for name in JOINT_NAMES}
+        far = max(travel, key=travel.get)
+        if travel[far] > limit:
+            names = {r.id: str(r.raw.get("name") or f"#{r.id}") for r in self._active_robots()}
+            combined = robot.raw.get("combinedWith")
+            moved = [robot.id] + [str(n) for n in (combined if isinstance(combined, list) else []) if str(n) != robot.id]
+            listed = ", ".join(names.get(n, f"#{n}") for n in moved)
+            self._combined_pending = (lambda: self._apply_point(index), (self._robot_owner(), robot.id, ()))
+            self.combinedConfirmRequested.emit(
+                _("TITLE_POINT_JUMP"), _("MSG_POINT_JUMP", joint=far.upper(), degrees=f"{travel[far]:.0f}", robots=listed), _("BTN_COMBINED_MOVE")
+            )
+            return
         if self._combined_gate(_("BTN_COMBINED_MOVE"), lambda: self._apply_point(index)):
             self._apply_point(index)
 
@@ -5297,6 +5640,8 @@ class SuiteQtBridge(QObject):
             return
         clients = await conn.fetch_connection_clients()
         events = await conn.fetch_connection_events(30)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         problem = connection_history.status_for(clients) or connection_history.status_for(events)
         self._connection_status_text = problem
         if problem:
@@ -5326,6 +5671,8 @@ class SuiteQtBridge(QObject):
             self.changed.emit()
             return
         result = await conn.fetch_admin_clients()
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._admin_clients_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.changed.emit()
@@ -5423,6 +5770,8 @@ class SuiteQtBridge(QObject):
             self.adminLogsChanged.emit()
             return
         result = await conn.fetch_admin_logs(_ADMIN_LOGS_LINES)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._admin_logs_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.adminLogsChanged.emit()
@@ -5491,6 +5840,8 @@ class SuiteQtBridge(QObject):
             self.changed.emit()
             return
         result = await conn.fetch_admin_server_config()
+        if conn is not self._controller.active_connection:
+            return
         if result is None:
             self._admin_server_status_text = _("MSG_ADMIN_LOAD_ERROR")
             self.changed.emit()
@@ -5505,29 +5856,71 @@ class SuiteQtBridge(QObject):
         pending = body.get("pendingPort")
         self._admin_server_pending_port_text = str(pending if pending is not None else self._admin_server_current_port or "")
         self._security_state = server_security.parse_state(body)
-        await self._refresh_hub_gate(conn)
-        await self._refresh_planner_identity(conn)
-        await self._refresh_ops_proposals(conn)
-        await self._refresh_hil_bridge(conn)
-        await self._refresh_droid_estop(conn)
-        await self._refresh_ros2_security(conn)
-        await self._refresh_service_identity(conn)
+        for step in (
+            self._refresh_hub_gate, self._refresh_planner_identity, self._refresh_ops_proposals, self._refresh_hil_bridge,
+            self._refresh_droid_estop, self._refresh_ros2_security, self._refresh_service_identity,
+        ):
+            await step(conn)
+            if self._admin_server_changed(conn):
+                return
         try:
             self._watch_notices = watch_notice.parse_devices(await conn.fetch_watch_release_notice())
         except Exception:  # a server without the route, or a stand-in connection of a check
             self._watch_notices = None
+        if self._admin_server_changed(conn):
+            return
         self._detection_hef = detection_hef.parse_state(body)
         self._live_activity = live_activity.parse_state(body)
         await self._refresh_tool_arms(conn)
         await self._refresh_developer_nodes(conn, False)
+        if self._admin_server_changed(conn):
+            return
         if self._twin_watching and self._twin_task is None:
             self._restart_twin_feed()
 
         info_result = await conn.fetch_hydra_info()
+        if self._admin_server_changed(conn):
+            return
         if info_result is not None:
             info_status, info_body = info_result
             if info_status == 200 and isinstance(info_body, dict):
                 self._admin_server_info = info_body
+        self.changed.emit()
+
+    def _admin_server_changed(self, conn) -> bool:
+        """True when another server was chosen while this one was being read: what it left behind is cleared and the new one read again."""
+        if conn is self._controller.active_connection:
+            return False
+        self._clear_admin_data()
+        asyncio.ensure_future(self._refresh_admin_server())
+        return True
+
+    def _clear_admin_data(self) -> None:
+        """Everything the administration screens hold about one server, recovery codes included."""
+        self._admin_clients, self._admin_logs_all_lines = [], []
+        self._admin_logs_cleared_anchor, self._admin_logs_cleared_at_empty = None, False
+        self._connection_clients, self._connection_events, self._connection_status_text = [], [], ""
+        self._admin_server_info, self._admin_server_current_port, self._admin_server_pending_port_text = {}, None, ""
+        self._admin_server_status_text = ""
+        self._security_state = None
+        self._security_message = self._security_error = self._security_warning = ""
+        self._hub_gate = self._planner_identity = self._hil_bridge = self._droid_estop = None
+        self._ros2_security = self._ops_proposals = self._service_identity = None
+        self._watch_notices = self._detection_hef = self._live_activity = None
+        self._tool_arms = self._developer_nodes = None
+        self._hub_gate_message = self._planner_identity_message = self._hil_bridge_message = self._droid_estop_message = ""
+        self._ros2_security_message = self._ops_proposals_message = self._service_identity_message = ""
+        self._detection_hef_message = self._live_activity_message = ""
+        self._audit_rows, self._audit_chain, self._audit_message, self._audit_error = [], [], "", ""
+        self._users_rows, self._users_message, self._users_error = [], "", ""
+        self._totp_step, self._totp_key, self._totp_recovery, self._totp_error, self._totp_message = "none", "", [], "", ""
+        self._totp_qr = {"tooLong": False, "path": "", "size": 0, "modules": []}
+
+    def _on_admin_connection_changed(self, _conn_id: str) -> None:
+        self._clear_admin_data()
+        self.securityChanged.emit()
+        self.adminSwitchesChanged.emit()
+        self.adminLogsChanged.emit()
         self.changed.emit()
 
     # -- Switch of the connector hub gate (administrators) -----------------------------
@@ -5795,6 +6188,7 @@ class SuiteQtBridge(QObject):
 
     def _on_twin_open(self) -> None:
         self._twin_link = "live"
+        self._twin_state = twin_feed.empty_state()  # a new connection counts its frames anew
         self.adminSwitchesChanged.emit()
 
     async def _run_twin_feed(self) -> None:
@@ -5829,10 +6223,11 @@ class SuiteQtBridge(QObject):
             result = None
         self._tool_arms_error = tool_arms.status_for(result)
         self._tool_arms = tool_arms.parse_report(result[1]) if result is not None and not self._tool_arms_error else None
+        self._tool_arms_read_at = time.monotonic()
 
     @Property("QVariantMap", notify=adminSwitchesChanged)
     def toolArmsView(self) -> dict:
-        view = tool_arms.view(self._tool_arms)
+        view = tool_arms.view(self._tool_arms, time.monotonic() - self._tool_arms_read_at)
         view["error"] = self._tool_arms_error
         return view
 
@@ -6573,6 +6968,21 @@ class SuiteQtBridge(QObject):
             return
         asyncio.ensure_future(self._save_security(patch))
 
+    @Slot(bool, str, bool, result="QVariantMap")
+    def safetyConfirmation(self, fram_erase: bool, estop_watch_text: str, latch_global_stop: bool) -> dict:
+        """What has to be confirmed before these safety options are saved ({} when nothing): turning the latch of the global stop off,
+        and turning the F-RAM erase on."""
+        state = self._security_state
+        latch = (state or {}).get("safety", {}).get("latchGlobalStop")
+        texts = []
+        if latch and latch["value"] and not latch_global_stop and not server_security.is_locked(latch["source"]):
+            texts.append(("TITLE_SECURITY_LATCH_OFF", "MSG_SECURITY_LATCH_OFF_CONFIRM"))
+        if self.safetyNeedsConfirmation(fram_erase, estop_watch_text):
+            texts.append(("TITLE_SECURITY_FRAMOP", "MSG_SECURITY_FRAMOP_CONFIRM"))
+        if not texts:
+            return {}
+        return {"title": _(texts[0][0]), "text": "\n\n".join(_(text) for _title, text in texts)}
+
     @Slot(bool, bool, str, result=bool)
     def safetyNeedsConfirmation(self, fram_erase: bool, estop_watch_text: str) -> bool:
         body = self._safety_body(True, fram_erase, estop_watch_text)
@@ -6701,6 +7111,8 @@ class SuiteQtBridge(QObject):
         self._security_error = ""
         self._security_warning = ""
         result = await conn.put_admin_server_config(patch)
+        if conn is not self._controller.active_connection:
+            return  # another server was chosen while this one answered
         if result is None:
             self._security_error = _("MSG_ADMIN_LOAD_ERROR")
         else:
@@ -6713,7 +7125,11 @@ class SuiteQtBridge(QObject):
                 if state is not None:
                     self._security_state = state
                 self._security_warning = server_security.known_warning(body.get("warnings"))
-                self._security_message = _("COMMON_SAVED")
+                missing = server_security.not_applied(patch, state) if state is not None else []
+                if missing:
+                    self._security_error = _("SECURITY_NOT_APPLIED", items=", ".join(missing))
+                else:
+                    self._security_message = _("COMMON_SAVED")
                 if self._dispatcher_reload_pending():
                     asyncio.ensure_future(self._follow_dispatcher_reload())
         self.changed.emit()
@@ -7288,14 +7704,37 @@ class SuiteQtBridge(QObject):
             self.ecosystemChanged.emit()
             return
 
+        body = _telemetry_points(body, "bucketStart" if is_aggregate else "timestamp")
+        self._tel_rows = ("bucketStart" if is_aggregate else "timestamp", body) if body else None
         self._tel_status_text = "" if body else _("MSG_TELEMETRY_NO_DATA")
         if is_aggregate:
             self._render_telemetry_bar_chart(body)
-            self._update_telemetry_stats([float(b.get("value", 0)) for b in body])
         else:
             self._render_telemetry_line_chart(body)
-            self._update_telemetry_stats([float(p.get("value", 0)) for p in body])
+        self._update_telemetry_stats([point["value"] for point in body])
         self.ecosystemChanged.emit()
+
+    @Slot(str)
+    def exportTelemetryCsv(self, file_url: str) -> None:
+        """Saves the points of the last answer, as read, to a CSV file."""
+        if not file_url or not self._tel_rows:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        time_key, rows = self._tel_rows
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([time_key, "value"])
+                writer.writerows([f"{row[time_key]:.0f}", row["value"]] for row in rows)
+        except OSError as error:
+            self._tel_status_text = str(error)
+        self.ecosystemChanged.emit()
+
+    @Property(bool, notify=ecosystemChanged)
+    def telemetryCanExport(self) -> bool:
+        return bool(self._tel_rows)
 
     def _render_empty_telemetry_chart(self) -> None:
         self._tel_chart_mode = "empty"
@@ -8005,8 +8444,7 @@ class SuiteQtBridge(QObject):
         target = target if isinstance(target, int) and not isinstance(target, bool) else 0
         next_index = (target + direction) % n
         atc["targetIndex"] = next_index
-        atc["currentIndex"] = next_index
-        atc["homed"] = True
+        atc["currentIndex"] = next_index  # stepping does not reference the changer: "homed" stays as it was
         self._kbs_patch({"atcRevolver": atc})
 
     @Slot(int)
@@ -8221,6 +8659,10 @@ class SuiteQtBridge(QObject):
         module_key = _MODULE_CONFIGS[key]["module_key"]
         module = dict(robot.module(module_key))
         module["enabled"] = False
+        # Nothing is left switched on in a module that is switched off.
+        for output in ("ssrActive", "pumpActive", "valveActive"):
+            if output in module:
+                module[output] = False
         robot.set_module(module_key, module)
         self._controller.push_active_state()
         self.changed.emit()
@@ -8510,7 +8952,7 @@ class SuiteQtBridge(QObject):
         ]
         if has_xy_table:
             fields += [
-                {"field": f, "label": f"Table {f[1].upper()} (mm)", "value": float(pos.get(f, 0) or 0), "min": _ATC_TABLE_RANGE_MM[0], "max": _ATC_TABLE_RANGE_MM[1]}
+                {"field": f, "label": _("LBL_ATC_TABLE_AXIS", axis=f[1].upper()), "value": float(pos.get(f, 0) or 0), "min": _ATC_TABLE_RANGE_MM[0], "max": _ATC_TABLE_RANGE_MM[1]}
                 for f in _ATC_TABLE_FIELDS
             ]
         return fields
@@ -8727,8 +9169,14 @@ class SuiteQtBridge(QObject):
         local_path = QUrl(path).toLocalFile() or path
         if not local_path:
             return
-        with open(local_path, "w", encoding="utf-8") as f:
-            json.dump(self._atc_config(), f, indent=2)
+        try:
+            with open(local_path, "w", encoding="utf-8") as f:
+                json.dump(self._atc_config(), f, indent=2)
+        except OSError as exc:
+            self._atc_load_error = str(exc)
+        else:
+            self._atc_load_error = ""
+        self.changed.emit()
 
     @Property(str, notify=atcChanged)
     def atcLoadError(self) -> str:
@@ -8754,11 +9202,11 @@ class SuiteQtBridge(QObject):
         try:
             with open(local_path, encoding="utf-8") as f:
                 data = json.load(f)
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             self._atc_load_error = str(exc)
             self.changed.emit()
             return
-        if not isinstance(data, dict) or "type" not in data:
+        if not valid_atc_config(data):
             self._atc_load_error = _("MSG_ATC_INVALID_CONFIG")
             self.changed.emit()
             return
@@ -8834,7 +9282,7 @@ class SuiteQtBridge(QObject):
             while True:
                 got_a_frame = False
                 conn = self._controller.active_connection
-                async for frame in iter_mjpeg_frames(url, conn.auth_headers() if conn is not None else None):
+                async for frame in iter_mjpeg_frames(url, conn.auth_headers() if conn is not None else None, conn._http_verify() if conn is not None else True):
                     if not got_a_frame:
                         got_a_frame = True
                         attempt = 0
@@ -8906,7 +9354,6 @@ class SuiteQtBridge(QObject):
                 "usbDevices": self._camera_usb_devices.get(camera.id, []),
                 "discoveryStatusText": disc_text,
                 "discoveryStatusColor": disc_color,
-                "ptzError": self._camera_ptz_error.get(camera.id, ""),
             })
         return result
 
@@ -9153,26 +9600,54 @@ class SuiteQtBridge(QObject):
 
     @Slot(int, int, int, int)
     def sendCameraPtz(self, camera_id: int, pan: int, tilt: int, zoom: int) -> None:
-        asyncio.ensure_future(self._run_ptz(camera_id, pan, tilt, zoom))
-
-    async def _run_ptz(self, camera_id: int, pan: int, tilt: int, zoom: int) -> None:
+        """A move (0, 0, 0 stops). The camera keeps moving until it is told to stop, so the program remembers which one it set moving."""
+        if not (pan or tilt or zoom):
+            self.stopCameraPtz(camera_id)
+            return
         camera = self._current_camera(camera_id)
         conn = self._controller.active_connection
         if camera is None or conn is None or not camera.ip_host:
             return
-        result = await conn.send_ptz(camera_id, camera.ip_host, camera.ip_username, camera.ip_password, pan, tilt, zoom)
-        if result is None:
-            self._camera_ptz_error[camera_id] = _("MSG_PTZ_FAILED")
-            self.cameraCardsChanged.emit()
-            return
-        status, body = result
-        if status == 200 and isinstance(body, dict) and body.get("ok") is True:
-            self._camera_ptz_error.pop(camera_id, None)
-            self.cameraCardsChanged.emit()
-            return
-        error = body.get("error") if isinstance(body, dict) else None
-        self._camera_ptz_error[camera_id] = str(error) if error else _("MSG_PTZ_FAILED")
-        self.cameraCardsChanged.emit()
+        target = (conn, camera.ip_host, camera.ip_username, camera.ip_password)
+        self._ptz_moving[camera_id] = target
+        self._queue_ptz(camera_id, target, pan, tilt, zoom, 1)
+
+    @Slot(int)
+    def stopCameraPtz(self, camera_id: int) -> None:
+        """Stops a camera this program set moving, on the server and address it was moved through, trying again if it fails."""
+        target = self._ptz_moving.pop(camera_id, None)
+        if target is not None:
+            self._queue_ptz(camera_id, target, 0, 0, 0, PTZ_STOP_ATTEMPTS)
+
+    def _queue_ptz(self, camera_id: int, target: tuple, pan: int, tilt: int, zoom: int, attempts: int) -> None:
+        previous = self._ptz_tasks.get(camera_id)
+        self._ptz_tasks[camera_id] = asyncio.ensure_future(self._run_ptz(previous, camera_id, target, pan, tilt, zoom, attempts))
+
+    async def _run_ptz(self, previous, camera_id: int, target: tuple, pan: int, tilt: int, zoom: int, attempts: int) -> None:
+        if previous is not None:
+            await asyncio.wait([previous])  # in order: a stop never overtakes the move it ends
+        conn, host, username, password = target
+        message = ""
+        for attempt in range(attempts):
+            result = await conn.send_ptz(camera_id, host, username, password, pan, tilt, zoom)
+            if result is not None and result[0] == 200 and isinstance(result[1], dict) and result[1].get("ok") is True:
+                message = ""
+                break
+            body = result[1] if result is not None else None
+            error = body.get("error") if isinstance(body, dict) else None
+            message = str(error) if error else _("MSG_PTZ_FAILED")
+            if attempt + 1 < attempts:
+                await asyncio.sleep(PTZ_STOP_RETRY_S)
+        if message != self._camera_ptz_error.get(camera_id, ""):
+            if message:
+                self._camera_ptz_error[camera_id] = message
+            else:
+                self._camera_ptz_error.pop(camera_id, None)
+            self.ptzErrorChanged.emit()
+
+    @Property("QVariantMap", notify=ptzErrorChanged)
+    def cameraPtzErrors(self) -> dict:
+        return {str(camera_id): message for camera_id, message in self._camera_ptz_error.items()}
 
     async def _poll_camera_status(self) -> None:
         conn = self._controller.active_connection
@@ -9522,15 +9997,16 @@ class SuiteQtBridge(QObject):
         if len(log) > 300:
             del log[: len(log) - 300]
 
-    def _flasher_apply_patch(self, key: str, patch: dict) -> None:
+    def _flasher_apply_patch(self, key: str, patch: dict, plan: dict | None = None) -> None:
         ctrl = self._flasher_controller.get(key)
         if ctrl is None:
             return
-        tier = self._flasher_tier[key]
+        tier = plan["tier"] if plan else self._flasher_tier[key]
         if tier == "kinematicBrain":
             ctrl.set_kinematic_brain(patch)
         else:
-            robot = self._flasher_current_robot(key)
+            # the board that was flashed, whatever is chosen on screen by now
+            robot = next((r for r in ctrl.robots if r.id == plan["robot_id"]), None) if plan else self._flasher_current_robot(key)
             if robot is None:
                 return
             if tier == "urtcHead":
@@ -9566,7 +10042,9 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def selectFlasherTier(self, tier: str) -> None:
         key = self._flasher_active_key()
-        if key is not None:
+        if key is not None and not self._flasher_flashing.get(key):
+            if tier != self._flasher_tier[key]:
+                self._flasher_file[key] = None  # a file chosen for one board is not for another
             self._flasher_tier[key] = tier
             self._flasher_fram_supported[key] = None
             self._flasher_fram_result[key] = ""
@@ -9598,7 +10076,9 @@ class SuiteQtBridge(QObject):
     @Slot(str)
     def selectFlasherRobot(self, robot_id: str) -> None:
         key = self._flasher_active_key()
-        if key is not None:
+        if key is not None and not self._flasher_flashing.get(key):
+            if (robot_id or None) != self._flasher_robot_id[key]:
+                self._flasher_file[key] = None
             self._flasher_robot_id[key] = robot_id or None
             self.changed.emit()
 
@@ -9942,7 +10422,29 @@ class SuiteQtBridge(QObject):
         file = self._flasher_file.get(key)
         if target is None or not file:
             return
-        asyncio.ensure_future(self._run_flash(key, target, file))
+        if any(self._flasher_flashing.values()):
+            self._set_notice(_("MSG_FLASH_RUNNING"), "warn")
+            return
+        if any(robot.is_playing for robot in self._active_robots()):
+            self._set_notice(_("MSG_FLASH_ROBOTS_MOVING"), "warn")
+            return
+        # What was confirmed is fixed here: nothing ticked or chosen while the flash runs changes it.
+        plan = self._flasher_plan(key)
+        self._flasher_flashing[key] = True
+        asyncio.ensure_future(self._run_flash(key, target, file, plan))
+
+    def _flasher_plan(self, key: str) -> dict:
+        """The options, the board and the robot of a flash, as they are now."""
+        robot = self._flasher_current_robot(key)
+        return {
+            "hardware": self._flasher_is_hardware,
+            "allow_downgrade": self._flasher_allow_downgrade.get(key, False),
+            "erase_fram": self._flasher_erase_fram.get(key, False),
+            "fram_supported": self._flasher_fram_supported.get(key) is True,
+            "tier": self._flasher_tier.get(key),
+            "robot_id": robot.id if robot is not None else None,
+            "firmware_version": self._flasher_board_state(key).get("firmwareVersion"),
+        }
 
     def _flasher_on_progress(self, key: str, payload: object) -> None:
         """One live line of a real flash cycle: only while this panel's own hardware flash runs, so another session's flash never shows here."""
@@ -9959,12 +10461,13 @@ class SuiteQtBridge(QObject):
             self._flasher_push_log(key, label, "info")
         self.flasherChanged.emit()
 
-    async def _run_flash(self, key: str, target: CanOtaTarget, file: dict) -> None:
+    async def _run_flash(self, key: str, target: CanOtaTarget, file: dict, plan: dict | None = None) -> None:
+        plan = plan or self._flasher_plan(key)
         self._flasher_flashing[key] = True
         self._flasher_push_log(key, f"{_('LBL_FLASH_START')}: {file['name']} - {hop_description(target)}")
         self.flasherChanged.emit()
         try:
-            if self._flasher_is_hardware:
+            if plan["hardware"]:
                 resolved = resolve_hardware_target(target)
                 if not resolved:
                     self._flasher_push_log(key, _("LBL_HARDWARE_TARGET_UNREACHABLE"), "error")
@@ -9972,16 +10475,16 @@ class SuiteQtBridge(QObject):
                 self._flasher_progress[key] = {"label": _("FLASHER_PROGRESS_CONNECTING"), "percent": 0}
                 self.flasherChanged.emit()
                 refusal = flash_preflight(
-                    file.get("hardware_id"), file.get("version_tag"), self._flasher_board_state(key).get("firmwareVersion"),
-                    self._flasher_allow_downgrade.get(key, False), self._flasher_erase_fram.get(key, False),
-                    self._flasher_fram_supported.get(key) is True, self._flasher_tier.get(key),
+                    file.get("hardware_id"), file.get("version_tag"), plan["firmware_version"],
+                    plan["allow_downgrade"], plan["erase_fram"],
+                    plan["fram_supported"], plan["tier"],
                 )
                 if refusal:
                     self._flasher_push_log(key, _("FLASHER_PREFLIGHT_" + refusal.upper()), "error")
                     self._flasher_progress[key] = {"label": "", "percent": 0}
                     return
                 # The installed version could not be read and the downgrade choice is ticked: the flash goes on and the log says it was not compared.
-                if self._flasher_allow_downgrade.get(key, False) and parse_version_full(self._flasher_board_state(key).get("firmwareVersion")) is None:
+                if plan["allow_downgrade"] and parse_version_full(plan["firmware_version"]) is None:
                     self._flasher_push_log(key, _("FLASHER_INSTALLED_UNKNOWN_ALLOWED"), "info")
                 version_major, version_minor = parse_version_tag(file.get("version_tag"))
                 hardware_id_number = int(file["hardware_id"], 0) if file.get("hardware_id") else 0
@@ -10014,7 +10517,7 @@ class SuiteQtBridge(QObject):
                         version_major,
                         version_minor,
                         hardware_id_number,
-                        flash_signing_options(file.get("version_tag"), self._flasher_board_state(key).get("firmwareVersion"), file.get("signature"), {"target": file.get("target"), "min_bootloader": file.get("min_bootloader")}, file.get("header")),
+                        flash_signing_options(file.get("version_tag"), plan["firmware_version"], file.get("signature"), {"target": file.get("target"), "min_bootloader": file.get("min_bootloader")}, file.get("header")),
                     )
                 finally:
                     if progress_signal is not None:
@@ -10022,8 +10525,8 @@ class SuiteQtBridge(QObject):
                 if result.success:
                     self._flasher_progress[key] = {"label": _("FLASHER_PROGRESS_DONE"), "percent": 100}
                     self._flasher_push_log(key, _("LBL_FLASH_DONE"), "ok")
-                    self._flasher_apply_patch(key, {"firmwareVersion": file.get("version_tag") or file["name"].removesuffix(".bin")})
-                    if self._flasher_erase_fram.get(key, False):
+                    self._flasher_apply_patch(key, {"firmwareVersion": file.get("version_tag") or file["name"].removesuffix(".bin")}, plan)
+                    if plan["erase_fram"]:
                         # the person ticked the erase and confirmed the flash, whose dialog says it: the word is the one the server and the bridge ask for
                         self._flasher_push_log(key, _("LOG_FRAMOP_AFTER_FLASH"))
                         erased = await hardware_fram_operation(conn, "erase", FRAM_ERASE_WORD)
@@ -10032,7 +10535,7 @@ class SuiteQtBridge(QObject):
                     self._flasher_push_log(key, f"{_('LBL_FLASH_HARDWARE_FAILED')}: {result.reason}", "error")
                 return
 
-            opts = FlashOptions(allow_downgrade=self._flasher_allow_downgrade.get(key, False), erase_fram=self._flasher_erase_fram.get(key, False))
+            opts = FlashOptions(allow_downgrade=plan["allow_downgrade"], erase_fram=plan["erase_fram"])
             last_phase = None
             async for progress in mock_flash(target, file["bytes"], opts):
                 last_phase = progress.phase
@@ -10044,7 +10547,7 @@ class SuiteQtBridge(QObject):
                 self._flasher_push_log(key, f"{_(f'FLASHER_PROGRESS_{progress.phase.upper()}')} ({progress.pages_sent}/{progress.pages_total})", "error" if progress.phase == "error" else "info")
             if last_phase != "error":
                 self._flasher_push_log(key, _("LBL_FLASH_DONE"), "ok")
-                self._flasher_apply_patch(key, {"firmwareVersion": file["name"].removesuffix(".bin")})
+                self._flasher_apply_patch(key, {"firmwareVersion": file["name"].removesuffix(".bin")}, plan)
         finally:
             self._flasher_flashing[key] = False
             self.flasherChanged.emit()
@@ -10497,7 +11000,7 @@ class SuiteQtBridge(QObject):
         if robot is None:
             return _("LBL_NO_ROBOT_SELECTED")
         if self._viewport_render_failed:
-            return f"3D rendering unavailable on this machine: {self._viewport_render_error}"
+            return _("MSG_VIEWPORT_UNAVAILABLE", error=self._viewport_render_error)
         if robot.model not in _VIEWPORT_SUPPORTED_MODELS:
             return _("MSG_UNSUPPORTED_MODEL", model=robot.model, models=", ".join(sorted(_VIEWPORT_SUPPORTED_MODELS)))
         return ""
@@ -10620,6 +11123,27 @@ class SuiteQtBridge(QObject):
         self.overviewChanged.emit()
 
 
+def _load_failure_window(problems: list[str], log_path: Path) -> QQmlApplicationEngine:
+    """The interface did not load: the reason goes to a file and to a plain window, since the packaged program
+    has no console. The window uses nothing of the interface that failed, not even the Qt controls."""
+    text = "\n".join(problems) or "no reason was reported"
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(text + "\n", encoding="utf-8")
+    except OSError as error:
+        logger.error("the load failure could not be written to %s: %s", log_path, error)
+    logger.error("the interface did not load: %s", text)
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("failureTitle", _("TITLE_LOAD_FAILURE"))
+    engine.rootContext().setContextProperty("failureText", _("MSG_LOAD_FAILURE", path=str(log_path)) + "\n\n" + text[:2000])
+    engine.loadData(
+        b"import QtQuick\nimport QtQuick.Window\n"
+        b"Window { visible: true; width: 720; height: 420; title: failureTitle\n"
+        b"  Text { anchors.fill: parent; anchors.margins: 16; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: failureText } }\n"
+    )
+    return engine
+
+
 def run_qtquick() -> int:
     # Qt6's default rounding policy snaps a fractional OS scale factor (125%/150%/175%, common on a 27"-32" 4K
     # monitor) to the nearest whole integer, which reads as slightly blurry or mis-sized fixed-pixel controls.
@@ -10675,6 +11199,7 @@ def run_qtquick() -> int:
     )
     for remembered in credential_store.load_servers():
         controller.add_server(remembered)
+    bridge.reportDamagedConfig()
 
     engine = QQmlApplicationEngine()
     engine.addImageProvider("catalogFrame", catalog_frame_provider)
@@ -10684,10 +11209,15 @@ def run_qtquick() -> int:
     engine.addImageProvider("cameraMedia", media_frame_provider)
     engine.rootContext().setContextProperty("suiteBackend", bridge)
     engine.rootContext().setContextProperty("controller", controller)
+    problems: list[str] = []
+    engine.warnings.connect(lambda warnings: problems.extend(w.toString() for w in warnings))
     engine.load(QUrl.fromLocalFile(str(QML_PATH)))
-    bridge.extras.lookForNewerSuite()
     if not engine.rootObjects():
+        fallback = _load_failure_window(problems, CONFIG_FILE_PATH.with_name("hydra_suite_error.log"))
+        if fallback.rootObjects():
+            app.exec()
         return 1
+    bridge.extras.lookForNewerSuite()
 
     with loop:
         return loop.run_forever()

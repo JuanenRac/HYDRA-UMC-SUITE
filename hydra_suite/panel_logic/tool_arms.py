@@ -106,10 +106,19 @@ def _row(arm: dict) -> str:
     return "  |  ".join(parts)
 
 
-def view(report: dict | None) -> dict:
+def aged(report: dict, elapsed_s: float) -> dict:
+    """The report as it is `elapsed_s` seconds after it was read: every age grows and an old report turns stale, so it
+    is never shown as safe just because nobody asked again."""
+    arms = [dict(a, ageSeconds=a["ageSeconds"] + elapsed_s, stale=a["stale"] or a["ageSeconds"] + elapsed_s > report["ttlSeconds"]) for a in report["arms"]]
+    turned = sum(1 for before, after in zip(report["arms"], arms) if after["stale"] and not before["stale"])
+    return dict(report, arms=arms, staleCount=report["staleCount"] + turned)
+
+
+def view(report: dict | None, elapsed_s: float = 0.0) -> dict:
     """What the screen shows; every key is always there so the screen can bind to it."""
     if report is None:
         return {"available": False, "summary": "", "rows": [], "empty": "", "staleNote": ""}
+    report = aged(report, max(0.0, elapsed_s))
     rows = [{"text": _row(a), "level": level_of(a)} for a in sorted_arms(report["arms"])]
     return {
         "available": True,

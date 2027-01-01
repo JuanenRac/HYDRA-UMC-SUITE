@@ -5,8 +5,8 @@
 #
 # The vacuum-table module went from a bare parametric box to a catalog of
 # six real STL models shared byte-for-byte with HYDRA-UMC-STUDIO's own
-# public/models/vacuum-tables/. This verifies the parts NOT already covered
-# by verify_module_config_panel.py's panel-level checks: that every catalog
+# public/models/vacuum-tables/. This verifies what the checks of the screens do
+# not: that every catalog
 # STL is a valid binary mesh whose real bounding box matches its declared
 # millimetre dimensions once module_rig places it in the Y-up metre world,
 # and that select_vacuum_table()/vacuum_table_model() honour the same

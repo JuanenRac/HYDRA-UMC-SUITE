@@ -7,5 +7,5 @@
 
 ## Guidelines
 1. **Qt Threading**: Never perform network I/O on the main GUI thread. Use `qasync` or `QThread`.
-2. **Styling**: Use the provided `industrial_dark.qss` for new widgets.
+2. **Styling**: Use the colours of the window in `assets/qml/Main.qml` for new screens.
 3. **Kinematics**: New robot models must be verified against the STUDIO implementation.

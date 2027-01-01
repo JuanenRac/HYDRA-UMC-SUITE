@@ -576,7 +576,7 @@ def _run() -> None:
 
     assert bridge.kbsAtcIndex == 1 and bridge.kbsToolCount == 6 and bridge.kbsHomed is False
     bridge.stepKbsAtc(1)
-    assert bridge.kbsAtcIndex == 2 and bridge.kbsHomed is True, "stepping always sets homed True, matching _on_atc_step()'s own real behavior"
+    assert bridge.kbsAtcIndex == 2 and bridge.kbsHomed is False, "stepping the changer does not mark it referenced"
     bridge.stepKbsAtc(-1)
     assert bridge.kbsAtcIndex == 1
 
@@ -655,6 +655,7 @@ def _run() -> None:
     assert bridge.moduleTargetTemp == 80 and bridge.moduleSsrOn is True
     bridge.disableModuleConfig()
     bridge.enableModuleConfig()
+    assert bridge.moduleSsrOn is False, "switching the module off leaves no output on"
     assert (bridge.moduleWidth, bridge.moduleLength) == (260, 100)
     bridge.selectHeatedModel("../../bad")
     assert bridge.heatedModelId == "255x255x5"
@@ -681,6 +682,7 @@ def _run() -> None:
     bridge.disableModuleConfig()
     bridge.enableModuleConfig()
     assert (bridge.moduleWidth, bridge.moduleLength) == (237, 150), "enable preserves custom footprint"
+    assert bridge.modulePumpOn is False and bridge.moduleValveOn is False, "switching the module off leaves no output on"
     bridge.selectVacuumModel("../../invalid.stl")
     assert bridge.vacuumModelId == "232x217x15" and bridge.moduleWidth == 237
     bridge.selectVacuumModel("232x217x15")
@@ -849,16 +851,18 @@ def _run() -> None:
 
     cam2_model = cam_conn.state.active_controller.cameras[1]
     cam2_model.set_ip_host("192.168.0.211")
-    loop.run_until_complete(bridge._run_ptz(2, 60, 0, 0))
+    bridge.sendCameraPtz(2, 60, 0, 0)
+    loop.run_until_complete(bridge._ptz_tasks[2])
     assert ptz_calls == [(2, "192.168.0.211", "", "", 60, 0, 0)], "PTZ must forward THIS camera's own real host/credentials"
-    assert {c["id"]: c for c in bridge.camerasData}[2]["ptzError"] == ""
+    assert bridge.cameraPtzErrors.get("2", "") == ""
 
     async def _fake_send_ptz_fail(camera_id, host, username, password, pan, tilt, zoom):
         return 200, {"ok": False, "error": "no motorized PTZ hardware"}
 
     cam_conn.send_ptz = _fake_send_ptz_fail
-    loop.run_until_complete(bridge._run_ptz(2, 0, 60, 0))
-    assert {c["id"]: c for c in bridge.camerasData}[2]["ptzError"] == "no motorized PTZ hardware"
+    bridge.sendCameraPtz(2, 0, 60, 0)
+    loop.run_until_complete(bridge._ptz_tasks[2])
+    assert bridge.cameraPtzErrors.get("2") == "no motorized PTZ hardware"
 
     bridge.removeServer(cam_conn_id)
 
@@ -1048,7 +1052,7 @@ def _run() -> None:
             {
                 "id": "c1", "name": "Test Cell", "ip": "10.0.0.5",
                 "robots": [
-                    {"id": "r1", "model": "6DOF", "role": "Idle", "online": True, "speed": 80, "acceleration": 50},
+                    {"id": "r1", "model": "6DOF", "role": "Idle", "online": True, "speed": 80, "acceleration": 50, "joints": {f"j{i}": 0.0 for i in range(1, 7)}},
                     {"id": "r2", "model": "6DOF", "role": "Idle", "online": False, "speed": 100, "acceleration": 100},
                 ],
             }

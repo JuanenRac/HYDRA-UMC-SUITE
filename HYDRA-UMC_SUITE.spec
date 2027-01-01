@@ -20,7 +20,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets', 'assets')] + [(os.path.join(_PYSIDE_PLUGINS, name), 'PySide6/plugins/' + name) for name in ('platforms', 'styles', 'imageformats', 'iconengines')],
+    datas=[('assets', 'assets'), ('images', 'images')] + [(os.path.join(_PYSIDE_PLUGINS, name), 'PySide6/plugins/' + name) for name in ('platforms', 'styles', 'imageformats', 'iconengines')],
     hiddenimports=['qasync', 'websockets', 'zeroconf', 'zeroconf.asyncio', 'zeroconf._utils.ipaddress', 'ifaddr', 'PySide6.QtOpenGL', 'OpenGL.platform.win32', 'keyring', 'keyring.backends', 'keyring.backends.Windows', 'keyring.backends.macOS', 'keyring.backends.SecretService', 'keyring.backends.kwallet', 'keyring.backends.fail', 'keyring.backends.null'],
     hookspath=[],
     hooksconfig={},

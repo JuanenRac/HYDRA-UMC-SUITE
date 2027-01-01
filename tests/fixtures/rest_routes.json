@@ -53,6 +53,7 @@
   "/api/hardware/fram/{p}",
   "/api/hil-bridge/settings",
   "/api/hydra-info",
+  "/api/logout",
   "/api/models",
   "/api/motion/capability",
   "/api/ops-agent/proposals",

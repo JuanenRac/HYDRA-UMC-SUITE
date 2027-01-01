@@ -318,7 +318,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --label build-failed --state open --json number --jq '.[0].number // empty')"
+          title="Build failed: $GITHUB_WORKFLOW"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --label build-failed --state open --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
           bad=""
           for r in $RESULTS; do [ "$r" = "success" ] || bad="$bad $r"; done
           # the draft job is skipped on purpose in a dry run; in any other case it must have passed
@@ -329,7 +330,7 @@ jobs:
               gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
             else
               gh label create build-failed --repo "$GITHUB_REPOSITORY" --color B60205 --description "A build in GitHub Actions failed" 2>/dev/null || true
-              gh issue create --repo "$GITHUB_REPOSITORY" --label build-failed --title "Build failed" --body "$body"
+              gh issue create --repo "$GITHUB_REPOSITORY" --label build-failed --title "$title" --body "$body"
             fi
             echo "### The build failed: issue build-failed updated" >> "$GITHUB_STEP_SUMMARY"
           elif [ -n "$number" ]; then

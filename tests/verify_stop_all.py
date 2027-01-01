@@ -224,7 +224,7 @@ async def run_client(port):
     result = await conn.stop_all()
     sent = [b for _p, b in Behaviour.command_requests if b["command"] in ("valve", "pump")]
     check("outputs: the valve and the pump that were on are switched off", sorted((b["command"], b["params"]["index"], b["params"]["state"]) for b in sent), [("pump", 1, False), ("valve", 0, False)])
-    check("outputs: confirmed off is clean", result.is_clean, True)
+    check("outputs: confirmed off needs no attention, and one by one is never clean", (result.attention_robots, result.is_clean), ([], False))
 
     reset(status=500, body={"error": "boom"})
     Behaviour.refuse_commands = {"pump"}
@@ -332,6 +332,15 @@ def check_qml_shell():
     check("qml: a clean result is ok", bridge.stopAllSeverity, "ok")
     source = qt_suite.QML_PATH.read_text(encoding="utf-8")
     check("qml: F12 is an application-wide shortcut", 'sequence: "F12"' in source and "Qt.ApplicationShortcut" in source, True)
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    roots[0].requestActivate()
+    QTest.qWait(200)
+    before = len(calls)
+    QTest.keyClick(roots[0], Qt.Key.Key_F12)
+    QTest.qWait(100)
+    check("qml: pressing F12 stops", len(calls), before + 1)
     check_stop_over_every_window(roots[0], calls)
 
 

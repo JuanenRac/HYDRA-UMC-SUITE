@@ -195,6 +195,28 @@ def _orchestrator(raw: object) -> dict | None:
     return None if retry is None else {"retry": retry, "editable": raw.get("editable") is True}
 
 
+def not_applied(patch: dict, state: dict) -> list[str]:
+    """The options of `patch` ("section.option") whose value in the state the server answered with is not the one asked for.
+    An option that state does not report cannot be compared and is not listed."""
+    missing = []
+    for section, wanted in patch.items():
+        saved = state.get(section)
+        if not isinstance(wanted, dict) or not isinstance(saved, dict):
+            continue
+        for key, value in wanted.items():
+            if section == "orchestrator" and key == "retryServer":
+                current = saved.get("retry")
+            elif section == "ingest":
+                entry = saved.get("keysFile") if key == "proposalKeysFile" else saved.get("switches", {}).get(key)
+                current = entry.get("value") if isinstance(entry, dict) else None
+            else:
+                entry = saved.get(key)
+                current = entry.get("value") if isinstance(entry, dict) else None
+            if isinstance(value, (bool, int, str)) and current is not None and current != value:
+                missing.append(f"{section}.{key}")
+    return missing
+
+
 def orchestrator_patch(retry: bool) -> dict:
     """The request body for the global stop retry of the orchestrator (on by default; the orchestrator reads it when it starts)."""
     return {"orchestrator": {"retryServer": bool(retry)}}
@@ -863,71 +885,71 @@ def ble_patch(mode: str, require_encryption: bool) -> dict | None:
 
 
 def known_warning(warnings: object) -> str:
-    """The sentence for the warning of a PUT answer that this screen knows ("" when there is none)."""
+    """The sentences for every warning of a PUT answer that this screen knows, one per line ("" when there is none)."""
     if not isinstance(warnings, list):
         return ""
-    sentence = ""
+    sentences: list[str] = []
     if "global_stop_key_stored" in warnings:
-        sentence = _("SECURITY_STOPSIGN_KEY_WARNING")
+        sentences.append(_("SECURITY_STOPSIGN_KEY_WARNING"))
     if "global_stop_signed" in warnings:
-        sentence = _("SECURITY_STOPSIGN_ON_WARNING")
+        sentences.append(_("SECURITY_STOPSIGN_ON_WARNING"))
     if "global_stop_unsigned" in warnings:
-        sentence = _("SECURITY_STOPSIGN_OFF_WARNING")
+        sentences.append(_("SECURITY_STOPSIGN_OFF_WARNING"))
     if "info_auth_off" in warnings:
-        sentence = _("SECURITY_INFO_OFF_WARNING")
+        sentences.append(_("SECURITY_INFO_OFF_WARNING"))
     if "ble_commands_unencrypted" in warnings:
-        sentence = _("SECURITY_BLE_UNENCRYPTED_WARNING")
+        sentences.append(_("SECURITY_BLE_UNENCRYPTED_WARNING"))
     if "mqtt_commands_on" in warnings:
-        sentence = _("SECURITY_MQTT_COMMANDS_WARNING")
+        sentences.append(_("SECURITY_MQTT_COMMANDS_WARNING"))
     if "voice_heard_text_on" in warnings:
-        sentence = _("SECURITY_VOICE_HEARD_WARNING")
+        sentences.append(_("SECURITY_VOICE_HEARD_WARNING"))
     if "voice_confidence_off" in warnings:
-        sentence = _("SECURITY_VOICE_CONFIDENCE_WARNING")
+        sentences.append(_("SECURITY_VOICE_CONFIDENCE_WARNING"))
     if "robot_enable_allowed" in warnings:
-        sentence = _("SECURITY_ROBOTS_WARNING")
+        sentences.append(_("SECURITY_ROBOTS_WARNING"))
     if "health_open" in warnings:
-        sentence = _("SECURITY_HEALTH_WARNING")
+        sentences.append(_("SECURITY_HEALTH_WARNING"))
     if "jwt_eddsa_on" in warnings:
-        sentence = _("SECURITY_AUTH_EDDSA_WARNING")
+        sentences.append(_("SECURITY_AUTH_EDDSA_WARNING"))
     if "jwt_hs256_refused" in warnings:
-        sentence = _("SECURITY_AUTH_HS256_REFUSED_WARNING")
+        sentences.append(_("SECURITY_AUTH_HS256_REFUSED_WARNING"))
     if "trusted_networks_on" in warnings:
-        sentence = _("SECURITY_TRUSTED_WARNING")
+        sentences.append(_("SECURITY_TRUSTED_WARNING"))
     if "connection_address_recorded" in warnings:
-        sentence = _("SECURITY_CONNECTIONS_WARNING")
+        sentences.append(_("SECURITY_CONNECTIONS_WARNING"))
     if "camera_open" in warnings:
-        sentence = _("SECURITY_EXPOSURE_CAMERA_WARNING")
+        sentences.append(_("SECURITY_EXPOSURE_CAMERA_WARNING"))
     if "ws_query_token_allowed" in warnings:
-        sentence = _("SECURITY_EXPOSURE_WS_WARNING")
+        sentences.append(_("SECURITY_EXPOSURE_WS_WARNING"))
     if "log_redaction_off" in warnings:
-        sentence = _("SECURITY_EXPOSURE_LOG_WARNING")
+        sentences.append(_("SECURITY_EXPOSURE_LOG_WARNING"))
     if "camera_credentials_in_arguments" in warnings:
-        sentence = _("SECURITY_INSTALL_CAMERA_WARNING")
+        sentences.append(_("SECURITY_INSTALL_CAMERA_WARNING"))
     if "new_install_tls_off" in warnings:
-        sentence = _("SECURITY_INSTALL_TLS_WARNING")
+        sentences.append(_("SECURITY_INSTALL_TLS_WARNING"))
     if "job_stop_relay_on" in warnings:
-        sentence = _("SECURITY_JD_WARNING_RELAY")
+        sentences.append(_("SECURITY_JD_WARNING_RELAY"))
     if "job_executor_on" in warnings:
-        sentence = _("SECURITY_JD_WARNING_EXEC")
+        sentences.append(_("SECURITY_JD_WARNING_EXEC"))
     if "job_executor_live" in warnings:
-        sentence = _("SECURITY_JD_WARNING_EXEC_LIVE")
+        sentences.append(_("SECURITY_JD_WARNING_EXEC_LIVE"))
     if "job_stop_silent_server_state" in warnings:
-        sentence = _("SECURITY_JD_WARNING_SILENT")
+        sentences.append(_("SECURITY_JD_WARNING_SILENT"))
     if "replan_unconfirmed_allowed" in warnings:
-        sentence = _("SECURITY_JD_WARNING_REPLAN")
+        sentences.append(_("SECURITY_JD_WARNING_REPLAN"))
     if "orchestrator_stop_retry_off" in warnings:
-        sentence = _("SECURITY_ORCH_WARNING")
+        sentences.append(_("SECURITY_ORCH_WARNING"))
     if "mavlink_unsigned_allowed" in warnings:
-        sentence = _("SECURITY_MAVLINK_UNSIGNED_WARNING")
+        sentences.append(_("SECURITY_MAVLINK_UNSIGNED_WARNING"))
     if "mavlink_signing_off" in warnings:
-        sentence = _("SECURITY_MAVLINK_OFF_WARNING")
+        sentences.append(_("SECURITY_MAVLINK_OFF_WARNING"))
     if "rate_limits_loose" in warnings:
-        sentence = _("SECURITY_RL_LOOSE_WARNING")
+        sentences.append(_("SECURITY_RL_LOOSE_WARNING"))
     if "rate_limits_off" in warnings:
-        sentence = _("SECURITY_RL_OFF_WARNING")
+        sentences.append(_("SECURITY_RL_OFF_WARNING"))
     if any(isinstance(item, str) and item.startswith("bridge_") for item in warnings):
-        sentence = _("SECURITY_BRIDGES_WARNING")
-    return sentence
+        sentences.append(_("SECURITY_BRIDGES_WARNING"))
+    return "\n".join(dict.fromkeys(sentences))
 
 
 def _bridge_word(value: object) -> str:

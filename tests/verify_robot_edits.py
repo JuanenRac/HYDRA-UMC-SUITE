@@ -86,8 +86,9 @@ def screen() -> None:
     check("screen: and the table shows as enabled at once", conn.state.active_controller.robot_by_id("1").has_xy_table, True)
 
     sent.clear()
+    conn.state.active_controller.robot_by_id("1").xy_table["tableSize"]["width"] = 700  # something for the reset to undo
     bridge.resetXyTable()
-    check("screen: resetting writes the layout through the command", [c for _, c, _ in sent], ["xyTableConfig"] if sent else [])
+    check("screen: resetting writes the layout through the command", [c for _, c, _ in sent], ["xyTableConfig"])
     robot = conn.state.active_controller.robot_by_id("1")
     sent.clear()
     pushed.clear()

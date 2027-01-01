@@ -82,3 +82,50 @@ def build_bundle(servers: Iterable[dict], log_lines: Sequence[str]) -> bytes:
         archive.writestr("report.txt", redact(build_report(servers)))
         archive.writestr("client_log.txt", redact("\n".join(log_lines)) + "\n")
     return buffer.getvalue()
+
+
+# -- A copy of the settings ---------------------------------------------------------------------------------------
+# The copy holds the choices of this program that are about how it looks and, to keep or compare, the settings of
+# the server with every credential replaced by the marker. Accounts, pinned certificates, signature keys, Sim and
+# listen-only and the rest of the protections are never written nor read back.
+
+SETTINGS_FORMAT = "hydra-suite-settings"
+SETTINGS_MAX_BYTES = 8 * 1024 * 1024
+#: The choices that travel, each with the type it must have to be taken from a file.
+PORTABLE_KEYS: dict[str, tuple[type, ...]] = {
+    "language": (str,), "ui_scale": (int,), "help_level": (str,), "classic_menu": (bool,), "nav_closed": (list,),
+    "next_steps_hidden": (dict,), "read_aloud": (bool,), "read_aloud_speed": (int, float), "tours": (bool,),
+    "mapShowEvidence": (bool,),
+}
+_SECRET_KEY = re.compile(r"(?i)pass|secret|token|api_?key|private_?key|authorization|credential|pin$|pinhash")
+_URL_LOGIN = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s]+@")
+
+
+def without_secrets(value: object, name: str = "") -> object:
+    """A copy of a settings tree with whatever is a credential replaced, by the name of its key or inside an address."""
+    if name and _SECRET_KEY.search(name) and value not in (None, "", True, False):
+        return REDACTED
+    if isinstance(value, dict):
+        return {key: without_secrets(item, str(key)) for key, item in value.items()}
+    if isinstance(value, list):
+        return [without_secrets(item, name) for item in value]
+    if isinstance(value, str):
+        return _URL_TOKEN.sub(lambda m: m.group(1) + REDACTED, _URL_LOGIN.sub(lambda m: m.group(1) + REDACTED + "@", value))
+    return value
+
+
+def portable_preferences(config: object) -> dict:
+    """The entries of a configuration that may travel: only the known ones, with the right type."""
+    if not isinstance(config, dict):
+        return {}
+    return {
+        key: config[key] for key, kinds in PORTABLE_KEYS.items()
+        if key in config and type(config[key]) in kinds
+    }
+
+
+def settings_copy(config: dict, server_tree: dict | None) -> dict:
+    copy = {"format": SETTINGS_FORMAT, "version": 1, "suite": __version__, "program": portable_preferences(config)}
+    if server_tree is not None:
+        copy["server"] = without_secrets(server_tree)
+    return copy

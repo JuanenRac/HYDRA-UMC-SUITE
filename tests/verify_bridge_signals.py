@@ -263,6 +263,7 @@ KEEPS_GENERAL_SIGNAL = {
     "selectedRobotId", "canControlRobot", "selectedRobotLabel", "selectedRobotJoints", "selectedRobotSpeed", "selectedRobotAcceleration",
     "selectedRobotTransport", "canJogRobot", "canReleaseStop", "selectedRobotTool", "selectedRobotValves", "selectedRobotPumps", "viewportHasRobot", "viewportSupported",
     "viewportUnsupportedMessage",
+    "selectedRobotJogStep", "canJogCartesian", "canHomeRobot",  # of the selected robot, like canJogRobot
 }
 on_general = set()
 for index in range(meta.propertyCount()):

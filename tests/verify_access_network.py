@@ -85,7 +85,7 @@ def make_conn(port, role="operator"):
     conn = HydraConnection(ServerInfo(host="127.0.0.1", port=port, username="ana", password="pw"))
     conn._token = "tok"
     conn.role = role
-    conn.state = HydraState({"activeControllerId": "c1", "controllers": [{"id": "c1", "robots": [{"id": 1, "name": "A", "model": "Parol6 (6-DOF)"}, {"id": 2, "name": "B", "model": "Z1 (6-DOF)"}]}]})
+    conn.state = HydraState({"activeControllerId": "c1", "controllers": [{"id": "c1", "robots": [{"id": 1, "name": "A", "model": "Parol6 (6-DOF)", "joints": {f"j{i}": 0 for i in range(1, 7)}}, {"id": 2, "name": "B", "model": "Z1 (6-DOF)", "joints": {f"j{i}": 0 for i in range(1, 7)}}]}]})
     return conn
 
 
