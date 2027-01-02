@@ -257,6 +257,10 @@ jobs:
           for name in ("README.md", "CHANGELOG.md", "LICENSE"):
               if (repo / name).is_file():
                   items.append((repo / name, f"{top}/{name}", 0o644))
+          # the licences of the libraries that go inside the program
+          licenses = work / "THIRD_PARTY_LICENSES.txt"
+          subprocess.run([sys.executable, str(repo / "tools" / "make_third_party_licenses.py"), "--out", str(licenses)], check=True, cwd=repo)
+          items.append((licenses, f"{top}/THIRD_PARTY_LICENSES.txt", 0o644))
           for folder in ("docs", "language"):
               for path in sorted((repo / folder).rglob("*")):
                   if path.is_file():

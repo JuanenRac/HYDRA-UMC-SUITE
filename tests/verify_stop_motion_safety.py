@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -21,16 +22,17 @@ sys.path.insert(0, "tests")
 
 import httpx
 from steady_qasync_loop import SteadyLoop
+from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
 
 import qt_suite as qs
-from hydra_suite import access, i18n, kinematic_data, reach
+from hydra_suite import access, crash_log, i18n, kinematic_data, reach
 from hydra_suite.app import StopAllSummary, SuiteController, describe_stop_all
 from hydra_suite.models import HydraState, ServerInfo
 from hydra_suite.net import client as client_module
 from hydra_suite.net import discovery, tls_pin
 from hydra_suite.panel_logic import server_security, tool_arms, twin_feed
-from hydra_suite.net.client import HydraConnection, describe_rejection
+from hydra_suite.net.client import HydraConnection, describe_rejection, link_age_warning_s
 
 failures = 0
 
@@ -840,6 +842,144 @@ def menu_and_csv():
     check("menu: every entry takes the keyboard and has a name", all(word in entry for word in ("activeFocusOnTab: true", "Accessible.name", "Keys.onReturnPressed", "Keys.onSpacePressed")), True)
 
 
+class Socket:
+    """Answers pings until `alive` is cleared, then stays open and silent, like a pulled cable."""
+
+    def __init__(self):
+        self.alive = True
+        self.pings = 0
+
+    async def ping(self):
+        self.pings += 1
+        pong = asyncio.get_running_loop().create_future()
+        if self.alive:
+            pong.set_result(0.0)
+        return pong
+
+
+async def silent_server():
+    client_module.HEARTBEAT_S = 0.02
+    conn = HydraConnection(ServerInfo(host="10.0.0.9", port=3000, username="ana", password="pw"))
+    check("link: nothing to say while there is no connection", conn.link_silence_s(), None)
+    socket = Socket()
+    conn.last_contact_at = time.monotonic() - 100
+    beat = asyncio.ensure_future(conn._heartbeat(socket))
+    await asyncio.sleep(0.1)
+    check("link: an idle server that answers pings is not old", conn.link_silence_s() < 1, True)
+    socket.alive = False
+    await asyncio.sleep(0.4)
+    check("link: once it stops answering, the silence grows", conn.link_silence_s() >= 0.3, True)
+    beat.cancel()
+
+
+async def sign_out():
+    conn = HydraConnection(ServerInfo(host="10.0.0.9", port=3000, username="ana", password="pw"))
+    conn._token, conn._refresh_token = "t", "r"
+    sent = []
+
+    async def fake_http(method, path, **kwargs):
+        sent.append((method, path, kwargs.get("json")))
+        return httpx.Response(200, json={"success": True})
+
+    conn._http = fake_http
+    await conn.sign_out()
+    check("sign out: the server ends the session", sent, [("POST", "/api/logout", {"refreshToken": "r"})])
+    check("sign out: nothing is left to sign in with", (conn.info.password, conn._token, conn._refresh_token), ("", None, None))
+
+    controller = SuiteController()
+    forgotten, signed_out = [], []
+
+    class Store:
+        def forget(self, host, port):
+            forgotten.append((host, port))
+
+    bridge = qs.SuiteQtBridge(controller, credential_store=Store())
+    other = HydraConnection(ServerInfo(host="10.0.0.8", port=3000, username="ana", password="pw"))
+
+    async def record():
+        signed_out.append(True)
+
+    other.sign_out = record
+    controller.connections = {"a": other}
+    bridge.signOutServer("a")
+    bridge.signOutServer("missing")
+    await asyncio.sleep(0.05)
+    check("sign out: the saved password is forgotten and the server stays", (forgotten, signed_out, list(controller.connections)), ([("10.0.0.8", 3000)], [True], ["a"]))
+
+
+def link_notice():
+    check("link: the limit of the configuration file", [link_age_warning_s(c) for c in ({}, {"link_age_warning_s": 0}, {"link_age_warning_s": 10}, {"link_age_warning_s": "x"})], [3.0, 0.0, 10.0, 3.0])
+    controller = SuiteController()
+    bridge = qs.SuiteQtBridge(controller)
+    conn = HydraConnection(ServerInfo(host="10.0.0.7", port=3000))
+    controller.connections = {"a": conn}
+    controller._active_id = "a"
+    config, kept = {}, qs.load_config
+    qs.load_config = lambda: config
+    conn.last_contact_at = time.monotonic()
+    bridge._refresh_link_age()
+    check("link: no notice while the server answers", bridge.linkAgeText, "")
+    conn.last_contact_at = time.monotonic() - 7.5
+    bridge._refresh_link_age()
+    check("link: the notice says how long", bridge.linkAgeText, i18n._("MSG_LINK_SILENT", seconds=7))
+    config["link_age_warning_s"] = 0
+    bridge._refresh_link_age()
+    check("link: and can be turned off", bridge.linkAgeText, "")
+    qs.load_config = kept
+
+
+def supervisor_csv():
+    bridge = qs.SuiteQtBridge(SuiteController())
+    folder = Path(tempfile.mkdtemp())
+    check("supervisor: nothing to save without samples", bridge.supervisorCanExport, False)
+    bridge._supervisor_history = [{"timestamp": 5, "cpu": {"overallPercent": 12.5}, "memory": None}]
+    bridge.exportSupervisorCsv(QUrl.fromLocalFile(str(folder / "s")).toString())
+    rows = (folder / "s.csv").read_text(encoding="utf-8").splitlines()
+    check("supervisor: a header and the samples, gaps left empty", (rows[0].startswith("timestamp,cpu_percent,"), rows[1]), (True, "5,12.5" + "," * 10))
+
+
+def error_file():
+    folder = Path(tempfile.mkdtemp())
+    path = folder / "error.log"
+    old_hook, old_thread = sys.excepthook, threading.excepthook
+    seen = []
+    sys.excepthook = lambda *a: seen.append("hook")
+    threading.excepthook = lambda a: seen.append("thread")
+    try:
+        check("errors: off by the configuration file", crash_log.install(path, {"error_log_enabled": False}), False)
+        loop = asyncio.new_event_loop()
+        loop.default_exception_handler = lambda context: seen.append("task")
+        check("errors: on by default", crash_log.install(path, {}, loop), True)
+        sys.excepthook(ValueError, ValueError("in a screen callback"), None)
+        worker = threading.Thread(target=lambda: (_ for _ in ()).throw(ValueError("in a thread")))
+        worker.start()
+        worker.join()
+        loop.call_exception_handler({"message": "x", "exception": ValueError("in a task")})
+        loop.close()
+    finally:
+        sys.excepthook, threading.excepthook = old_hook, old_thread
+    text = path.read_text(encoding="utf-8")
+    check("errors: all three are written", [part in text for part in ("in a screen callback", "in a thread", "in a task")], [True] * 3)
+    check("errors: and still reach the previous handlers", seen, ["hook", "thread", "task"])
+    path.write_text("x" * (crash_log.MAX_BYTES + 1), encoding="utf-8")
+    crash_log.write(path, "again", ValueError("later"))
+    check("errors: a large file keeps one earlier copy", ((folder / "error.log.old").is_file(), path.stat().st_size < 1000), (True, True))
+
+
+def keyboard_areas():
+    source = (Path(qs.__file__).parent / "assets" / "qml" / "Main.qml").read_text(encoding="utf-8")
+    names = ("trajectoryRowKey", "workFileKey", "githubAssetKey", "testerStatusLedKey", "cameraMediaKey", "catalogRowKey", "copyLogKey")
+    check("keyboard: every pressable area has a key target", [name for name in names if f'objectName: "{name}"' not in source], [])
+    target = source[source.index("component KeyTarget"):source.index("component NavButton")]
+    check("keyboard: it takes the focus, the keys and a name", all(word in target for word in ("activeFocusOnTab: true", "Accessible.name", "Keys.onReturnPressed", "Keys.onSpacePressed")), True)
+
+
+    header = next(line for line in source.splitlines() if 'suiteBackend.connectionStatus === "connected" ?' in line)
+    check("states: connected, connecting and disconnected have their own sign and their words", [sign in header and f"STATUS_{key}" in header for sign, key in (("\u25cf", "CONNECTED"), ("\u25b2", "CONNECTING"), ("\u25cb", "DISCONNECTED"))], [True] * 3)
+    listed = next(line for line in source.splitlines() if "modelData.statusText ===" in line)
+    check("states: the server list marks connected, refused and the rest apart", [sign in listed for sign in ("\u25cf", "\u2715", "\u25b2")] + ["+ modelData.statusText" in listed], [True] * 4)
+
+
 def sources_check():
     """What only lives in a script, a workflow or the screen file: read there."""
     top = Path(qs.__file__).parent
@@ -882,6 +1022,12 @@ with loop:
     loop.run_until_complete(pinned_servers())
     loop.run_until_complete(reception_and_closing())
     loop.run_until_complete(reservations_and_audit())
+    loop.run_until_complete(silent_server())
+    loop.run_until_complete(sign_out())
+    link_notice()
+    supervisor_csv()
+    keyboard_areas()
+    error_file()
     bridge_checks()
     step_moves()
     settings_copies()
