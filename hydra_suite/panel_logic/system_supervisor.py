@@ -84,6 +84,31 @@ def _tile(label_key: str, value: str, sub: str = "") -> dict:
     return {"label": _(label_key), "value": value, "sub": sub}
 
 
+def csv_rows(history: list[dict]) -> list[list[object]]:
+    """A header and one row per sample, with the figures as the server gave them; what a sample lacks is left empty."""
+    columns = (
+        ("timestamp", ("timestamp",)),
+        ("cpu_percent", ("cpu", "overallPercent")),
+        ("memory_used_bytes", ("memory", "usedBytes")),
+        ("memory_total_bytes", ("memory", "totalBytes")),
+        ("disk_used_bytes", ("disk", "usedBytes")),
+        ("disk_total_bytes", ("disk", "totalBytes")),
+        ("cpu_temp_c", ("temps", "cpu")),
+        ("rp1_temp_c", ("temps", "rp1")),
+        ("wifi_rx_bytes", ("network", "traffic", "wifi", "rxBytes")),
+        ("wifi_tx_bytes", ("network", "traffic", "wifi", "txBytes")),
+        ("ethernet_rx_bytes", ("network", "traffic", "ethernet", "rxBytes")),
+        ("ethernet_tx_bytes", ("network", "traffic", "ethernet", "txBytes")),
+    )
+
+    def read(sample: object, keys: tuple[str, ...]) -> object:
+        for key in keys:
+            sample = sample.get(key) if isinstance(sample, dict) else None
+        return sample if isinstance(sample, (int, float)) and not isinstance(sample, bool) else ""
+
+    return [[name for name, _keys in columns], *([read(sample, keys) for _name, keys in columns] for sample in history)]
+
+
 def build_view(history: list[dict]) -> dict:
     """Everything the screen shows, from the newest sample and the window: the tiles, the per-core bars, the
     chart series (lists of numbers or None for a gap), the network totals and rates, and the process rows."""

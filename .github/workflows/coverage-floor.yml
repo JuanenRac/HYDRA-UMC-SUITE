@@ -9,7 +9,9 @@
 name: Coverage floor
 
 on:
+  pull_request:
   push:
+    branches: [main]
     paths:
       - "hydra_suite/**"
       - "tools/**"

@@ -52,6 +52,8 @@ from hydra_suite.net import tls_pin
 logger = logging.getLogger(__name__)
 
 RECONNECT_DELAY_S = 3.0
+#: How often the server is asked for a sign of life, to know how old what is on the screen may be.
+HEARTBEAT_S = 1.0
 
 
 def _ping_settings(config: dict) -> dict[str, float]:
@@ -63,6 +65,14 @@ def _ping_settings(config: dict) -> dict[str, float]:
         valid = isinstance(value, (int, float)) and not isinstance(value, bool) and 1 <= value <= 60
         settings[argument] = float(value) if valid else 5.0
     return settings
+
+
+def link_age_warning_s(config: dict) -> float:
+    """After how many seconds without a sign of life of the server the screen says so (`link_age_warning_s`, 3; 0 turns
+    the notice off; a value that is not a number from 0 to 60 is not used)."""
+    value = config.get("link_age_warning_s", 3)
+    valid = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 60
+    return float(value) if valid else 3.0
 
 
 @lru_cache(maxsize=1)
@@ -352,6 +362,9 @@ class HydraConnection(QObject):
         self.state = HydraState()
         self._ws: websockets.WebSocketClientProtocol | None = None
         self._recv_task: asyncio.Task | None = None
+        # When the server last showed it was there (a message or the answer to a heartbeat), on the monotonic clock;
+        # None while the live connection is closed.
+        self.last_contact_at: float | None = None
         self._metrics_task: asyncio.Task | None = None
         self._closing = False
         # Mirrors HYDRA-UMC STUDIO's own src/store.tsx lastPayloadJsonRef
@@ -2107,12 +2120,18 @@ class HydraConnection(QObject):
                 async with self._open_ws() as ws:
                     self._ws = ws
                     connected_once = True
+                    self.last_contact_at = time.monotonic()
                     self.status_changed.emit("connected")
-                    async for raw in ws:
-                        try:
-                            self._handle_message(raw)
-                        except Exception:  # one message nothing here expects must not end the reception of the rest
-                            logger.exception("HydraConnection %s: a message could not be handled", self.info.host)
+                    heartbeat = asyncio.ensure_future(self._heartbeat(ws))
+                    try:
+                        async for raw in ws:
+                            self.last_contact_at = time.monotonic()
+                            try:
+                                self._handle_message(raw)
+                            except Exception:  # one message nothing here expects must not end the reception of the rest
+                                logger.exception("HydraConnection %s: a message could not be handled", self.info.host)
+                    finally:
+                        heartbeat.cancel()
             except (websockets.WebSocketException, OSError, tls_pin.PinError) as e:
                 logger.info("HydraConnection %s: WebSocket dropped (%s)", self.info.host, e)
                 # A rejected/expired token surfaces as a closed connection here,
@@ -2133,10 +2152,27 @@ class HydraConnection(QObject):
                 logger.exception("HydraConnection %s: the reception failed", self.info.host)
             finally:
                 self._ws = None
+                self.last_contact_at = None
             if self._closing:
                 break
             self.status_changed.emit("disconnected")
             await asyncio.sleep(RECONNECT_DELAY_S)
+
+    async def _heartbeat(self, ws) -> None:
+        """Pings the server every second while the connection is open: the server only sends something when there is a
+        change, so silence alone does not tell an idle cell from a cut cable. Closing is left to the ping of the library."""
+        try:
+            while True:
+                pong = await ws.ping()
+                await pong
+                self.last_contact_at = time.monotonic()
+                await asyncio.sleep(HEARTBEAT_S)
+        except (websockets.WebSocketException, OSError, RuntimeError, AttributeError):
+            return  # the reception loop reports what happened to the link
+
+    def link_silence_s(self) -> float | None:
+        """Seconds since the server last showed it was there; None while the live connection is closed."""
+        return None if self.last_contact_at is None else max(0.0, time.monotonic() - self.last_contact_at)
 
     def _tls_verify(self):
         """`verify` for httpx: the default checks, or the pinned certificate of this server (net/tls_pin.py; off unless the person turns it on)."""
@@ -2345,8 +2381,17 @@ class HydraConnection(QObject):
         except Exception as error:  # closing goes on whatever the server does
             logger.info("HydraConnection %s: signing out failed (%s)", self.info.host, error)
 
+    async def sign_out(self) -> None:
+        """Closes the session on the server and forgets the password in memory, so nothing signs in again by itself."""
+        self.info.password = ""
+        await self.disconnect()
+        self._token = None
+        self.login_ok = None
+        self.claims_changed.emit()
+
     async def disconnect(self) -> None:
         self._closing = True
+        self.last_contact_at = None
         self.held_claims.clear()
         refresh_token, self._refresh_token = self._refresh_token, None
         await self.logout(refresh_token)

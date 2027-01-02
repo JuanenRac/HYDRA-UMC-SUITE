@@ -74,6 +74,7 @@ from hydra_suite.can_ota import (
 from hydra_suite.credentials import CredentialStore, keyring_backend
 from hydra_suite import diagnostics
 from hydra_suite.diagnostics import build_bundle
+from hydra_suite import crash_log
 from hydra_suite.i18n import AVAILABLE_LANGUAGES, CONFIG_FILE_PATH, _, current_language, load_config, save_config
 from hydra_suite import firmware_signature, kinematic_data, reach, trajectory_view
 from hydra_suite.net import tls_pin
@@ -90,7 +91,7 @@ from hydra_suite.models import (
     default_rack_system,
     ip_stream_labels,
 )
-from hydra_suite.net.client import HydraConnection
+from hydra_suite.net.client import HydraConnection, link_age_warning_s
 from hydra_suite.net.discovery import DEFAULT_PORT, discover_servers
 from hydra_suite.panel_logic.admin_clients import _relative_duration
 from hydra_suite.panel_logic.admin_logs import _extract_tag
@@ -497,6 +498,7 @@ class SuiteQtBridge(QObject):
         self.changed.connect(self._nav_sync)
         self.securityChanged.connect(self._nav_sync)
         self._connection_status = "disconnected"
+        self._link_age_text = ""
 
         # -- Logs: an unbounded _all_entries plus a currently-matching-filter _displayed_entries, both appended to in O(1) per new
         # record; only a filter change re-derives _displayed_entries from _all_entries in one O(n) pass. The QML-facing Property caps
@@ -1027,6 +1029,8 @@ class SuiteQtBridge(QObject):
         self._supervisor_version = 0
         self._supervisor_timer = self._scheduler.add("system_supervisor", supervisor_logic.POLL_MS, lambda: asyncio.ensure_future(self._refresh_supervisor()))
         controller.active_connection_changed.connect(self._on_supervisor_connection_changed)
+        # How old what is on the screen may be, checked once a second on every screen.
+        self._scheduler.add("link_age", 1000, self._refresh_link_age).start()
         # -- Ecosystem health (GET /api/ecosystem/health): the last good answer stays on screen while a later read fails. --
         self._eco_health: dict | None = None
         self._eco_health_filter = "all"
@@ -1512,6 +1516,22 @@ class SuiteQtBridge(QObject):
     def connectionStatus(self) -> str:
         return self._connection_status
 
+    linkAgeChanged = Signal()
+
+    @Property(str, notify=linkAgeChanged)
+    def linkAgeText(self) -> str:
+        """Empty while the server answers (or when the notice is off); else how long it has been silent."""
+        return self._link_age_text
+
+    def _refresh_link_age(self) -> None:
+        conn = self._controller.active_connection
+        silence = conn.link_silence_s() if conn is not None else None
+        limit = link_age_warning_s(load_config()) if silence is not None else 0.0
+        text = _("MSG_LINK_SILENT", seconds=int(silence)) if limit > 0 and silence >= limit else ""
+        if text != self._link_age_text:
+            self._link_age_text = text
+            self.linkAgeChanged.emit()
+
     @Slot(str)
     def _on_connection_status(self, status: str) -> None:
         self._connection_status = status
@@ -1694,6 +1714,16 @@ class SuiteQtBridge(QObject):
         if conn is not None and self._credentials is not None:
             self._credentials.forget(conn.info.host, conn.info.port)
         self._controller.remove_server(conn_id)
+
+    @Slot(str)
+    def signOutServer(self, conn_id: str) -> None:
+        """Ends the session on the server and forgets the saved password; the server stays in the list."""
+        conn = self._controller.connections.get(conn_id)
+        if conn is None:
+            return
+        if self._credentials is not None:
+            self._credentials.forget(conn.info.host, conn.info.port)
+        asyncio.ensure_future(conn.sign_out())
 
     @Slot(str, result="QVariant")
     def serverCredentials(self, conn_id: str) -> dict[str, object]:
@@ -2953,6 +2983,25 @@ class SuiteQtBridge(QObject):
     @Property(int, notify=_supervisorChanged)
     def supervisorVersion(self) -> int:
         return self._supervisor_version
+
+    @Property(bool, notify=_supervisorChanged)
+    def supervisorCanExport(self) -> bool:
+        return bool(self._supervisor_history)
+
+    @Slot(str)
+    def exportSupervisorCsv(self, file_url: str) -> None:
+        """Saves the samples kept for the charts to a CSV file."""
+        if not file_url or not self._supervisor_history:
+            return
+        path = QUrl(file_url).toLocalFile() or file_url
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                csv.writer(handle).writerows(supervisor_logic.csv_rows(self._supervisor_history))
+        except OSError as error:
+            self._supervisor_status = str(error)
+        self._supervisorChanged.emit()
 
     def _on_supervisor_connection_changed(self, _conn_id: str) -> None:
         self._supervisor_history = []
@@ -11172,6 +11221,7 @@ def run_qtquick() -> int:
 
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)
+    crash_log.install(CONFIG_FILE_PATH.with_name("hydra_suite_error.log"), load_config(), loop)
 
     controller = SuiteController()
     # The Live / Sim choices and the servers the operator asked to remember come back from the configuration file;

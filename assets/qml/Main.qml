@@ -131,6 +131,25 @@ ApplicationWindow {
     }
 
     // One nav leaf (a panel to show) or category (drills into a submenu).
+    // Lays over an area that is pressed with the mouse so the Tab key reaches it and Enter or Space does the same
+    component KeyTarget: Rectangle {
+        id: keyTarget
+        property string name: ""
+        signal activated()
+        anchors.fill: parent
+        color: "transparent"
+        radius: 4
+        border.width: keyTarget.activeFocus ? 2 : 0
+        border.color: window.cyan
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: keyTarget.name
+        Accessible.onPressAction: keyTarget.activated()
+        Keys.onReturnPressed: keyTarget.activated()
+        Keys.onEnterPressed: keyTarget.activated()
+        Keys.onSpacePressed: keyTarget.activated()
+    }
+
     component NavButton: Rectangle {
         id: navBtn
         property string label: ""
@@ -590,6 +609,14 @@ ApplicationWindow {
                     text: suiteBackend.connectionStatus === "connected" ? "● " + suiteBackend.uiText("STATUS_CONNECTED") : (suiteBackend.connectionStatus === "connecting" ? "▲ " + suiteBackend.uiText("STATUS_CONNECTING") : "○ " + suiteBackend.uiText("STATUS_DISCONNECTED"))
                     color: suiteBackend.connectionStatus === "connected" ? window.green : (suiteBackend.connectionStatus === "connecting" ? window.amber : window.muted)
                     font.family: "Bahnschrift"
+                    font.bold: true
+                    font.pixelSize: window.fs(11)
+                }
+                Text {
+                    objectName: "linkAgeNotice"
+                    visible: suiteBackend.linkAgeText !== ""
+                    text: "! " + suiteBackend.linkAgeText
+                    color: window.amber
                     font.bold: true
                     font.pixelSize: window.fs(11)
                 }
@@ -1310,6 +1337,7 @@ ApplicationWindow {
                         }
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SETACTIVE"); text: suiteBackend.uiText("BTN_SET_ACTIVE"); implicitHeight: 26; onClicked: suiteBackend.setActiveServer(modelData.connId) }
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_EDITCRED"); text: suiteBackend.uiText("BTN_EDIT_CREDENTIALS"); implicitHeight: 26; onClicked: window.openCredentials(modelData.connId) }
+                        Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SIGNOUT"); objectName: "signOutButton"; text: suiteBackend.uiText("BTN_SIGN_OUT"); implicitHeight: 26; onClicked: { var connId = modelData.connId; window.requestConfirm(suiteBackend.uiText("BTN_SIGN_OUT"), suiteBackend.uiText("MSG_CONFIRM_SIGN_OUT"), function() { suiteBackend.signOutServer(connId) }, suiteBackend.uiText("BTN_SIGN_OUT")) } }
                         Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_REMOVESERVER"); text: suiteBackend.uiText("BTN_REMOVE_SELECTED"); implicitHeight: 26; onClicked: { var connId = modelData.connId; window.requestConfirm(suiteBackend.uiText("BTN_REMOVE_SELECTED"), suiteBackend.uiText("MSG_CONFIRM_REMOVE_SERVER"), function() { suiteBackend.removeServer(connId) }, suiteBackend.uiText("BTN_REMOVE_SELECTED")) } }
                     }
                 }
@@ -1799,6 +1827,7 @@ ApplicationWindow {
                         Text { text: modelData.joints; color: window.muted; font.family: "Cascadia Mono"; font.pixelSize: window.fs(10); Layout.fillWidth: true }
                     }
                     MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_ROW"); anchors.fill: parent; onClicked: trajectoryRoot.selectedRow = index }
+                    KeyTarget { objectName: "trajectoryRowKey"; name: modelData.time + " " + modelData.joints; onActivated: trajectoryRoot.selectedRow = index }
                 }
             }
             RowLayout {
@@ -1979,6 +2008,7 @@ ApplicationWindow {
                             color: window.panelAlt
                             Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 8; text: modelData; color: window.textPrimary; font.pixelSize: window.fs(11) }
                             MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_WORKFILE"); anchors.fill: parent; onClicked: { importWorkDialog.close(); suiteBackend.importWork(modelData) } }
+                            KeyTarget { objectName: "workFileKey"; name: modelData; onActivated: { importWorkDialog.close(); suiteBackend.importWork(modelData) } }
                         }
                     }
                 }
@@ -2241,6 +2271,11 @@ ApplicationWindow {
                         Rectangle { x: 6; y: 0; width: 11; height: 12; radius: 2; color: "transparent"; border.width: 1.6; border.color: copyIconButton.copied ? "#5df0c4" : "#9fd8e3" }
                         Rectangle { x: 1; y: 5; width: 11; height: 12; radius: 2; color: copyIconMouse.containsMouse ? "#1b3c52" : "#102a3b"; border.width: 1.6; border.color: copyIconButton.copied ? "#5df0c4" : "#9fd8e3" }
                     }
+                    function copyLines() {
+                        copyHelper.text = suiteBackend.adminLogsLines.join("\n")
+                        copyHelper.selectAll(); copyHelper.copy(); copyHelper.deselect()
+                        copyIconButton.copied = true; copiedTimer.restart()
+                    }
                     TextEdit { id: copyHelper; visible: false }
                     Timer { id: copiedTimer; interval: 1400; onTriggered: copyIconButton.copied = false }
                     MouseArea { ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_COPYLOG");
@@ -2248,12 +2283,9 @@ ApplicationWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            copyHelper.text = suiteBackend.adminLogsLines.join("\n")
-                            copyHelper.selectAll(); copyHelper.copy(); copyHelper.deselect()
-                            copyIconButton.copied = true; copiedTimer.restart()
-                        }
+                        onClicked: copyIconButton.copyLines()
                     }
+                    KeyTarget { objectName: "copyLogKey"; radius: 8; name: suiteBackend.uiText("TIP_UI_COPYLOG"); onActivated: copyIconButton.copyLines() }
                 }
                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_CLEAR"); text: suiteBackend.uiText("COMMON_CLEAR"); onClicked: suiteBackend.clearAdminLogs() }
                 Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_LG_PAUSE"); text: suiteBackend.adminLogsLive ? suiteBackend.uiText("COMMON_PAUSE") : suiteBackend.uiText("BTN_RESUME"); onClicked: suiteBackend.toggleAdminLogsLive() }
@@ -7635,6 +7667,7 @@ ApplicationWindow {
                                         anchors.fill: parent
                                         onClicked: suiteBackend.selectCameraMediaItem(modelData.cameraId, modelData.kind, modelData.filename)
                                     }
+                                    KeyTarget { objectName: "cameraMediaKey"; name: modelData.label; onActivated: suiteBackend.selectCameraMediaItem(modelData.cameraId, modelData.kind, modelData.filename) }
                                 }
                             }
                         }
@@ -7872,6 +7905,7 @@ ApplicationWindow {
                                     color: window.textPrimary
                                     font.pixelSize: window.fs(9)
                                     MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_GHASSET"); anchors.fill: parent; onClicked: suiteBackend.useFlasherGithubAsset(modelData.index) }
+                                    KeyTarget { objectName: "githubAssetKey"; name: modelData.label; onActivated: suiteBackend.useFlasherGithubAsset(modelData.index) }
                                 }
                             }
                         }
@@ -8084,6 +8118,7 @@ ApplicationWindow {
                                 color: suiteBackend.testerStatusColor
                                 border.width: 1; border.color: window.panelBorder
                                 MouseArea { hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600; ToolTip.text: suiteBackend.uiText("TIP_UI_TS_LED"); anchors.fill: parent; onClicked: { testerColorDialog.selectedColor = suiteBackend.testerStatusColor; testerColorDialog.open() } }
+                                KeyTarget { objectName: "testerStatusLedKey"; name: suiteBackend.uiText("LBL_STATUS_LED"); onActivated: { testerColorDialog.selectedColor = suiteBackend.testerStatusColor; testerColorDialog.open() } }
                             }
                         }
                         RowLayout {
@@ -8484,6 +8519,7 @@ ApplicationWindow {
                                 anchors.leftMargin: 40
                                 onClicked: suiteBackend.selectCatalogModel(modelData.model)
                             }
+                            KeyTarget { objectName: "catalogRowKey"; anchors.leftMargin: 40; name: modelData.model; onActivated: suiteBackend.selectCatalogModel(modelData.model) }
                         }
                     }
                 }
@@ -9041,6 +9077,16 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
                     Text { text: suiteBackend.supervisorLive; color: window.muted; font.pixelSize: window.fs(10) }
                     Text { text: supervisorBody.view.uptime ? supervisorBody.view.uptime : ""; color: window.muted; font.pixelSize: window.fs(10) }
+                    Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SUPERVISOR_CSV"); objectName: "supervisorCsvButton"; text: suiteBackend.uiText("BTN_SAVE_CSV"); enabled: suiteBackend.supervisorCanExport; onClicked: supervisorCsvDialog.open() }
+                    FileDialog {
+                        id: supervisorCsvDialog
+                        options: FileDialog.DontUseNativeDialog
+                        popupType: Popup.Item
+                        title: suiteBackend.uiText("BTN_SAVE_CSV")
+                        fileMode: FileDialog.SaveFile
+                        nameFilters: ["CSV (*.csv)"]
+                        onAccepted: suiteBackend.exportSupervisorCsv(selectedFile.toString())
+                    }
                     Repeater {
                         model: [
                             { name: suiteBackend.uiText("LBL_SUPERVISOR_WIFI"), state: supervisorBody.view.wifi },

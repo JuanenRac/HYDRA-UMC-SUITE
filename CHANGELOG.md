@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The screen says when the server has stopped answering** ("No answer from the server for N s"): the server is pinged every second, since it only sends data when something changes. `link_age_warning_s` in the configuration file sets the limit (3 s; 0 turns it off).
+- **Sign out** of a server without removing it from the list: the session ends on the server and the saved password is forgotten.
+- The System Supervisor samples can be saved to a CSV file.
+- Errors nothing caught are written to `hydra_suite_error.log` next to the settings (`error_log_enabled`, on).
+- The program packages carry `THIRD_PARTY_LICENSES.txt`, the licences of the libraries inside them.
+- The rows and areas that only took the mouse (trajectory points, work files, camera media, firmware assets, catalog models, the tester LED and the copy button of the logs) now also take the keyboard.
+
+### Changed
+
+- The Spanish texts use one form of address.
+- The test workflows run once per change, and the coverage is measured by one of them only.
+
 ### Security
 
 - **A check of the Qt shell no longer carries a camera password that was really in use:** it is replaced by a made-up one. The old value stays in the history of the repository, so the password must be changed on the camera.
