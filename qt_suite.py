@@ -1030,7 +1030,10 @@ class SuiteQtBridge(QObject):
         self._supervisor_timer = self._scheduler.add("system_supervisor", supervisor_logic.POLL_MS, lambda: asyncio.ensure_future(self._refresh_supervisor()))
         controller.active_connection_changed.connect(self._on_supervisor_connection_changed)
         # How old what is on the screen may be, checked once a second on every screen.
-        self._scheduler.add("link_age", 1000, self._refresh_link_age).start()
+        # A timer of its own: the scheduler only carries the pollers of the screen on view.
+        self._link_age_timer = QTimer(self)
+        self._link_age_timer.timeout.connect(self._refresh_link_age)
+        self._link_age_timer.start(1000)
         # -- Ecosystem health (GET /api/ecosystem/health): the last good answer stays on screen while a later read fails. --
         self._eco_health: dict | None = None
         self._eco_health_filter = "all"

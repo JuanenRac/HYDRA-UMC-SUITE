@@ -9079,9 +9079,9 @@ ApplicationWindow {
                     Text { text: supervisorBody.view.uptime ? supervisorBody.view.uptime : ""; color: window.muted; font.pixelSize: window.fs(10) }
                     Button { ToolTip.visible: hovered; ToolTip.text: suiteBackend.uiText("TIP_UI_SUPERVISOR_CSV"); objectName: "supervisorCsvButton"; text: suiteBackend.uiText("BTN_SAVE_CSV"); enabled: suiteBackend.supervisorCanExport; onClicked: supervisorCsvDialog.open() }
                     FileDialog {
-                        id: supervisorCsvDialog
                         options: FileDialog.DontUseNativeDialog
                         popupType: Popup.Item
+                        id: supervisorCsvDialog
                         title: suiteBackend.uiText("BTN_SAVE_CSV")
                         fileMode: FileDialog.SaveFile
                         nameFilters: ["CSV (*.csv)"]
